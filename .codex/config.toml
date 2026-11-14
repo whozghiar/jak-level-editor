@@ -5,3 +5,17 @@ args = []
 [mcp_servers.thrixel]
 command = "uvx"
 args = ["thrixel-mcp@latest"]
+
+[mcp_servers.blender]
+command = "uvx"
+args = [
+    "--from",
+    "git+https://projects.blender.org/lab/blender_mcp.git@v1.0.3#subdirectory=mcp",
+    "blender-mcp",
+    "--transport",
+    "stdio",
+]
+
+[mcp_servers.blender.env]
+BLENDER_MCP_PORT = "9877"
+BLENDER_PATH = "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe"
