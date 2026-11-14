@@ -1,6 +1,7 @@
 //! Level > Try in the game (F5): the level, built, played in the game the user installed, without
 //! installing or compiling the game. Calls (api.rs): game_installs, set_game_install,
-//! test_in_game, game_test_state, stop_game_test.
+//! test_in_game, game_test_state, stop_game_test. The game is the level's (LevelSettings::game):
+//! Jak 1's and Jak II's levels are tried alone (their export has no object, zone or level linked).
 //!
 //! Only the game's official programs run: gk and goalc of the installation; the editor gives them
 //! their inputs and drives them. A try, on a worker (job "game_test"):
@@ -18,6 +19,12 @@
 //!      the level declared to the running game (its level-load-info, as the export writes it for
 //!      level-info.gc) and the player started at its start point
 //!
+//! A document replacing a level of the game is tried in its place: the game's definition of that
+//! level given the try's DGO (its nickname), the player started at the game's continue point
+//! showing it nearest to the document's start. The levels its doors load (og_behavior.open.loads)
+//! that were exported (<library>/exports/[<group>/]<project>/custom_assets/<game>/levels/<name>/) are built with it
+//! and declared too, so that the doors load them.
+//!
 //! gk listens on port 8114 for Jak 3 whatever its --port says: another game holding it would get
 //! the commands, so a try refuses to start then.
 
@@ -30,24 +37,32 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use super::assembly::{ExportWork, export_all};
 use super::export::ExportResult;
+use crate::io::game_export::LevelExportOptions;
 use super::{Editor, Job, Notify};
 use crate::i18n::tr;
 use crate::io::game_install::{
   GameInstall, art_group_dgos, copy_folder, find_extraction, find_install, game_version,
   link_folder, read_jsonc,
 };
+use crate::math::Vec3;
 use crate::prefs::Prefs;
 use crate::{log_error, log_info, strf};
 
 /// the level a try builds: a name of the game's (10 letters at most), its DGO's nickname
 const NAME: &str = "jle-test";
 const NICKNAME: &str = "jlt";
-/// the games whose levels can be tried (the editor edits Jak 3)
+/// the games whose levels can be tried: the document's (LevelSettings::game)
 const GAMES: [&str; 3] = ["jak1", "jak2", "jak3"];
+/// the game whose tries bring the other levels of a project, the levels its doors and zones load,
+/// the levels it replaces (what only Jak 3's export makes)
 const TRIED: &str = "jak3";
-/// gk's listener for Jak 3 (game/runtime.cpp: its --port is not read)
+/// gk's listener for Jak 3 (game/runtime.cpp: its --port is not read): the installation's gk is
+/// used there only when no copy of it can listen elsewhere (gk_on_port)
 const GAME_PORT: u16 = 8114;
+/// the ports the tries' own gk listen on: the first free one from here
+const PRIVATE_PORTS: std::ops::Range<u16> = 8130..8200;
 const STEPS: usize = 6;
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -66,6 +81,9 @@ struct Program {
   /// kept open: goalc quits at the end of its input
   _stdin: Option<ChildStdin>,
   out: Arc<Mutex<String>>,
+  /// the bytes of its output dropped from the front of `out` (the last megabytes kept): marks are
+  /// offsets into the whole output, which a long build drops past
+  dropped: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl Program {
@@ -84,6 +102,8 @@ impl Program {
     drop(cmd);
     let out = Arc::new(Mutex::new(String::new()));
     let o = out.clone();
+    let dropped = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let d = dropped.clone();
     std::thread::spawn(move || {
       let mut r = BufReader::new(reader);
       let mut buf = [0u8; 8192];
@@ -98,6 +118,7 @@ impl Program {
           let cut = o.len() - (2 << 20);
           let cut = (cut..o.len()).find(|&i| o.is_char_boundary(i)).unwrap_or(0);
           o.drain(..cut);
+          d.fetch_add(cut, std::sync::atomic::Ordering::SeqCst);
         }
       }
     });
@@ -106,6 +127,7 @@ impl Program {
       _stdin: child.stdin.take(),
       child,
       out,
+      dropped,
     })
   }
 
@@ -113,13 +135,20 @@ impl Program {
     matches!(self.child.try_wait(), Ok(None))
   }
 
+  /// where its output ends, counted from its start
   fn len(&self) -> usize {
-    lock(&self.out).len()
+    let o = lock(&self.out);
+    o.len() + self.dropped.load(std::sync::atomic::Ordering::SeqCst)
   }
 
+  /// its output after `mark` (len), what is still kept of it
   fn since(&self, mark: usize) -> String {
     let o = lock(&self.out);
-    o.get(mark.min(o.len())..).unwrap_or_default().to_string()
+    let at = mark.saturating_sub(self.dropped.load(std::sync::atomic::Ordering::SeqCst));
+    let at = (at.min(o.len())..o.len())
+      .find(|&i| o.is_char_boundary(i))
+      .unwrap_or(o.len());
+    o[at..].to_string()
   }
 
   /// Waits until its output after `mark` holds one of `texts`: which one, else None (timeout, or
@@ -178,6 +207,8 @@ struct Goalc {
   data: String,
   /// the forms sent: each one's mark of the end
   evals: u64,
+  /// what it printed for the last form (its errors included)
+  last: String,
 }
 
 impl Goalc {
@@ -204,6 +235,7 @@ impl Goalc {
     drop(s);
     let answer = self.program.since(mark);
     let answer = answer.split(&done).next().unwrap_or_default().to_string();
+    self.last = answer.clone();
     for bad in [
       "REPL Error",
       "Compilation Error",
@@ -240,6 +272,60 @@ impl Goalc {
   }
 }
 
+#[cfg(test)]
+mod make_tests {
+  use super::*;
+
+  #[test]
+  fn a_parent_type_goalc_does_not_know_found_in_the_sources() {
+    let a = "-- Compilation Error! --
+Type Error: Type squad-control is unknown
+
+Function:
+top-level";
+    assert_eq!(
+      unknown_name(a).map(|n| n.0).as_deref(),
+      Some("squad-control")
+    );
+    let g = "The symbol *race-state* was looked up as a global variable, but it does not exist.
+Form:";
+    let (name, ways) = unknown_name(g).unwrap();
+    assert_eq!(
+      (name.as_str(), ways.contains(&"define")),
+      ("*race-state*", true)
+    );
+    assert_eq!(unknown_name("Successfully built all 3 targets"), None);
+    let dir = crate::io::test_library::temp_dir("game-test-src");
+    std::fs::create_dir_all(dir.join("levels/common")).unwrap();
+    std::fs::write(
+      dir.join("levels/common/squad-control-h.gc"),
+      "(deftype squad-control (basic)
+  ())",
+    )
+    .unwrap();
+    std::fs::write(
+      dir.join("levels/other.gc"),
+      "(deftype squad-control-other (basic) ())",
+    )
+    .unwrap();
+    std::fs::write(
+      dir.join("levels/race.gc"),
+      "(define *race-state* (new 'static 'race-state))",
+    )
+    .unwrap();
+    assert_eq!(
+      file_defining(&dir, "squad-control", &["deftype"]).as_deref(),
+      Some("squad-control-h")
+    );
+    assert_eq!(
+      file_defining(&dir, "*race-state*", &["define"]).as_deref(),
+      Some("race")
+    );
+    assert_eq!(file_defining(&dir, "nothing", &["deftype"]), None);
+    let _ = std::fs::remove_dir_all(&dir);
+  }
+}
+
 fn form_head(form: &str) -> String {
   form.chars().take(60).collect()
 }
@@ -255,6 +341,62 @@ fn free_port() -> u16 {
     .and_then(|l| l.local_addr())
     .map(|a| a.port())
     .unwrap_or(0)
+}
+
+/// gk listens for goalc on 8111 + the game's number (Jak 3: 8114) whatever its --port says
+/// (game/runtime.cpp, deci2_runner: `DECI2_PORT - 1 + g_game_version`): two games, two tries, or a
+/// try and another session's game, cannot run together. In gk's code that is `mov edi, 8111` then
+/// `add edi, [g_game_version]` (bf af 1f 00 00 03 3d): a copy of the installation's gk with 8111
+/// changed listens on `port` (the game numbered `version`: Jak 3 is 3). The copy goes to `dir`
+/// (gk.exe, its name kept: a try stops its programs by name), made again when the installation's
+/// changes; the installation is never written. None when its code is not that (another build).
+pub fn gk_on_port(gk: &Path, version: u32, port: u16, dir: &Path) -> Option<PathBuf> {
+  const K_LISTENER: [u8; 3] = [0xbf, 0xaf, 0x1f];
+  const K_THEN: [u8; 4] = [0x00, 0x00, 0x03, 0x3d];
+  let out = dir.join(gk.file_name()?);
+  let stamp = dir.join("from.txt");
+  let modified = |p: &Path| std::fs::metadata(p).ok().and_then(|m| m.modified().ok());
+  let from = format!("{}|{:?}|{port}", gk.display(), modified(gk));
+  if out.is_file() && std::fs::read_to_string(&stamp).is_ok_and(|s| s == from) {
+    return Some(out);
+  }
+  let mut code = std::fs::read(gk).ok()?;
+  let at: Vec<usize> = code
+    .windows(7)
+    .enumerate()
+    .filter(|(_, w)| w[..3] == K_LISTENER && w[3..] == K_THEN)
+    .map(|(i, _)| i + 1)
+    .collect();
+  // that instruction once, else not the gk this knows
+  let [at] = at[..] else { return None };
+  let base = (port as u32).checked_sub(version)?;
+  code[at..at + 4].copy_from_slice(&base.to_le_bytes());
+  std::fs::create_dir_all(dir).ok()?;
+  std::fs::write(&out, code).ok()?;
+  std::fs::write(&stamp, from).ok()?;
+  Some(out)
+}
+
+/// The gk of a try and the port it listens on: a copy of the installation's on a free port of
+/// PRIVATE_PORTS (never 8114: another session's game may come), else the installation's on its
+/// own (8111 + the game's number: Jak 3's 8114)
+fn game_program(install: &GameInstall, dir: &Path) -> (PathBuf, u16) {
+  let version = GAMES
+    .iter()
+    .position(|g| *g == install.game)
+    .map_or(3, |i| i as u32 + 1);
+  let own_port = GAME_PORT - 3 + version as u16;
+  if let Some(port) = PRIVATE_PORTS.clone().find(|&p| !port_taken(p))
+    && let Some(gk) = gk_on_port(
+      Path::new(&install.gk),
+      version,
+      port,
+      &dir.join(format!("gk-{port}")),
+    )
+  {
+    return (gk, port);
+  }
+  (PathBuf::from(&install.gk), own_port)
 }
 
 fn port_taken(port: u16) -> bool {
@@ -444,7 +586,8 @@ impl Editor {
   /// (why not: a key), `busy`, `running` (the game of the last try is open), `last` {step, error,
   /// seconds, done}
   pub fn game_test_state(&self) -> Value {
-    let (_, _, found) = self.game_install(TRIED);
+    // in the game the level is made for
+    let (_, _, found) = self.game_install(self.scene.settings.game());
     let reason = if !self.document_open() {
       "game_test.reason.no_document"
     } else if let Err(e) = &found {
@@ -471,37 +614,292 @@ impl Editor {
     self.game_test.stop();
   }
 
+  /// The checkpoint selected, numbered from 1 as the export numbers them (the visible ones, in the
+  /// document's order); None when the selection is not one
+  fn selected_checkpoint(&mut self) -> Option<usize> {
+    self.scene.begin_frame();
+    let cache = self.scene.cache();
+    self
+      .scene
+      .nodes
+      .iter()
+      .enumerate()
+      .filter(|(i, n)| {
+        n.kind == crate::scene::NodeKind::Actor
+          && n.extras["etype"] == super::arrange::K_CHECKPOINT
+          && cache.visible[*i]
+      })
+      .position(|(_, n)| n.id == self.primary && self.selection.contains(&n.id))
+      .map(|k| k + 1)
+  }
+
   /// Level > Try in the game (test_in_game): a try on a worker, its steps in jle:progress and
-  /// game_test_state
+  /// game_test_state; Jak starts at the checkpoint selected, else at the level's start
+  /// The game's continue point showing `level` nearest to `start` (a level replaced is tried from
+  /// where the game starts the player near it)
+  fn replaced_continue(&mut self, level: &str, start: Vec3) -> Option<String> {
+    let data = self.game_data()?;
+    data
+      .levels()
+      .values()
+      .flat_map(|l| &l.continues)
+      // the city's continues show ctywide by its aliases (ctywide-ff, ctywide-kg...: the game's
+      // `level-status?` loads ctywide for them)
+      .filter(|c| {
+        c.shows
+          .iter()
+          .any(|s| s == level || s.strip_prefix(level).is_some_and(|r| r.starts_with('-')))
+      })
+      .min_by(|a, b| {
+        let d = |c: &&crate::io::game_data::ContinuePoint| crate::math::length(c.position - start);
+        d(a).total_cmp(&d(b))
+      })
+      .map(|c| c.name.clone())
+  }
+
+  /// The exports of the library: <library>/exports/<project>/, and those of a folder of projects
+  /// (exports/<group>/<project>/)
+  pub(crate) fn export_dirs(&self) -> Vec<PathBuf> {
+    let list = |d: &Path| -> Vec<PathBuf> {
+      let mut v: Vec<PathBuf> = std::fs::read_dir(d)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .collect();
+      v.sort();
+      v
+    };
+    let mut out = Vec::new();
+    for d in list(&Path::new(&self.library_root).join("exports")) {
+      if d.join("custom_assets").is_dir() {
+        out.push(d);
+      } else {
+        out.extend(list(&d).into_iter().filter(|s| s.join("custom_assets").is_dir()));
+      }
+    }
+    out
+  }
+
+  /// The levels the document's doors and zones load (og_behavior.loads, og_zone.loads) that were
+  /// exported, and those the zones of these load in turn (their region scripts' want-load):
+  /// (name, the export's folder holding custom_assets/<game>/levels/<name>/)
+  fn linked_levels(&self) -> Vec<(String, PathBuf)> {
+    let mut todo: Vec<String> = Vec::new();
+    for n in &self.scene.nodes {
+      if let Some(l) = n.extras["og_behavior"]["loads"].as_str() {
+        todo.push(l.to_string());
+      }
+      if let Some(l) = n.extras["og_zone"]["loads"].as_str() {
+        todo.extend(l.split_whitespace().map(str::to_string));
+      }
+    }
+    let dirs = self.export_dirs();
+    let mut out: Vec<(String, PathBuf)> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    while let Some(name) = todo.pop() {
+      if name.is_empty() || seen.contains(&name) {
+        continue;
+      }
+      seen.push(name.clone());
+      let level_dir = |d: &PathBuf| {
+        d.join("custom_assets")
+          .join(TRIED)
+          .join("levels")
+          .join(&name)
+      };
+      let Some(at) = dirs
+        .iter()
+        .find(|d| level_dir(d).join("level-info.gc").is_file())
+      else {
+        continue;
+      };
+      // the levels its own zones load: in their scripts (`want-load`, older exports), or in the
+      // level's code their scripts apply (`(jle-<name>-zone-levels '(<loads>) '(<unloads>))`)
+      if let Ok(text) = std::fs::read_to_string(level_dir(at).join(format!("{name}.jsonc"))) {
+        for part in text.split("(want-load ").skip(1) {
+          let forms = part.split(')').take(8);
+          for f in forms {
+            if let Some(n) = f.trim_start_matches(' ').strip_prefix("(quote ") {
+              todo.push(n.trim().to_string());
+            }
+          }
+        }
+      }
+      let code = at.join("goal_src").join("jak3").join("levels").join(&name).join(format!("{name}-obs.gc"));
+      if let Ok(text) = std::fs::read_to_string(code) {
+        for part in text.split("-zone-levels '(").skip(1) {
+          let loads = part.split(')').next().unwrap_or_default();
+          todo.extend(loads.split_whitespace().map(str::to_string));
+        }
+      }
+      out.push((name, at.clone()));
+    }
+    out
+  }
+
+  /// The levels added to the document that an export replaces (the slums opened where a new
+  /// district starts): (the export's level, its folder, the level of the game it replaces), the
+  /// latest export of each
+  fn replaced_added_levels(&self) -> Vec<(String, PathBuf, String)> {
+    let added: Vec<String> = self
+      .document_levels()
+      .iter()
+      .filter(|l| l.role == super::levels::LevelRole::Added)
+      .map(|l| l.name.clone())
+      .collect();
+    let mut found: Vec<(String, PathBuf, String, std::time::SystemTime)> = Vec::new();
+    for dir in self.export_dirs() {
+      let levels = dir.join("custom_assets").join(TRIED).join("levels");
+      for lv in std::fs::read_dir(&levels).into_iter().flatten().flatten() {
+        let info = lv.path().join("level-info.gc");
+        let Ok(text) = std::fs::read_to_string(&info) else {
+          continue;
+        };
+        // the export's own words (io/game_export/write.rs): ";; <name> replaces <level> in the game."
+        let Some(first) = text.lines().next() else {
+          continue;
+        };
+        let words: Vec<&str> = first.trim_start_matches(";;").split_whitespace().collect();
+        let [name, "replaces", level, ..] = words[..] else {
+          continue;
+        };
+        if !added.iter().any(|a| a == level) {
+          continue;
+        }
+        let when = std::fs::metadata(&info)
+          .and_then(|m| m.modified())
+          .unwrap_or(std::time::UNIX_EPOCH);
+        found.push((name.to_string(), dir.clone(), level.to_string(), when));
+      }
+    }
+    found.sort_by(|a, b| b.3.cmp(&a.3));
+    let mut out: Vec<(String, PathBuf, String)> = Vec::new();
+    for (name, at, level, _) in found {
+      if !out.iter().any(|o| o.2 == level) {
+        out.push((name, at, level));
+      }
+    }
+    out
+  }
+
   pub fn test_in_game(&mut self) -> Result<(), String> {
     if self.busy("game_test") {
       return Err(tr("game_test.busy").into());
     }
-    let (_, _, found) = self.game_install(TRIED);
+    let groups = self.linked_groups();
+    // a level for Jak 1 or Jak II: the document alone (its export leaves out what links levels)
+    if groups.is_empty() || self.scene.settings.game() != TRIED {
+      return self.try_document(Vec::new());
+    }
+    // a project of several levels: tried from the level of the selection, else from its first
+    // level; the others exported again into the try's folder, with the options of their last
+    // export, and built with it (in place of the level of the game they replace)
+    let main = groups
+      .iter()
+      .copied()
+      .find(|&g| self.selection.contains(&self.primary) && self.scene.is_ancestor(g, self.primary))
+      .unwrap_or(groups[0]);
+    let mut others = Vec::new();
+    for g in groups.into_iter().filter(|&g| g != main) {
+      let name = self.scene.find(g).map(|n| n.name.clone()).unwrap_or_default();
+      let folder = test_dir(TRIED).join("linked").join(&name);
+      let _ = std::fs::remove_dir_all(&folder);
+      let (work, o) = self.linked_export_work(g, &folder.to_string_lossy())?;
+      others.push((work, o, folder));
+    }
+    let level = self.linked_scene(main);
+    let kept = std::mem::replace(&mut self.scene, level);
+    let tried = self.try_document(others);
+    self.scene = kept;
+    tried
+  }
+
+  /// The try of the document, `others` exported and built with it: (their export, its options,
+  /// its folder)
+  fn try_document(
+    &mut self,
+    others: Vec<(ExportWork, LevelExportOptions, PathBuf)>,
+  ) -> Result<(), String> {
+    // in the game the level is made for; what only Jak 3's export makes (levels replaced, linked)
+    // is Jak 3's
+    let game = self.scene.settings.game().to_string();
+    let jak3 = game == TRIED;
+    let (_, _, found) = self.game_install(&game);
     let install = found.map_err(|e| tr(e).to_string())?;
-    // another game listening where goalc connects: told now, nothing written
+    // another game listening where goalc connects (only for the installation's gk itself, on
+    // 8114): told now, nothing written
     let ours = lock(&self.game_test.session)
       .gk
       .as_mut()
       .is_some_and(Program::alive);
-    if !ours && port_taken(GAME_PORT) {
-      return Err(strf!(tr("game_test.error.port_taken"), GAME_PORT));
+    let dir = test_dir(&game);
+    let (gk, port) = game_program(&install, &dir);
+    if !ours && port_taken(port) {
+      return Err(strf!(tr("game_test.error.port_taken"), port));
     }
     // the document exported as the level of the tries, the Export window's options kept
-    let dir = test_dir(TRIED);
     let work = dir.join("work");
     let mut o = self.default_export_options();
     o.name = NAME.into();
     o.nickname = NICKNAME.into();
     o.iso_name = "JLETEST".into();
-    o.replaces.clear();
+    // a level of the game replaced: tried in its place (its region trees, its code, read by the
+    // export from the level replaced)
+    // its own, else the one its last export replaced (the Export window's choice)
+    let replaces = if jak3 {
+      self.level_replaces(0)
+    } else {
+      String::new()
+    };
+    o.replaces = replaces.clone();
     o.region_trees = Value::Null;
     o.folder = work.to_string_lossy().into_owned();
     o.start = self.export_start_point();
+    // where Jak starts: at the checkpoint selected (its continue point, numbered as the export
+    // numbers them), else at the level's start
+    let from = match self.selected_checkpoint() {
+      Some(k) if replaces.is_empty() => format!("{NAME}-checkpoint-{k}"),
+      _ if replaces.is_empty() => format!("{NAME}-start"),
+      // a level replaced: the game's continue point showing it nearest to the start
+      _ => self
+        .replaced_continue(&replaces, o.start)
+        .ok_or_else(|| strf!(tr("game_test.error.no_continue"), &replaces))?,
+    };
+    let mut linked: Vec<(String, PathBuf)> = Vec::new();
+    let mut in_place: Vec<(String, String)> = Vec::new();
+    let mut works: Vec<ExportWork> = Vec::new();
+    for (work, o, folder) in others {
+      if !o.replaces.is_empty() {
+        in_place.push((o.name.clone(), o.replaces.clone()));
+      }
+      linked.push((o.name, folder));
+      works.push(work);
+    }
+    let (doors, added) = if jak3 {
+      (self.linked_levels(), self.replaced_added_levels())
+    } else {
+      Default::default()
+    };
+    for l in doors {
+      if !linked.iter().any(|x| x.0 == l.0) {
+        linked.push(l);
+      }
+    }
+    // the levels added to it that an export replaces: built and loaded in their place
+    for (name, at, level) in added {
+      if !linked.iter().any(|l| l.0 == name) && !in_place.iter().any(|p| p.1 == level) {
+        linked.push((name.clone(), at));
+        in_place.push((name, level));
+      }
+    }
     let kept = (self.export.options.clone(), self.export.level.clone());
+    let ocean = jak3 && o.ocean == "city";
     let export = self.export_work(o);
     (self.export.options, self.export.level) = kept;
-    let export = export?;
+    works.push(Box::new(export?));
+    let export = move || export_all(works);
     let _ = std::fs::remove_dir_all(work.join("custom_assets"));
     let _ = std::fs::remove_dir_all(work.join("goal_src"));
     *lock(&self.game_test.last) = json!({"step": "game_test.step.export", "done": false});
@@ -513,6 +911,13 @@ impl Editor {
       last: self.game_test.last.clone(),
       notify: self.notify.clone(),
       started: Instant::now(),
+      from,
+      gk,
+      port,
+      replaces,
+      ocean,
+      linked,
+      in_place,
     };
     self.run_job(
       "game_test",
@@ -538,6 +943,34 @@ impl Editor {
   }
 }
 
+/// The models of the props of the levels built (their name, their export's folder: the custom_models
+/// of their .jsonc, io/prop_actors.rs) copied into the project's
+/// custom_assets/<game>/models/custom_levels/, where build-actor and the level builder read them.
+/// Answers their names.
+fn copy_prop_models(
+  levels: impl Iterator<Item = (String, PathBuf)>,
+  proj: &Path,
+  game: &str,
+) -> Result<Vec<String>, String> {
+  let to = proj.join("custom_assets").join(game).join("models/custom_levels");
+  let mut out: Vec<String> = Vec::new();
+  for (name, at) in levels {
+    let assets = at.join("custom_assets").join(game);
+    let jsonc = read_jsonc(&assets.join("levels").join(&name).join(format!("{name}.jsonc")))?;
+    for m in jsonc["custom_models"].as_array().into_iter().flatten() {
+      let Some(m) = m.as_str().filter(|m| !out.iter().any(|o| o == m)) else {
+        continue;
+      };
+      std::fs::create_dir_all(&to).map_err(|e| e.to_string())?;
+      let file = format!("{m}.glb");
+      std::fs::copy(assets.join("models/custom_levels").join(&file), to.join(&file))
+        .map_err(|e| format!("{file}: {e}"))?;
+      out.push(m.to_string());
+    }
+  }
+  Ok(out)
+}
+
 /// What a try gives back: its time or why it failed, the levels the export read
 type TryResult = (Result<f64, String>, Vec<(String, Arc<crate::scene::Scene>)>);
 
@@ -550,6 +983,19 @@ struct Try {
   last: Arc<Mutex<Value>>,
   notify: Option<Notify>,
   started: Instant,
+  /// the continue point Jak starts at
+  from: String,
+  /// the game program and the port it listens on (game_program)
+  gk: PathBuf,
+  port: u16,
+  /// the level of the game the document replaces ("": a level of its own)
+  replaces: String,
+  /// Haven's sea drawn with it (the export's ocean): set on the level replaced too
+  ocean: bool,
+  /// the levels its doors load, exported before: (name, the export's folder)
+  linked: Vec<(String, PathBuf)>,
+  /// of `linked`, those replacing a level added to the document: (name, the level of the game)
+  in_place: Vec<(String, String)>,
 }
 
 impl Try {
@@ -575,10 +1021,17 @@ impl Try {
   fn run(self, export: impl FnOnce() -> ExportResult) -> TryResult {
     // goalc and the game of the last try, out of the session while the try works (the interface
     // reads the session meanwhile)
-    let (goalc, mut gk) = {
+    let (mut goalc, mut gk) = {
       let mut s = lock(&self.session);
       (s.goalc.take(), s.gk.take())
     };
+    // the game of the last try gone (closed, crashed, or stopped after a try that failed): its
+    // goalc, left connected to it, may never answer again (a make waited forever): a new one
+    if !gk.as_mut().is_some_and(|p| p.alive())
+      && let Some(mut g) = goalc.take()
+    {
+      g.program.kill();
+    }
     let (r, goalc, read) = std::thread::scope(|scope| {
       // goalc learns the game's types while the level is exported and built
       let types = scope.spawn(|| self.goalc(goalc));
@@ -649,12 +1102,15 @@ impl Try {
       port,
       data: self.install.data.clone(),
       evals: 0,
+      last: String::new(),
     };
     // the engine compiled: goalc knows the game's types (a goalc of its own compiles everything
-    // once, into its project's out/)
-    g.eval(
-      "(make \"$OUT/obj/entity-debug.o\")",
-      Duration::from_secs(600),
+    // once, into its project's out/). A file using a global defined by a file out of its DGO
+    // list's order (Jak 1's pad.gc, *pc-settings* of pckernel-impl.gc) has that file made first
+    make(
+      &mut g,
+      "$OUT/obj/entity-debug.o",
+      &proj.join("goal_src").join(&self.install.game),
     )?;
     Ok(g)
   }
@@ -722,27 +1178,61 @@ impl Try {
     gk: &mut Option<Program>,
     code_file: &str,
   ) -> Result<(), String> {
-    let level = self.dir.join("work/custom_assets/jak3/levels").join(NAME);
+    let game = &self.install.game;
+    let level = self
+      .dir
+      .join("work/custom_assets")
+      .join(game)
+      .join("levels")
+      .join(NAME);
     let gd =
       std::fs::read_to_string(level.join(format!("{NAME}.gd"))).map_err(|e| e.to_string())?;
     self.step(1, "game_test.step.build");
     let proj = self.dir.join("goalc");
-    let game = &self.install.game;
     // the level in the project, where the game's project looks for custom levels
     let levels = proj.join("custom_assets").join(game).join("levels");
     std::fs::create_dir_all(&levels).map_err(|e| e.to_string())?;
     link_folder(&levels.join(NAME), &level)?;
+    // the levels its doors load, exported before: in the project too
+    for (name, at) in &self.linked {
+      link_folder(
+        &levels.join(name),
+        &at
+          .join("custom_assets")
+          .join(game)
+          .join("levels")
+          .join(name),
+      )?;
+    }
     // the builder reads the DGOs of inputs.jsonc: GAME.CGO (the common textures) and those holding
     // the level's art groups, as the game's own .gd files list them (all of them when one is not)
-    let jsonc = read_jsonc(&level.join(format!("{NAME}.jsonc")))?;
-    let wanted: Vec<String> = jsonc["art_groups"]
-      .as_array()
-      .map(|a| {
-        a.iter()
-          .filter_map(|v| v.as_str().map(String::from))
-          .collect()
-      })
-      .unwrap_or_default();
+    let mut wanted: Vec<String> = Vec::new();
+    let jsonc_files = std::iter::once(level.join(format!("{NAME}.jsonc"))).chain(
+      self.linked.iter().map(|(name, at)| {
+        at.join("custom_assets")
+          .join(game)
+          .join("levels")
+          .join(name)
+          .join(format!("{name}.jsonc"))
+      }),
+    );
+    for f in jsonc_files {
+      let jsonc = read_jsonc(&f)?;
+      wanted.extend(
+        jsonc["art_groups"]
+          .as_array()
+          .into_iter()
+          .flatten()
+          .filter_map(|v| v.as_str().map(String::from)),
+      );
+    }
+    // the models of their props (io/prop_actors.rs): where build-actor and the level builder read
+    // them, built before the DGOs
+    let models = copy_prop_models(
+      std::iter::once((NAME.to_string(), self.dir.join("work"))).chain(self.linked.iter().cloned()),
+      &proj,
+      game,
+    )?;
     let inputs_file = |root: &Path| {
       root
         .join("decompiler/config")
@@ -753,6 +1243,10 @@ impl Try {
     if let Some(dgos) = art_group_dgos(&self.install, &wanted) {
       let mut names = vec!["CGO/GAME.CGO".to_string()];
       names.extend(dgos.into_iter().filter(|d| d != "CGO/GAME.CGO"));
+      // Jak 1's sky: Sandover's, read from its DGO (io/game_export/other_games.rs)
+      if game == "jak1" {
+        names.push("DGO/VI1.DGO".into());
+      }
       inputs["dgo_names"] = json!(names);
     }
     std::fs::write(
@@ -769,6 +1263,9 @@ impl Try {
        (load-file \"goal_src/{game}/game.gp\")\n\
        (build-custom-level \"{NAME}\")\n"
     );
+    for m in &models {
+      steps += &format!("(build-actor \"{m}\" :force-run #t)\n");
+    }
     if !code_file.is_empty() {
       let deps: Vec<String> = std::iter::once("entity-debug.o")
         .chain(
@@ -786,6 +1283,38 @@ impl Try {
       );
     }
     steps += &format!("(custom-level-cgo \"{nick}.DGO\" \"{NAME}/{NAME}.gd\")\n");
+    // the levels its doors load: built the same way, their code with them
+    let mut linked_files: Vec<(String, String)> = Vec::new();
+    for (name, at) in &self.linked {
+      let lgd = at
+        .join("custom_assets")
+        .join(game)
+        .join("levels")
+        .join(name)
+        .join(format!("{name}.gd"));
+      let gd_text = std::fs::read_to_string(&lgd).map_err(|e| format!("{}: {e}", lgd.display()))?;
+      let dgo = gd_text
+        .split('"')
+        .nth(1)
+        .filter(|d| d.to_uppercase().ends_with(".DGO"))
+        .map(str::to_uppercase)
+        .ok_or_else(|| format!("{}: no DGO", lgd.display()))?;
+      steps += &format!("(build-custom-level \"{name}\")\n");
+      let code = at
+        .join("goal_src")
+        .join(game)
+        .join("levels")
+        .join(name)
+        .join(format!("{name}-obs.gc"));
+      if code.is_file() {
+        steps += &format!(
+          "(defstep :in \"{}\" :tool 'goalc :out '(\"$OUT/obj/{name}-obs.o\") :dep '(\"$OUT/obj/entity-debug.o\"))\n",
+          code.to_string_lossy().replace('\\', "/")
+        );
+      }
+      steps += &format!("(custom-level-cgo \"{dgo}\" \"{name}/{name}.gd\")\n");
+      linked_files.push((dgo, format!("{name}.fr3")));
+    }
     let project = proj.join(format!("{NAME}.gp"));
     std::fs::write(&project, steps).map_err(|e| e.to_string())?;
     goalc.eval(
@@ -795,11 +1324,21 @@ impl Try {
       ),
       Duration::from_secs(60),
     )?;
-    make(goalc, &format!("$OUT/obj/{NAME}.go"))?;
+    let src = proj.join("goal_src").join(game);
+    make(goalc, &format!("$OUT/obj/{NAME}.go"), &src)?;
+    for m in &models {
+      make(goalc, &format!("$OUT/obj/{m}-ag.go"), &src)?;
+    }
     // its DGO: the level's code compiled, the game's code and art groups it lists (copied from the
     // game's art), packed
     self.step(2, "game_test.step.code");
-    make(goalc, &format!("$OUT/iso/{nick}.DGO"))?;
+    make(goalc, &format!("$OUT/iso/{nick}.DGO"), &src)?;
+    for (name, _) in &self.linked {
+      make(goalc, &format!("$OUT/obj/{name}.go"), &src)?;
+    }
+    for (dgo, _) in &linked_files {
+      make(goalc, &format!("$OUT/iso/{dgo}"), &src)?;
+    }
     // the game of the last try closed first: it reads the DGO
     if let Some(mut old) = gk.take() {
       old.kill();
@@ -807,10 +1346,14 @@ impl Try {
     self.step(3, "game_test.step.pack");
     let out = self.install.out();
     let built = proj.join("out").join(game);
-    let files = [
+    let mut files = vec![
       ("iso", format!("{nick}.DGO")),
       ("fr3", format!("{NAME}.fr3")),
     ];
+    for (dgo, fr3) in &linked_files {
+      files.push(("iso", dgo.clone()));
+      files.push(("fr3", fr3.clone()));
+    }
     {
       let mut s = lock(&self.session);
       for (dir, file) in &files {
@@ -823,34 +1366,58 @@ impl Try {
       std::fs::copy(built.join(dir).join(file), out.join(dir).join(file))
         .map_err(|e| format!("{file}: {e}"))?;
     }
+    // the levels' own sound banks (Jak 1's and Jak II's sounds of their zones, io/game_audio): in
+    // the game's iso/ while it is tried, as the DGOs
+    let linked_dirs = self.linked.iter().map(|(name, at)| {
+      at.join("custom_assets")
+        .join(game)
+        .join("levels")
+        .join(name)
+    });
+    for b in std::iter::once(level.clone())
+      .chain(linked_dirs)
+      .flat_map(|d| crate::io::game_audio::bank_files(&d))
+    {
+      let put = out.join("iso").join(b.file_name().unwrap_or_default());
+      {
+        let mut s = lock(&self.session);
+        s.files.retain(|f| *f != put);
+        s.files.push(put.clone());
+      }
+      std::fs::copy(&b, &put).map_err(|e| format!("{}: {e}", put.display()))?;
+    }
 
     self.step(4, "game_test.step.start");
-    if port_taken(GAME_PORT) {
-      return Err(strf!(tr("game_test.error.port_taken"), GAME_PORT));
+    if port_taken(self.port) {
+      return Err(strf!(tr("game_test.error.port_taken"), self.port));
     }
-    let mut cmd = Command::new(&self.install.gk);
+    let mut cmd = Command::new(&self.gk);
     cmd
       .args(["--game", &self.install.game, "--proj-path"])
       .arg(self.install.data())
       .args(["--", "-boot", "-fakeiso", "-debug"]);
     let game = gk.insert(Program::start(cmd)?);
     self.started(game, "gk");
-    // its listener could not take the port (it says so before booting): another game has it
+    // its listener could not take the port (it says so before booting): another game has it.
+    // Booted: "calling play-boot!" (Jak II, Jak 3), "calling play" (Jak 1)
     let booted = game.wait_for(
       0,
-      &["calling play-boot", "failed to bind"],
+      &["calling play", "failed to bind"],
       Duration::from_secs(90),
     );
     let gk_out = game.since(0);
     match booted {
       _ if gk_out.contains("failed to bind") => {
-        return Err(strf!(tr("game_test.error.port_taken"), GAME_PORT));
+        return Err(strf!(tr("game_test.error.port_taken"), self.port));
       }
       Some(_) => {}
       None => return Err(strf!(tr("game_test.error.game"), last_lines(&gk_out, 6))),
     }
     for _ in 0..20 {
-      goalc.eval("(lt)", Duration::from_secs(15))?;
+      goalc.eval(
+        &format!("(listen-to-target \"127.0.0.1\" {})", self.port),
+        Duration::from_secs(15),
+      )?;
       if goalc.connected() {
         break;
       }
@@ -863,36 +1430,190 @@ impl Try {
     wait_value(goalc, "(if *target* 1 0)", Duration::from_secs(90))?;
 
     self.step(5, "game_test.step.load");
-    let info = std::fs::read_to_string(level.join("level-info.gc")).map_err(|e| e.to_string())?;
-    let define = info
-      .find("(define ")
-      .zip(info.find("(#when PC_PORT"))
-      .map(|(a, b)| info[a..b].trim().to_string())
-      .ok_or("level-info.gc")?;
-    goalc.eval(&define, Duration::from_secs(60))?;
+    // a level's definition as the export writes it, declared to the running game
+    let declare = |goalc: &mut Goalc, dir: &Path, name: &str| -> Result<(), String> {
+      let info = std::fs::read_to_string(dir.join("level-info.gc")).map_err(|e| e.to_string())?;
+      let define = info
+        .find("(define ")
+        .zip(info.find("(#when PC_PORT"))
+        .map(|(a, b)| info[a..b].trim().to_string())
+        .ok_or("level-info.gc")?;
+      goalc.eval(&define, Duration::from_secs(60))?;
+      goalc.eval(
+        &format!("(cons! *level-load-list* '{name})"),
+        Duration::from_secs(20),
+      )?;
+      Ok(())
+    };
+    if self.replaces.is_empty() {
+      declare(goalc, &level, NAME)?;
+    } else {
+      // in place of the game's level: its definition loads the try's DGO (and draws Haven's sea)
+      let r = &self.replaces;
+      let ocean = if self.ocean {
+        format!(" (set! (-> {r} ocean) '*ocean-map-city*)")
+      } else {
+        String::new()
+      };
+      goalc.eval(
+        &format!("(begin (set! (-> {r} nickname) '{NICKNAME}){ocean})"),
+        Duration::from_secs(20),
+      )?;
+    }
+    for (name, at) in &self.linked {
+      let dir = at
+        .join("custom_assets")
+        .join(&self.install.game)
+        .join("levels")
+        .join(name);
+      if let Some((_, level)) = self.in_place.iter().find(|(n, _)| n == name) {
+        // in place of the game's level: its definition loads that DGO
+        let nick = read_jsonc(&dir.join(format!("{name}.jsonc")))?["nickname"]
+          .as_str()
+          .unwrap_or_default()
+          .to_string();
+        goalc.eval(
+          &format!("(set! (-> {level} nickname) '{nick})"),
+          Duration::from_secs(20),
+        )?;
+      } else {
+        declare(goalc, &dir, name)?;
+      }
+    }
     goalc.eval(
-      &format!("(cons! *level-load-list* '{NAME})"),
-      Duration::from_secs(20),
-    )?;
-    goalc.eval(
-      &format!("(start 'play (get-continue-by-name *game-info* \"{NAME}-start\"))"),
+      &format!(
+        "(start 'play (get-continue-by-name *game-info* \"{}\"))",
+        self.from
+      ),
       Duration::from_secs(30),
     )?;
+    // the objects of the levels OpenGOAL's builder made are born whatever the game's option "PS2
+    // actor visibility" says: it births only the objects whose bit is set in their level's
+    // visibility, and such a level has none (its bits stay 0, its objects never come). A level for
+    // Jak 1 or Jak II has no object (its export leaves them out)
+    let jak3 = self.install.game == TRIED;
+    if jak3 {
+      goalc.eval(K_VISIBLE_OBJECTS, Duration::from_secs(20))?;
+    }
+    let shown = if self.replaces.is_empty() {
+      NAME
+    } else {
+      self.replaces.as_str()
+    };
+    // Jak 3's level-status? takes a second argument, Jak 1's and Jak II's level-status none
+    let status = if jak3 {
+      format!("(level-status? *level* '{shown} #f)")
+    } else {
+      format!("(level-status *level* '{shown})")
+    };
     wait_value(
       goalc,
-      &format!("(if (= (level-status? *level* '{NAME} #f) 'active) 1 0)"),
+      &format!("(if (= {status} 'active) 1 0)"),
       Duration::from_secs(120),
     )
   }
 }
 
-/// goalc makes `target` (a file of its project's outputs); an error when it does not say it built it
-fn make(goalc: &mut Goalc, target: &str) -> Result<(), String> {
-  let a = goalc.eval(&format!("(make \"{target}\")"), Duration::from_secs(600))?;
-  if !a.contains("Successfully built") {
-    return Err(strf!(tr("game_test.error.build"), last_lines(&a, 8)));
+/// Every frame, the visibility bits of the levels with no visibility data (the builder's) set, so
+/// that their objects are born with the option "PS2 actor visibility" on (entity.gc's
+/// actors-update checks `is-object-visible?` then); the objects' vis-id is 0
+const K_VISIBLE_OBJECTS: &str = "(process-spawn-function process (lambda :behavior process ()   (loop (dotimes (i (-> *level* length)) (let ((lev (-> *level* level i)))   (when (and (= (-> lev status) 'active) (zero? (-> lev bsp visible-list-length)))   (let ((bits (the (pointer uint8) (-> lev vis-bits)))) (dotimes (k 16) (set! (-> bits k) #xff))))))   (suspend))) :name \"jle-visible\" :to *display-pool*)";
+
+/// goalc makes `target` (a file of its project's outputs); an error when it does not say it built it.
+/// The game's project gives each file of the game's code the files before it in its DGO's list as
+/// dependencies, "slightly wrong" (game.gp): a file whose parent type is defined in another DGO's
+/// list (Spargus' was-squad-control under the city's squad-control) stops the build when that file
+/// was not compiled yet. The file of the game's sources (`src`) defining that type is made first,
+/// then the target again (a few times at most).
+fn make(goalc: &mut Goalc, target: &str, src: &Path) -> Result<(), String> {
+  let mut made: Vec<String> = Vec::new();
+  loop {
+    let r = goalc.eval(&format!("(make \"{target}\")"), Duration::from_secs(600));
+    let missing = unknown_name(&goalc.last)
+      .and_then(|(name, ways)| file_defining(src, &name, ways))
+      .filter(|f| !made.contains(f) && made.len() < 32);
+    match (r, missing) {
+      (_, Some(file)) => {
+        log_info!("game_test: %s first (it defines a parent type)", &file);
+        goalc.eval(
+          &format!("(make \"$OUT/obj/{file}.o\")"),
+          Duration::from_secs(600),
+        )?;
+        made.push(file);
+      }
+      (Err(e), None) => return Err(e),
+      (Ok(a), None) if !a.contains("Successfully built") => {
+        return Err(strf!(tr("game_test.error.build"), last_lines(&a, 8)));
+      }
+      (Ok(_), None) => return Ok(()),
+    }
   }
-  Ok(())
+}
+
+/// what goalc says it does not know, and the forms that define such a thing: a type ("Type
+/// squad-control is unknown"), a global ("The symbol *race-state* was looked up as a global
+/// variable, but it does not exist")
+fn unknown_name(answer: &str) -> Option<(String, &'static [&'static str])> {
+  const TYPE: &[&str] = &["deftype"];
+  const GLOBAL: &[&str] = &[
+    "define",
+    "define-perm",
+    "defun",
+    "defun-debug",
+    "defbehavior",
+  ];
+  for (start, end, ways) in [
+    ("Type Error: Type ", "is unknown", TYPE),
+    (
+      "The symbol ",
+      "was looked up as a global variable, but it does not exist",
+      GLOBAL,
+    ),
+  ] {
+    let Some(at) = answer.find(start) else {
+      continue;
+    };
+    let rest = &answer[at + start.len()..];
+    let Some(name) = rest.split_whitespace().next() else {
+      continue;
+    };
+    if rest[name.len()..].trim_start().starts_with(end) {
+      return Some((name.to_string(), ways));
+    }
+  }
+  None
+}
+
+/// the file (its name without .gc) of the game's sources under `src` that defines `t` with one of
+/// the forms `ways`
+fn file_defining(src: &Path, t: &str, ways: &[&str]) -> Option<String> {
+  let want: Vec<String> = ways
+    .iter()
+    .flat_map(|w| {
+      [
+        format!("({w} {t} "),
+        format!(
+          "({w} {t}
+"
+        ),
+      ]
+    })
+    .collect();
+  let mut dirs = vec![src.to_path_buf()];
+  while let Some(d) = dirs.pop() {
+    for e in std::fs::read_dir(&d).ok()?.flatten() {
+      let p = e.path();
+      if p.is_dir() {
+        dirs.push(p);
+      } else if p.extension().is_some_and(|x| x == "gc")
+        && std::fs::read_to_string(&p)
+          .is_ok_and(|text| want.iter().any(|w| text.contains(w.as_str())))
+      {
+        return p.file_stem().map(|s| s.to_string_lossy().into_owned());
+      }
+    }
+  }
+  None
 }
 
 /// Asks `form` until the game answers 1
@@ -913,6 +1634,93 @@ fn wait_value(goalc: &mut Goalc, form: &str, timeout: Duration) -> Result<(), St
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn a_gk_of_its_own_on_another_port() {
+    // gk's code as it is built: the listener's port 8111 + the game's number
+    let dir = std::env::temp_dir().join(format!("jle-gk-port-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let gk = dir.join("gk.exe");
+    let listener = [0xbf, 0xaf, 0x1f, 0x00, 0x00, 0x03, 0x3d, 0x9d, 0x7b];
+    let code = [&[0x90u8; 9][..], &listener[..], &[0xcc; 5][..]].concat();
+    std::fs::write(&gk, &code).unwrap();
+    let copy = gk_on_port(&gk, 3, 8131, &dir.join("gk-8131")).unwrap();
+    let patched = std::fs::read(&copy).unwrap();
+    // listens on 8131 for Jak 3; the installation's untouched; the copy named as it is
+    assert_eq!(&patched[10..14], &(8131u32 - 3).to_le_bytes());
+    assert_eq!(std::fs::read(&gk).unwrap(), code);
+    assert_eq!(copy.file_name().unwrap(), "gk.exe");
+    // made once: asked again, the same file
+    assert_eq!(
+      gk_on_port(&gk, 3, 8131, &dir.join("gk-8131")).unwrap(),
+      copy
+    );
+    // another program (the instruction absent): none
+    std::fs::write(&gk, [0x90u8; 20]).unwrap();
+    assert!(gk_on_port(&gk, 3, 8132, &dir.join("gk-8132")).is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+  }
+
+  #[test]
+  fn a_try_from_the_checkpoint_selected() {
+    let mut ed = Editor::new();
+    ed.write_prefs = false;
+    ed.new_document();
+    let mut cps = Vec::new();
+    for x in [0.0, 10.0] {
+      assert!(ed.start_gameplay_placement("checkpoint", true));
+      cps.push(
+        ed.place_at(&crate::math::Mat4::translate(crate::math::Vec3::new(
+          x, 0.0, 0.0,
+        )))[0],
+      );
+    }
+    ed.selection = [cps[1]].into_iter().collect();
+    ed.primary = cps[1];
+    assert_eq!(ed.selected_checkpoint(), Some(2));
+    // its flag selected is not the checkpoint; nothing selected: the level's start
+    ed.selection.clear();
+    assert_eq!(ed.selected_checkpoint(), None);
+  }
+
+  #[test]
+  fn a_folder_of_projects_exports_and_tries_together() {
+    let root = std::env::temp_dir().join(format!("jle-try-group-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let mut ed = Editor::new();
+    ed.write_prefs = false;
+    ed.library_root = root.to_string_lossy().into_owned();
+    ed.new_document();
+    // a project of projects/world/: its export in exports/world/
+    let dir = root.join("projects").join("world").join("isle");
+    std::fs::create_dir_all(&dir).unwrap();
+    ed.project_path = dir.join("isle.glb").to_string_lossy().into_owned();
+    assert_eq!(ed.project_group().as_deref(), Some("world"));
+    let folder = ed.default_export_options().folder.replace('\\', "/");
+    assert!(folder.ends_with("exports/world/isle"), "{folder}");
+    // a zone loading a level exported there: built with the try
+    let level = root.join("exports/world/beach/custom_assets").join(TRIED).join("levels/bch");
+    std::fs::create_dir_all(&level).unwrap();
+    std::fs::write(level.join("level-info.gc"), ";; bch").unwrap();
+    assert!(ed.start_gameplay_placement("zone", true));
+    let z = ed.place_at(&crate::math::Mat4::identity())[0];
+    ed.set_zone(&serde_json::json!({"id": z, "loads": "ctywide-ff bch"})).unwrap();
+    let linked = ed.linked_levels();
+    assert!(linked.len() == 1 && linked[0].0 == "bch" && linked[0].1.ends_with("beach"));
+    // and the levels the zones of that level load (in its code)
+    let code = root.join("exports/world/beach/goal_src/jak3/levels/bch");
+    std::fs::create_dir_all(&code).unwrap();
+    std::fs::write(code.join("bch-obs.gc"), "(defun jle-bch-zone-f0 ()
+  (jle-bch-zone-levels '(ctywide-ff jgl) '(bch))
+").unwrap();
+    let level = root.join("exports/world/jungle/custom_assets").join(TRIED).join("levels/jgl");
+    std::fs::create_dir_all(&level).unwrap();
+    std::fs::write(level.join("level-info.gc"), ";; jgl").unwrap();
+    let linked: Vec<String> = ed.linked_levels().into_iter().map(|l| l.0).collect();
+    assert!(linked.contains(&"jgl".to_string()), "{linked:?}");
+    let _ = std::fs::remove_dir_all(&root);
+  }
 
   #[test]
   fn compiler_output_read() {

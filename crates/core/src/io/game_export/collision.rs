@@ -237,7 +237,8 @@ pub(crate) fn collision_group_level(name: &str) -> Option<&str> {
 
 /// The parts of triangle abc to keep, `gone(point)` saying where the collision has no piece left:
 /// all of it, none, or (when its corners and its middle disagree) its quarters, each decided again,
-/// down to 1 m
+/// down to 2 m (finer, the cut's edge alone fills the 461 triangles Jak gathers: a jungle of Jak 1
+/// cut along a wall had 550 triangles under 1 m there)
 pub(super) fn keep_parts(
   a: Vec3,
   b: Vec3,
@@ -248,7 +249,7 @@ pub(super) fn keep_parts(
 ) {
   let middle = gone((a + b + c) * (1.0 / 3.0));
   let longest = length2(b - a).max(length2(c - b)).max(length2(a - c));
-  if depth < 6 && longest > 1.0 && (gone(a) != middle || gone(b) != middle || gone(c) != middle) {
+  if depth < 6 && longest > 4.0 && (gone(a) != middle || gone(b) != middle || gone(c) != middle) {
     let (ab, bc, ca) = ((a + b) * 0.5, (b + c) * 0.5, (c + a) * 0.5);
     keep_parts(a, ab, ca, depth + 1, gone, out);
     keep_parts(ab, b, bc, depth + 1, gone, out);
@@ -269,6 +270,86 @@ pub(super) const K_COLLIDE_CACHE_TRIS: usize = 460;
 /// the pieces of decor colliding by their shape are 4 m across at least (walls, floors, catwalks,
 /// stairs); the smaller ones (unless given a collision in the editor, or shapes of the editor) none
 pub(super) const K_SMALL_PIECE: f32 = 4.0;
+
+/// Where the faces of `mesh` placed by `m` lie: the box around its corners (exact, where the box
+/// of its own box turned would not be)
+pub(super) fn faces_bounds(m: &Mat4, mesh: &Mesh) -> AABB {
+  let mut b = AABB::default();
+  for p in &mesh.prims {
+    for &q in &p.pos {
+      b.add(m.point(q));
+    }
+  }
+  b
+}
+
+/// Whether the mesh `now` placed by `m` has the points of `was` placed by `w`, nine in ten of them at
+/// least where they were (5 cm): the same piece, a few of its points moved
+pub(super) fn mostly_in_place(m: &Mat4, now: &Mesh, w: &Mat4, was: &Mesh) -> bool {
+  if now.prims.len() != was.prims.len()
+    || now
+      .prims
+      .iter()
+      .zip(&was.prims)
+      .any(|(a, b)| a.pos.len() != b.pos.len())
+  {
+    return false;
+  }
+  let (mut moved, mut all) = (0usize, 0usize);
+  for (a, b) in now.prims.iter().zip(&was.prims) {
+    for (&p, &q) in a.pos.iter().zip(&b.pos) {
+      all += 1;
+      if length(m.point(p) - w.point(q)) > 0.05 {
+        moved += 1;
+      }
+    }
+  }
+  all > 0 && moved * 10 < all
+}
+
+/// The parts of triangle abc between the heights `lo` and `hi` (meters), as triangles
+pub(crate) fn clip_band(
+  a: Vec3,
+  b: Vec3,
+  c: Vec3,
+  lo: f32,
+  hi: f32,
+  out: &mut impl FnMut(Vec3, Vec3, Vec3),
+) {
+  let mut poly = vec![a, b, c];
+  for (plane, above) in [(lo, true), (hi, false)] {
+    let inside = |q: Vec3| if above { q.y >= plane } else { q.y <= plane };
+    let mut next = Vec::with_capacity(poly.len() + 2);
+    for k in 0..poly.len() {
+      let (p, q) = (poly[k], poly[(k + 1) % poly.len()]);
+      if inside(p) {
+        next.push(p);
+      }
+      if inside(p) != inside(q) {
+        next.push(p + (q - p) * ((plane - p.y) / (q.y - p.y)));
+      }
+    }
+    poly = next;
+    if poly.len() < 3 {
+      return;
+    }
+  }
+  for k in 1..poly.len() - 1 {
+    out(poly[0], poly[k], poly[k + 1]);
+  }
+}
+
+/// The cell of the builder's grid of a level's collision (meters): 30000 units
+pub(super) const K_HASH_CELL: f32 = 30000.0 / 4096.0;
+
+/// The level's memory the builder's grid of its collision spanning `size` (meters) takes: a cell
+/// every 7.3 m along each axis (255 at most: wider, the cells grow), 4 bytes each however empty
+pub(crate) fn collision_grid_bytes(size: Vec3) -> usize {
+  (0..3)
+    .map(|k| ((size[k] / K_HASH_CELL) as usize).clamp(1, 255))
+    .product::<usize>()
+    * 4
+}
 
 pub(super) const K_CACHE_BOX_LO: Vec3 = Vec3::new(-3.2, -2.0, -3.2);
 
@@ -415,9 +496,10 @@ pub fn own_level_node(scene: &Scene, i: usize) -> bool {
   true
 }
 
-/// The levels whose collision the document has (its "<level>-collision" groups: "jak2-<level>" for
-/// a level of Jak II): the export compares their decor with the level as extracted
-/// (LevelExportOptions::originals) when it keeps the game's collision. Each once, in order.
+/// The levels whose collision the document has (its "<level>-collision" groups: "jak2-<level>",
+/// "jak1-<level>" for a level of Jak II, of Jak 1): the export compares their decor with the level
+/// as extracted (LevelExportOptions::originals) when it keeps the game's collision. Each once, in
+/// order.
 pub fn collision_levels(scene: &Scene) -> Vec<String> {
   let mut out: Vec<String> = Vec::new();
   for n in &scene.nodes {

@@ -1,6 +1,6 @@
 //! Putting the selection in order and repeating it (Edit > Arrange, Edit > Repeat the
 //! selection...), the undo history listed (Edit > History...), and what makes a level playable
-//! placed in the view (the Build panel's Gameplay: where Jak starts, the checkpoints he continues
+//! placed in the view (the Game tab: where Jak starts, the checkpoints he continues
 //! from, the zones he falls to his death in; the export writes them: io/game_export).
 
 use std::f32::consts::PI;
@@ -13,10 +13,14 @@ use super::levels::{copy_nodes, paste_nodes};
 use super::placement::{Placement, PlacementKind};
 use crate::history::NodeChange;
 use crate::i18n::tr;
+use crate::io::asset_library::game_folder;
+use crate::io::texture_palette::read_level_textures;
+use crate::io::zones::{WaterLook, Zone, water_look, water_look_for, zone_json};
 use crate::math::{AABB, Mat4, Quat, Ray, Transform, Vec3, Vec4};
 use crate::scene::pick::{PickFilter, pick};
+use crate::scene::shapes::add_texture_once;
 use crate::scene::shapes::{ShapeParams, make_shape};
-use crate::scene::{Mesh, NodeKind, Scene};
+use crate::scene::{AlphaMode, Material, Mesh, NodeKind, Scene};
 use crate::strf;
 
 /// the actor types of the gameplay markers (not the game's: the export makes them what they do)
@@ -118,6 +122,103 @@ fn ground_below(scene: &Scene, p: Vec3, skip: &[u32]) -> Option<f32> {
   };
   let hit = pick(scene, &Ray::new(p, Vec3::new(0.0, -1.0, 0.0)), &f);
   hit.hit().then_some(hit.point.y)
+}
+
+/// The material of the zones (`name`: zone, water-zone): `color` seen through, made once
+fn zone_material(scene: &mut Scene, name: &str, color: Vec4) -> i32 {
+  let name = format!("jle-{name}");
+  if let Some(i) = scene.materials.iter().position(|m| m.name == name) {
+    return i as i32;
+  }
+  scene.add_material(Material {
+    name,
+    base_color: color,
+    alpha: AlphaMode::Blend,
+    // under the alpha cut, the view leaves a surface out
+    cutoff: 0.0,
+    ..Default::default()
+  })
+}
+
+impl Editor {
+  /// The level whose water a new water looks like: the document's, else the level style's
+  pub(crate) fn water_level(&self) -> String {
+    if !self.scene.settings.level.is_empty() {
+      self.scene.settings.level.clone()
+    } else {
+      self.placing.style_level.clone()
+    }
+  }
+
+  /// The material of a water look: the game's texture of its level (read from the library), as
+  /// see-through as the look, flowing in the view; made once (-1: the library lacks it)
+  pub(crate) fn water_material(&mut self, look: &WaterLook) -> i32 {
+    let name = format!("jle-water-{}", look.id);
+    if let Some(i) = self.scene.materials.iter().position(|m| m.name == name) {
+      return i as i32;
+    }
+    let folder = game_folder(&self.library_root);
+    if folder.is_empty() {
+      return -1;
+    }
+    let path = std::path::Path::new(&folder).join(look.file);
+    let Some(mut t) = read_level_textures(&path.to_string_lossy(), &[look.texture.to_string()])
+      .ok()
+      .and_then(|v| v.into_iter().next())
+    else {
+      return -1;
+    };
+    // the look's color and alpha in the texture itself (the game's water textures hold what their
+    // animation writes over them; the game lights the vertex colors of the level, not ours)
+    let a = (look.alpha * 255.0).round() as u8;
+    for px in t.rgba.chunks_mut(4) {
+      for (c, tint) in px.iter_mut().zip(look.tint) {
+        *c = (*c as f32 * tint * 1.25).round().min(255.0) as u8;
+      }
+      px[3] = a;
+    }
+    t.name = name.clone();
+    let texture = add_texture_once(&mut self.scene, t);
+    self.scene.add_material(Material {
+      name,
+      texture,
+      alpha: AlphaMode::Blend,
+      cutoff: 0.0,
+      water: true,
+      ..Default::default()
+    })
+  }
+
+  /// How a zone is drawn in the editor: its material, its color (the vertex colors), meters per
+  /// repeat of its texture. A water its look's texture and tint (blue when the library lacks it), the
+  /// others purple, seen through
+  pub(crate) fn zone_look(&mut self, z: &Zone) -> (i32, Vec4, f32) {
+    if !z.water.is_empty() {
+      let look = if z.look.is_empty() {
+        water_look_for(&self.water_level())
+      } else {
+        water_look(&z.look)
+      };
+      let m = self.water_material(look);
+      if m >= 0 {
+        // its color in its texture
+        return (m, Vec4::new(1.0, 1.0, 1.0, 1.0), look.tile);
+      }
+      let blue = Vec4::new(0.15, 0.5, 1.0, 0.35);
+      let tint = Vec4::new(look.tint[0], look.tint[1], look.tint[2], 1.0);
+      return (
+        zone_material(&mut self.scene, "water-zone", blue),
+        tint,
+        look.tile,
+      );
+    }
+    let purple = Vec4::new(0.6, 0.3, 1.0, 0.12);
+    (
+      zone_material(&mut self.scene, "zone", purple),
+      Vec4::new(purple.x, purple.y, purple.z, 1.0),
+      2.0,
+    )
+  }
 }
 
 /// A flag on a pole, the color of what it marks: in the editor only (the export never draws it)
@@ -414,11 +515,12 @@ impl Editor {
   }
 
   // ----------------------------------------------------------------------------------------------
-  // gameplay: where Jak starts, the checkpoints, the death zones
+  // gameplay: where Jak starts, the checkpoints, the death zones, the zones
   // ----------------------------------------------------------------------------------------------
 
   /// The Place tool with a gameplay marker: "start" (where Jak starts), "checkpoint" (where he
-  /// continues from once he passed it), "death_zone" (a fall to his death: an invisible box)
+  /// continues from once he passed it), "death_zone" (a fall to his death: an invisible box),
+  /// "zone" (a box changing the game while Jak is in it: io/zones), "water" (a zone he swims in)
   pub fn start_gameplay_placement(&mut self, what: &str, once: bool) -> bool {
     let mut pl = Placement {
       once,
@@ -445,6 +547,36 @@ impl Editor {
         pl.kind = PlacementKind::Marker;
         pl.name = K_CREATURE.into();
         pl.path = creature;
+      }
+      "zone" | "water" => {
+        // a box seen through, in the editor only: what it does is set in the inspector (io/zones);
+        // a water the look of the level's water, its surface drawn in the game too
+        let water = what == "water";
+        let zone = Zone {
+          water: if water { "swim".into() } else { String::new() },
+          look: if water {
+            water_look_for(&self.water_level()).id.into()
+          } else {
+            String::new()
+          },
+          ..Default::default()
+        };
+        let (material, color, tile) = self.zone_look(&zone);
+        pl.kind = PlacementKind::Shape;
+        pl.name = if water { "water-zone" } else { "zone" }.into();
+        pl.material = material;
+        pl.shape = ShapeParams {
+          kind: "box".into(),
+          size: if water {
+            Vec3::new(12.0, 3.0, 12.0)
+          } else {
+            Vec3::new(12.0, 6.0, 12.0)
+          },
+          color,
+          tile,
+          ..Default::default()
+        };
+        pl.extras = json!({ "og_zone": zone_json(&zone) });
       }
       "death_zone" => {
         pl.kind = PlacementKind::Shape;
@@ -587,7 +719,7 @@ impl Editor {
     Ok(points.len())
   }
 
-  /// What makes the level playable, to find it again (the Build panel's list): where Jak starts,
+  /// What makes the level playable, to find it again (the Game tab's list): where Jak starts,
   /// the checkpoints, the creatures' spawn points, the death zones, the moving objects with a route;
   /// [{id, kind, name, etype?, position, points?}]
   pub fn gameplay_list(&mut self) -> Value {
@@ -598,27 +730,23 @@ impl Editor {
     let mut routed = Vec::new();
     for (i, n) in self.scene.nodes.iter().enumerate() {
       let etype = n.extras["etype"].as_str().unwrap_or_default();
-      let kind = if n.kind == NodeKind::Actor && etype == K_START {
-        "start"
-      } else if n.kind == NodeKind::Actor && etype == K_CHECKPOINT {
-        "checkpoint"
-      } else if n.kind == NodeKind::Actor && n.extras.get(K_SPAWN).is_some() {
-        "creature"
-      } else if n.kind == NodeKind::Render
-        && n.extras["og_decor"]["collision"]["event"] == "endlessfall"
-      {
-        "death_zone"
-      } else {
+      let Some(kind) = crate::io::zones::gameplay_kind(n.kind, &n.extras) else {
         if n.kind == NodeKind::Actor && n.extras["lump"].get("path").is_some() {
           routed.push(n.id);
         }
         continue;
       };
+      if cache.reference.get(i) == Some(&true) {
+        continue; // a level shown to compare with
+      }
       let p = cache.worlds[i].col3(3);
       let stranded = kind == "creature" && crate::navmesh::navmesh_under(&meshes, p).is_none();
+      // the zone's description, to know it in a list
+      let what = crate::io::zones::zone_of(&n.extras).map_or(String::new(), |z| z.description);
       out.push(
         json!({"id": n.id, "kind": kind, "name": n.name, "etype": etype,
-        "position": [p.x, p.y, p.z], "stranded": stranded}),
+        "position": [p.x, p.y, p.z], "stranded": stranded, "level": self.level_of(n.id),
+        "description": what}),
       );
     }
     for id in routed {
@@ -631,7 +759,8 @@ impl Editor {
         let p = self.scene.world_of(id).col3(3);
         out.push(
           json!({"id": id, "kind": "route", "name": name, "etype": etype,
-          "position": [p.x, p.y, p.z], "points": route["points"].as_array().map_or(0, Vec::len)}),
+          "position": [p.x, p.y, p.z], "points": route["points"].as_array().map_or(0, Vec::len),
+          "level": self.level_of(id)}),
         );
       }
     }
@@ -818,6 +947,71 @@ mod tests {
     let zone = ed.place_at(&Mat4::translate(Vec3::new(0.0, -5.0, 0.0)));
     let z = ed.scene.find(zone[0]).unwrap();
     assert_eq!(z.extras["og_decor"]["collision"]["event"], "endlessfall");
+    // a zone and a water: boxes seen through, listed, what they do read by the export
+    assert!(ed.start_gameplay_placement("water", true));
+    let water = ed.place_at(&Mat4::translate(Vec3::new(20.0, 0.0, 0.0)));
+    assert!(ed.start_gameplay_placement("zone", true));
+    let zone = ed.place_at(&Mat4::translate(Vec3::new(40.0, 0.0, 0.0)));
+    let w = ed.scene.find(water[0]).unwrap();
+    let z = ed.scene.find(zone[0]).unwrap();
+    let w_mat = w.mesh.as_ref().unwrap().prims[0].material;
+    assert_eq!(ed.scene.materials[w_mat as usize].alpha, AlphaMode::Blend);
+    assert_eq!(crate::io::zones::zone_of(&w.extras).unwrap().water, "swim");
+    assert_eq!(
+      crate::io::zones::zone_of(&z.extras),
+      Some(Default::default())
+    );
+    let kinds: Vec<Value> = ed
+      .gameplay_list()
+      .as_array()
+      .unwrap()
+      .iter()
+      .map(|e| e["kind"].clone())
+      .collect();
+    assert!(kinds.contains(&json!("water")) && kinds.contains(&json!("zone")));
+    // what it does set in the inspector, the game's names only, one undo step
+    let steps = ed.history.labels().len();
+    ed.set_zone(&json!({"id": zone[0], "music": "city1", "camera_distance": 14.0}))
+      .unwrap();
+    assert!(
+      ed.set_zone(&json!({"id": zone[0], "music": "no-such-music"}))
+        .is_err()
+    );
+    assert!(
+      ed.set_zone(&json!({"id": roots[0], "music": "city1"}))
+        .is_err()
+    );
+    let info = ed.zone_info(zone[0]).unwrap();
+    assert!(info["music"] == "city1" && info["camera_distance"] == 14.0);
+    assert_eq!(ed.history.labels().len(), steps + 1);
+    ed.set_zone(&json!({"id": zone[0], "music": ""})).unwrap();
+    assert_eq!(ed.zone_info(zone[0]).unwrap()["music"], "");
+    // the levels it loads and lets go: a list or names separated by spaces
+    ed.set_zone(&json!({"id": zone[0], "loads": ["ctywide-ff", "mydist"], "unloads": "ctysluma ctyindb"}))
+      .unwrap();
+    let info = ed.zone_info(zone[0]).unwrap();
+    assert!(info["loads"] == "ctywide-ff mydist" && info["unloads"] == "ctysluma ctyindb");
+    // a few words saying what it is for: kept, shown by its name, the game never reads them
+    ed.set_zone(&json!({"id": zone[0], "description": " Loads the beach
+ "})).unwrap();
+    assert_eq!(ed.zone_info(zone[0]).unwrap()["description"], "Loads the beach");
+    ed.selection = [zone[0]].into();
+    assert!(ed.labels_call().to_string().contains("zone: Loads the beach"));
+    // a zone: no topology, no assembly of its own (itself)
+    assert!(!ed.topology_editable(zone[0]));
+    ed.select_assembly(zone[0]);
+    assert!(ed.selection.len() == 1 && ed.selection.contains(&zone[0]));
+    // View > Zones off: neither drawn nor clicked (still in the scene, exported)
+    let ray = crate::math::Ray::new(Vec3::new(40.0, 50.0, 0.0), Vec3::new(0.0, -1.0, 0.0));
+    let hit = |ed: &Editor| crate::scene::pick::pick(&ed.scene, &ray, &ed.pick_filter(&json!({}))).node;
+    let drawn = |ed: &Editor| {
+      let r = ed.scene_snapshot().records.into_iter().find(|r| r.id == zone[0]).unwrap();
+      r.flags & crate::editor::protocol::FLAG_VISIBLE != 0
+    };
+    assert!(hit(&ed) == zone[0] && drawn(&ed));
+    ed.call("set_view", &json!({"zones": false})).unwrap();
+    assert!(hit(&ed) != zone[0] && !drawn(&ed) && ed.scene.find(zone[0]).is_some());
+    ed.call("set_view", &json!({"zones": true})).unwrap();
     assert!(!ed.start_gameplay_placement("dragon", true));
   }
 

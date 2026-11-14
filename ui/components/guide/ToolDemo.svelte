@@ -1,26 +1,21 @@
 <script lang="ts">
-  // A tool's animation (render/tool_demo: demos.ts) on a canvas, or a shape's picture.
+  // A tool's animation (render/tool_demo: demos.ts) on a canvas.
   //   name     a demo of demoNames ("move", "place"...): animated, looping, drawn only while on
   //            screen; an unknown name leaves the canvas empty
-  //   shape    instead: a shape preset's name ("box", "roof-hip"... of shapePresets) or its
-  //            ShapeParams, seen from above at three quarters, drawn once (the Build panel's
-  //            buttons: <ToolDemo shape="stairs" width={52} height={52} />)
   //   width, height   CSS pixels (224 x 126 by default, the Every tool tab's)
   //   since    when its loop starts (a performance.now() time): 0 keeps every demo of a page in
   //            step; by default, each time it is shown (a tooltip's starts over when it opens)
   //   class    the canvas' classes
-  import { drawDemo, drawIcon, type ShapeParams } from "./demos";
+  import { drawDemo } from "./demos";
 
   let {
     name,
-    shape,
     width = 224,
     height = 126,
     since,
     class: cls = "",
   }: {
     name?: string;
-    shape?: string | ShapeParams;
     width?: number;
     height?: number;
     since?: number;
@@ -35,10 +30,6 @@
     canvas.height = Math.round(height * dpr);
     const ctx = canvas.getContext("2d")!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (shape) {
-      drawIcon(ctx, shape, width, height);
-      return;
-    }
     if (!name) return;
     const demo = name;
     const w = width;

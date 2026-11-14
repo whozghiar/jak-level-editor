@@ -1,11 +1,14 @@
-//! The terrain brush (B, its own small window): a square target over the view, its size changed
+//! The terrain brush (B, the Terrain tab's Ground): a square target over the view, its size changed
 //! with Ctrl + wheel or [ and ], what it would do shown see-through under it before it is done; the
-//! left button held paints ground (with the relief and the textures of the level style chosen, the
-//! open level's at first), raises walls from it or erases ground and walls (shown see-through until
+//! left button held paints ground (the ground chosen, with the relief of its level, the open
+//! level's at first), raises walls from it or erases ground and walls (shown see-through until
 //! it is let go, Esc: nothing done), smooths or flattens it; the right button held and the mouse
 //! moved up raises the ground there, down digs it (shown until it is released). Its strokes go into
 //! the terrain under the square (else one of its own, scene/terrain.rs), each one undone with
-//! Ctrl+Z (src/app/terrain_tool.cpp).
+//! Ctrl+Z. A ground is one texture of a level's ground (the port has
+//! three: three grounds), never a mix of them; generated hills are of that ground alone (the details
+//! on it are prefabs: editor/ground_details). The details of older documents stay on the ground
+//! whatever the brush does to it.
 //!
 //! The viewport drives it (ui/render/terrain_tool.ts): `brush_hover` at each move of the mouse (the
 //! ray under it), `brush_press`, `brush_drag` each frame the left button is held, `brush_release`,
@@ -17,14 +20,18 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 
+
 use super::remote::Reply;
 use super::{Editor, ToolMode};
 use crate::history::NodeChange;
 use crate::i18n::tr;
 use crate::io::texture_palette::PaletteTexture;
-use crate::math::{Ray, Vec2, Vec3, length, normalize, radians};
+use crate::math::{Ray, Vec2, Vec3, dot, length, normalize, radians};
 use crate::scene::pick::{PickFilter, pick};
-use crate::scene::relight::{K_LIGHT_MAX_VERTICES, light_like_surroundings};
+use crate::scene::relight::{
+  K_BRIGHTNESS, K_LIGHT_MAX_VERTICES, K_LIT_HERE, brightness, light_like_surroundings, scale_light,
+  tod_mix, tod_of_colors,
+};
 use crate::scene::shapes::shape_default_material;
 use crate::scene::terrain::{
   BrushMode, BrushStroke, TerrainGrid, TerrainLook, apply_brush, generate_terrain,
@@ -54,7 +61,8 @@ pub struct TerrainBrush {
   pub hills: f32,
   pub roughness: f32,
   pub seed: i32,
-  /// a texture of the level style's level chosen for the ground, the walls ("": the style's)
+  /// a texture of the level style's level chosen for the ground (one of its grounds), the walls
+  /// ("": the style's)
   pub floor_texture: String,
   pub wall_texture: String,
 }
@@ -127,7 +135,7 @@ pub fn terrain_name(scene: &Scene) -> String {
 }
 
 /// The brush, the stroke going on, where the brush is (App's m_terrain_*, m_brush_*, m_magnet_*;
-/// the level style painted with is the Build panel's, `placing.style_level`)
+/// the level style painted with is the Terrain tab's, `placing.style_level`)
 pub struct TerrainState {
   pub brush: TerrainBrush,
   /// the textures a level's decor draws, the most used first (the brush's choices), and the level
@@ -180,6 +188,8 @@ pub struct TerrainState {
   view_mesh: (u64, u64),
   /// the document the state is of
   epoch: u64,
+  /// the mode of the stroke going on
+  stroke_mode: BrushMode,
 }
 
 impl Default for TerrainState {
@@ -217,6 +227,7 @@ impl Default for TerrainState {
       grid_view: TerrainGrid::default(),
       view_mesh: (0, 0),
       epoch: 0,
+      stroke_mode: BrushMode::Paint,
     }
   }
 }
@@ -289,6 +300,39 @@ fn num(a: &Value, k: &str) -> Option<f32> {
 }
 
 /// a ray `{origin, dir}` of the call, None when it has none (the mouse out of the view)
+/// The level's ground under a point: the first surface down from `from` within `reach` meters,
+/// through what lies on it (drawn blended: dirt patches, pebbles) and what stands on it (faces
+/// that do not face up: grass), not the elements `f` leaves out
+pub(crate) fn ground_hit(
+  scene: &Scene,
+  from: Vec3,
+  down: Vec3,
+  f: &PickFilter,
+  reach: f32,
+) -> Option<crate::scene::pick::PickHit> {
+  let (mut at, mut gone) = (from, 0.0);
+  for _ in 0..8 {
+    let hit = pick(scene, &Ray::new(at, down), f);
+    if !hit.hit() || gone + hit.t > reach {
+      return None;
+    }
+    let p = scene
+      .find(hit.node)
+      .and_then(|n| n.mesh.as_ref())
+      .and_then(|m| m.prims.get(usize::try_from(hit.prim).ok()?))?;
+    let blended = usize::try_from(p.material)
+      .ok()
+      .and_then(|m| scene.materials.get(m))
+      .is_some_and(|m| m.alpha == crate::scene::AlphaMode::Blend);
+    if !blended && hit.normal.y.abs() >= 0.6 {
+      return Some(hit);
+    }
+    gone += hit.t + 0.01;
+    at = hit.point + down * 0.01;
+  }
+  None
+}
+
 fn ray_of(a: &Value) -> Option<Ray> {
   let (o, d) = (vec3(a, "origin")?, vec3(a, "dir")?);
   (length(d) > 0.0).then(|| Ray::new(o, normalize(d)))
@@ -402,9 +446,26 @@ impl Editor {
         self.terrain.brush.wall_texture.clone(),
       );
       if !floor.is_empty() {
-        let m = self.material_with_texture(&level, &floor, g.floor_material);
+        // one of its grounds: its own material of the decor (no wait for the textures' index),
+        // the size its texture repeats at and its color there; else any texture of the level
+        let own = style.as_ref().and_then(|st| {
+          std::iter::once(&st.floor)
+            .chain(&st.patches)
+            .find(|x| x.texture == floor && x.material >= 0)
+            .cloned()
+        });
+        let mut m = own
+          .as_ref()
+          .map_or(-1, |o| self.level_material(&level, o.material));
+        if m < 0 {
+          m = self.material_with_texture(&level, &floor, g.floor_material);
+        }
         if m >= 0 {
           g.floor_material = m;
+        }
+        if let Some(own) = own {
+          g.floor_tile = own.tile;
+          g.color = own.color;
         }
       }
       if !wall.is_empty() {
@@ -522,9 +583,9 @@ impl Editor {
     let change = t.change.take();
     // lit like the level around it, as what is placed (its palettes made again for its new shape)
     if exists && changed {
-      light_like_surroundings(&mut self.scene, &[id], K_LIGHT_MAX_VERTICES);
+      self.light_terrain(id);
     }
-    if let Some(c) = change
+    if let Some(mut c) = change
       && changed
     {
       let label = tr(if new {
@@ -532,6 +593,9 @@ impl Editor {
       } else {
         "undo.terrain"
       });
+      // the details of an older document on the ground as it is now
+      self.details_follow(id, &mut c);
+      self.terrain.stroke_before = TerrainGrid::default();
       self.history.push(c.commit(&self.scene, label, None));
     }
     self.scene.begin_frame();
@@ -606,6 +670,7 @@ impl Editor {
     let preview = matches!(mode, BrushMode::Paint | BrushMode::Wall | BrushMode::Erase);
     let height = self.terrain_start_height(&grid, self.terrain.node);
     let t = &mut self.terrain;
+    t.stroke_mode = mode;
     t.stroke_preview = preview;
     t.stroke_stuck = t.magnet_valid;
     t.stroke_before = if preview {
@@ -1083,7 +1148,7 @@ impl Editor {
     let local = self.scene.world_of(id).inverse().point(at);
     let look = self.terrain_look();
     let look = g.add_look(&look);
-    let b = &self.terrain.brush;
+    let b = self.terrain.brush.clone();
     generate_terrain(
       &mut g,
       local,
@@ -1093,18 +1158,272 @@ impl Editor {
       b.seed,
       look,
     );
+    // the cells generated
+    let c = g.cell;
+    let region = [
+      ((local.x - b.gen_size.x * 0.5) / c).floor() as i32,
+      ((local.z - b.gen_size.y * 0.5) / c).floor() as i32,
+      ((local.x + b.gen_size.x * 0.5) / c).ceil() as i32 - 1,
+      ((local.z + b.gen_size.y * 0.5) / c).ceil() as i32 - 1,
+    ];
+    self.terrain_on_ground(&mut g, id, region, local.y);
     if let Some(n) = self.scene.find_mut(id) {
       n.extras["og_terrain_grid"] = g.to_json();
       n.mesh = Some(make_terrain_mesh(&g));
     }
-    light_like_surroundings(&mut self.scene, &[id], K_LIGHT_MAX_VERTICES);
+    self.light_terrain(id);
     let label = tr(if made {
       "undo.terrain.new"
     } else {
       "undo.terrain"
     });
+    // the details of an older document on the new hills
+    self.details_follow(id, &mut change);
     self.history.push(change.commit(&self.scene, label, None));
     self.scene.begin_frame();
+  }
+
+  /// A terrain lit like the level around it, and where it lies on the level's own ground, lit as
+  /// that ground is: each of its points on the decor's ground (within 1.5 m) takes that ground's
+  /// color there (its baked light and shadows: a patch of the slums' square, lit from its
+  /// surroundings alone, came out blotched and a third darker than the square around it); the
+  /// others, lit from their surroundings, made as bright on the whole as the ground under the
+  /// terrain or, over nothing, as its looks (the style's ground, measured on the level). Off the
+  /// decor's ground (a new district beside a level, or an empty level), its palettes are made from
+  /// its colors as the style's level lights its floors in the sun.
+  pub(crate) fn light_terrain(&mut self, id: u32) {
+    // the light set in the inspector, applied once at the end
+    let k = self.scene.find_mut(id).and_then(|n| {
+      let k = brightness(n);
+      n.extras.as_object_mut()?.remove(K_BRIGHTNESS);
+      Some(k)
+    });
+    self.light_terrain_as_set(id);
+    if let Some(k) = k.filter(|k| (k - 1.0).abs() > 1e-4)
+      && let Some(n) = self.scene.find_mut(id)
+    {
+      n.extras[K_BRIGHTNESS] = json!(k);
+      scale_light(n, k);
+    }
+  }
+
+  fn light_terrain_as_set(&mut self, id: u32) {
+    let surrounded = light_like_surroundings(&mut self.scene, &[id], K_LIGHT_MAX_VERTICES) > 0;
+    let Some(g) = self.scene.find(id).and_then(node_terrain) else {
+      return;
+    };
+    let world = self.scene.world_of(id);
+    let mut skip = self.details_of(id);
+    skip.push(id);
+    let f = PickFilter {
+      actors: false,
+      include_locked: true,
+      exclude_list: skip,
+      ..Default::default()
+    };
+    let lum = |c: crate::math::Vec4| 0.299 * c.x + 0.587 * c.y + 0.114 * c.z;
+    let down = normalize(world.dir(Vec3::new(0.0, -1.0, 0.0)));
+    let Some(mesh) = self.scene.find(id).and_then(|n| n.mesh.clone()) else {
+      return;
+    };
+    // the color of the decor's ground under a point (world), its triangle's colors there
+    let mut inverses: std::collections::HashMap<u32, crate::math::Mat4> =
+      std::collections::HashMap::new();
+    let mut ground_color = |scene: &Scene, w: Vec3| -> Option<crate::math::Vec4> {
+      // the ground itself, not the dirt patches, pebbles and grass on it (darker, they would
+      // blotch it)
+      let hit = ground_hit(scene, w - down * 1.5, down, &f, 3.0)?;
+      let p = scene
+        .find(hit.node)?
+        .mesh
+        .as_ref()?
+        .prims
+        .get(usize::try_from(hit.prim).ok()?)?;
+      let t = hit.tri as usize * 3;
+      if p.col.len() != p.pos.len() || t + 2 >= p.idx.len() {
+        return None;
+      }
+      let inv = *inverses
+        .entry(hit.node)
+        .or_insert_with(|| scene.world_of(hit.node).inverse());
+      let q = inv.point(hit.point);
+      let (ia, ib, ic) = (
+        p.idx[t] as usize,
+        p.idx[t + 1] as usize,
+        p.idx[t + 2] as usize,
+      );
+      let (a, b, c) = (p.pos[ia], p.pos[ib], p.pos[ic]);
+      // the point's weights in its triangle
+      let (v0, v1, v2) = (b - a, c - a, q - a);
+      let (d00, d01, d11) = (dot(v0, v0), dot(v0, v1), dot(v1, v1));
+      let (d20, d21) = (dot(v2, v0), dot(v2, v1));
+      let den = d00 * d11 - d01 * d01;
+      if den.abs() < 1e-12 {
+        return Some((p.col[ia] + p.col[ib] + p.col[ic]) * (1.0 / 3.0));
+      }
+      let v = ((d11 * d20 - d01 * d21) / den).clamp(0.0, 1.0);
+      let w2 = ((d00 * d21 - d01 * d20) / den).clamp(0.0, 1.0);
+      let u = (1.0 - v - w2).max(0.0);
+      Some(p.col[ia] * u + p.col[ib] * v + p.col[ic] * w2)
+    };
+    let mut on_ground: Vec<Vec<Option<crate::math::Vec4>>> = Vec::new();
+    for p in &mesh.prims {
+      on_ground.push(
+        p.pos
+          .iter()
+          .map(|&v| ground_color(&self.scene, world.point(v)))
+          .collect(),
+      );
+    }
+    // what lies on nothing: as bright on the whole as the ground there is, else as its looks
+    let (mut under, mut n) = (0.0f32, 0usize);
+    for c in on_ground.iter().flatten().flatten() {
+      under += lum(*c);
+      n += 1;
+    }
+    let target = if n >= 4 {
+      under / n as f32
+    } else {
+      let (mut sum, mut cells) = (0.0f32, 0usize);
+      for (at, &c) in g.cells.iter().enumerate() {
+        if let Some(l) = g.looks.get(g.look[at] as usize).filter(|l| l.color.w > 0.0)
+          && c == TerrainGrid::GROUND
+        {
+          sum += lum(l.color);
+          cells += 1;
+        }
+      }
+      if cells == 0 { 0.0 } else { sum / cells as f32 }
+    };
+    let (mut now, mut count) = (0.0f32, 0usize);
+    for (p, og) in mesh.prims.iter().zip(&on_ground) {
+      for (c, o) in p.col.iter().zip(og) {
+        if o.is_none() {
+          now += lum(*c);
+          count += 1;
+        }
+      }
+    }
+    let k = if count > 0 && now > 1e-4 && target > 0.0 {
+      (target / (now / count as f32)).clamp(0.5, 2.5)
+    } else {
+      1.0
+    };
+    let Some(node) = self.scene.find_mut(id) else {
+      return;
+    };
+    let Some(mesh) = node.mesh.as_mut() else {
+      return;
+    };
+    let m = Arc::make_mut(mesh);
+    for (p, og) in m.prims.iter_mut().zip(&on_ground) {
+      if p.col.len() != p.pos.len() {
+        continue;
+      }
+      for (c, o) in p.col.iter_mut().zip(og) {
+        match o {
+          Some(gc) => {
+            c.x = gc.x;
+            c.y = gc.y;
+            c.z = gc.z;
+          }
+          None => {
+            c.x = (c.x * k).min(1.0);
+            c.y = (c.y * k).min(1.0);
+            c.z = (c.z * k).min(1.0);
+          }
+        }
+      }
+    }
+    m.touch();
+    // nothing around to take the game's light from: the light of the style's floors in the sun
+    // ponytail: the style painted with now for the whole terrain; per look if styles get mixed
+    let ratios = self
+      .placing
+      .styles
+      .get(&self.placing.style_level)
+      .and_then(|s| s.open_ratios);
+    let mesh = self
+      .scene
+      .find(id)
+      .and_then(|n| n.mesh.clone())
+      .expect("its mesh");
+    // and where it lies on no ground of the level, the same: the level's light around (its roofs,
+    // its shaded alleys, 64 m away) left a new district's ground a third darker than its plaza
+    if let Some(r) = ratios
+      && let Some(open) = tod_of_colors(&self.scene, &mesh, &r)
+    {
+      let n = self.scene.find_mut(id).expect("the terrain");
+      let over_ground: Vec<Vec<bool>> = on_ground
+        .iter()
+        .map(|p| p.iter().map(Option::is_some).collect())
+        .collect();
+      let tod = match n.tod.as_ref().filter(|t| surrounded && t.fits(&mesh)) {
+        Some(lit) => tod_mix(lit, &open, &over_ground).unwrap_or(open),
+        None => open,
+      };
+      n.tod = Some(Arc::new(tod));
+      n.extras[K_LIT_HERE] = Value::Bool(true);
+    }
+  }
+
+  /// Hills generated over the decor's ground follow it (they keep their own ground: one texture,
+  /// never the textures under them): each corner of `region` moved by how far the ground under it
+  /// (the decor's, not its decals and grass, 4 m at most above or below `base`, the height generated
+  /// at) is from `base`, 3 cm under it: where no hill raises it, the old ground shows. Inside the
+  /// patch each move is the middle one of the nine around it (a crate's top left out; a mean draped
+  /// the slums' ditches in a sheet of their dirt), its edges kept exactly on the ground so that the
+  /// new ground meets the old one
+  fn terrain_on_ground(&mut self, g: &mut TerrainGrid, id: u32, region: [i32; 4], base: f32) {
+    let world = self.scene.world_of(id);
+    let inv = world.inverse();
+    let mut skip = self.details_of(id);
+    skip.push(id);
+    let f = PickFilter {
+      actors: false,
+      include_locked: true,
+      exclude_list: skip,
+      ..Default::default()
+    };
+    let down = normalize(world.dir(Vec3::new(0.0, -1.0, 0.0)));
+    let [i0, k0, i1, k1] = region;
+    let (w, d) = ((i1 - i0 + 2) as usize, (k1 - k0 + 2) as usize);
+    // the ground under each corner, as a move from `base`
+    let mut moves: Vec<Option<f32>> = vec![None; w * d];
+    for k in k0..=k1 + 1 {
+      for i in i0..=i1 + 1 {
+        let from = world.point(Vec3::new(i as f32 * g.cell, base + 4.0, k as f32 * g.cell));
+        let Some(hit) = ground_hit(&self.scene, from, down, &f, 8.0) else {
+          continue;
+        };
+        let ground = inv.point(hit.point).y;
+        if (ground - base).abs() <= 4.0 {
+          moves[(k - k0) as usize * w + (i - i0) as usize] = Some(ground - base - 0.03);
+        }
+      }
+    }
+    for k in k0..=k1 + 1 {
+      for i in i0..=i1 + 1 {
+        let (a, b) = ((i - i0) as usize, (k - k0) as usize);
+        let Some(own) = moves[b * w + a] else {
+          continue;
+        };
+        let edge = a == 0 || b == 0 || a + 1 == w || b + 1 == d;
+        // the middle of the nine around: a crate's top left out, a ditch's edge kept
+        let m = if edge {
+          own
+        } else {
+          let mut around: Vec<f32> = (b - 1..=b + 1)
+            .flat_map(|y| (a - 1..=a + 1).map(move |x| (x, y)))
+            .filter_map(|(x, y)| moves[y * w + x])
+            .collect();
+          around.sort_by(f32::total_cmp);
+          around[around.len() / 2]
+        };
+        let at = g.corner_index(i, k);
+        g.height[at] += m;
+      }
+    }
   }
 
   /// The whole terrain painted in the style chosen (its floor and wall textures), one undo step
@@ -1123,7 +1442,7 @@ impl Editor {
       n.extras["og_terrain_grid"] = g.to_json();
       n.mesh = Some(make_terrain_mesh(&g));
     }
-    light_like_surroundings(&mut self.scene, &[id], K_LIGHT_MAX_VERTICES);
+    self.light_terrain(id);
     self.commit_node_edit(before, "undo.terrain");
   }
 
@@ -1214,23 +1533,24 @@ impl Editor {
     if let Some(s) = a.get("seed").and_then(Value::as_i64) {
       b.seed = s as i32;
     }
+    if let Some(level) = a.get("style_level").and_then(Value::as_str)
+      && level != self.placing.style_level
+    {
+      // the textures chosen were that level's (those given with it apply next)
+      self.placing.style_level = level.to_string();
+      self.terrain.brush.floor_texture.clear();
+      self.terrain.brush.wall_texture.clear();
+      if !level.is_empty() {
+        self.level_style(level);
+      }
+    }
+    let b = &mut self.terrain.brush;
     for (k, v) in [
       ("floor_texture", &mut b.floor_texture),
       ("wall_texture", &mut b.wall_texture),
     ] {
       if let Some(x) = a.get(k).and_then(Value::as_str) {
         *v = x.to_string();
-      }
-    }
-    if let Some(level) = a.get("style_level").and_then(Value::as_str)
-      && level != self.placing.style_level
-    {
-      // the textures chosen were that level's
-      self.placing.style_level = level.to_string();
-      self.terrain.brush.floor_texture.clear();
-      self.terrain.brush.wall_texture.clear();
-      if !level.is_empty() {
-        self.level_style(level);
       }
     }
   }
@@ -1317,6 +1637,11 @@ impl Editor {
         let textures = self.level_textures(level);
         return Ok(json!({"ready": self.catalog.index.ready(), "textures": textures}));
       }
+      // {level} -> its ground as the brush lays it (ground_details.rs terrain_ground)
+      "terrain_ground" => {
+        let level = a.get("level").and_then(Value::as_str).unwrap_or_default();
+        return Ok(self.terrain_ground(level));
+      }
       _ => return Err(format!("unknown call: {name}")),
     }
     Ok(self.brush_overlay(None))
@@ -1348,6 +1673,11 @@ impl Editor {
           (ed.level_style(&style).is_some() || ed.catalog.store.failed_level(&bg))
             .then(|| ed.tool_terrain(&args))
         });
+      }
+      if style != self.placing.style_level {
+        // the grounds chosen were the other level's
+        self.terrain.brush.floor_texture.clear();
+        self.terrain.brush.wall_texture.clear();
       }
       self.placing.style_level = style;
     }
@@ -1406,6 +1736,8 @@ impl Editor {
     let local = inv.point(at);
     let seed = a.get("seed").and_then(Value::as_i64).unwrap_or(1) as i32;
     let mut changed = false;
+    // the cells it reaches
+    let mut region = [i32::MAX, i32::MAX, i32::MIN, i32::MIN];
     if let Some(m) = brush_mode_from_name(mode) {
       let mut st = BrushStroke {
         mode: m,
@@ -1443,6 +1775,13 @@ impl Editor {
           local
         };
         changed |= apply_brush(&mut g, &st);
+        let (c, h) = (g.cell, st.size * 0.5 + g.cell);
+        region = [
+          region[0].min(((st.center.x - h) / c).floor() as i32),
+          region[1].min(((st.center.z - h) / c).floor() as i32),
+          region[2].max(((st.center.x + h) / c).ceil() as i32),
+          region[3].max(((st.center.z + h) / c).ceil() as i32),
+        ];
       }
     } else {
       let area: [f32; 2] = a
@@ -1451,15 +1790,24 @@ impl Editor {
         .unwrap_or([64.0, 64.0]);
       let look = self.terrain_look();
       let look = g.add_look(&look);
+      let area = Vec2::new(area[0].clamp(4.0, 1024.0), area[1].clamp(4.0, 1024.0));
       generate_terrain(
         &mut g,
         local,
-        Vec2::new(area[0].clamp(4.0, 1024.0), area[1].clamp(4.0, 1024.0)),
+        area,
         num(a, "hills").unwrap_or(12.0).clamp(0.0, 200.0),
         num(a, "roughness").unwrap_or(0.5).clamp(0.0, 1.0),
         seed,
         look,
       );
+      let c = g.cell;
+      region = [
+        ((local.x - area.x * 0.5) / c).floor() as i32,
+        ((local.z - area.y * 0.5) / c).floor() as i32,
+        ((local.x + area.x * 0.5) / c).ceil() as i32 - 1,
+        ((local.z + area.y * 0.5) / c).ceil() as i32 - 1,
+      ];
+      self.terrain_on_ground(&mut g, id, region, local.y);
       changed = true;
     }
     if let Some(n) = self.scene.find_mut(id) {
@@ -1467,13 +1815,15 @@ impl Editor {
       n.mesh = Some(make_terrain_mesh(&g));
     }
     // lit like the level around it
-    light_like_surroundings(&mut self.scene, &[id], K_LIGHT_MAX_VERTICES);
+    self.light_terrain(id);
     if made || changed {
       let label = tr(if made {
         "undo.terrain.new"
       } else {
         "undo.terrain"
       });
+      // the details of an older document kept on the ground
+      self.details_follow(id, &mut change);
       self.history.push(change.commit(&self.scene, label, None));
     }
     self.scene.begin_frame();
@@ -1497,6 +1847,7 @@ mod tests {
 
   use super::super::Editor;
   use crate::scene::terrain::{TerrainGrid, node_terrain};
+  use crate::scene::{Node, NodeKind};
 
   fn editor() -> Editor {
     let mut ed = Editor::new();
@@ -1527,6 +1878,48 @@ mod tests {
 
   fn cells(g: &TerrainGrid) -> usize {
     g.cells.iter().filter(|&&c| c != TerrainGrid::NONE).count()
+  }
+
+  #[test]
+  fn ground_generated_over_the_decor_meets_it() {
+    let mut ed = editor();
+    // the decor's floor 1 m up
+    let n = Node {
+      name: "floor".into(),
+      kind: NodeKind::Render,
+      mesh: Some(crate::io::test_library::make_floor(-1)),
+      local: crate::math::Transform {
+        t: crate::math::Vec3::new(0.0, 1.0, 0.0),
+        ..Default::default()
+      },
+      ..Default::default()
+    };
+    ed.scene.add(n);
+    call(&mut ed, "start_terrain_brush", Value::Null);
+    call(
+      &mut ed,
+      "set_brush",
+      json!({"gen_size": [16, 16], "hills": 0}),
+    );
+    call(&mut ed, "terrain_generate", json!({"at": [0, 0, 0]}));
+    let t = terrains(&ed);
+    assert_eq!(t.len(), 1);
+    // flat hills: every corner 3 cm under the floor, none at the height asked (0)
+    let g = &t[0].1;
+    assert!(
+      g.height
+        .iter()
+        .all(|&h| (h - 0.97).abs() < 1e-3 || h == 0.0),
+      "{:?}",
+      &g.height[..8]
+    );
+    assert!(
+      g.height
+        .iter()
+        .filter(|&&h| (h - 0.97).abs() < 1e-3)
+        .count()
+        >= 17 * 17
+    );
   }
 
   #[test]

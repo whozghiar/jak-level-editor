@@ -1,0 +1,2420 @@
+{
+ "format": 1,
+ "musics": [
+  "arenafi",
+  "beastbat",
+  "blowbarr",
+  "chasmara",
+  "city1",
+  "cityfi",
+  "cityjetb",
+  "cityring",
+  "citysnpr",
+  "combs",
+  "ctysprit",
+  "ctytimer",
+  "desattck",
+  "descarbb",
+  "desdstry",
+  "desert",
+  "desglide",
+  "deshover",
+  "despider",
+  "despirit",
+  "desrace",
+  "desrally",
+  "desres1",
+  "desres3",
+  "desresbb",
+  "desring",
+  "destimer",
+  "destower",
+  "destrial",
+  "dstrdeco",
+  "factass",
+  "factboss",
+  "factoryb",
+  "finboss1",
+  "finboss2",
+  "formach",
+  "forplkil",
+  "gncourse",
+  "hijack",
+  "mcredits",
+  "mineblow",
+  "mineboss",
+  "minexplr",
+  "nesteggs",
+  "nestgas",
+  "nesthunt",
+  "oasisfi",
+  "portattk",
+  "precship",
+  "pretour",
+  "ruins",
+  "ruinsatk",
+  "sewerhum",
+  "temple",
+  "templedf",
+  "towdestr",
+  "volcano",
+  "waschase",
+  "wascity",
+  "wasdefnd",
+  "wasgun",
+  "waspirit",
+  "wasring",
+  "wastimer"
+ ],
+ "voices": [
+  {
+   "name": "DSbop002",
+   "who": "daxter",
+   "text": "press-to-jump"
+  },
+  {
+   "name": "DSbop004",
+   "who": "daxter",
+   "text": "double-jump-how-to"
+  },
+  {
+   "name": "DSbop008",
+   "who": "daxter",
+   "text": "press-or-to-attack"
+  },
+  {
+   "name": "DSbop010",
+   "who": "daxter",
+   "text": "press-or-to-attack"
+  },
+  {
+   "name": "DSbop011",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "DSbop016",
+   "who": "daxter",
+   "text": "ground-pound-how-to"
+  },
+  {
+   "name": "DSbop017",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "ds020",
+   "who": "daxter",
+   "text": "roll-how-to"
+  },
+  {
+   "name": "ds043",
+   "who": "daxter",
+   "text": "roll-jump-how-to"
+  },
+  {
+   "name": "ds043m",
+   "who": "message",
+   "text": "roll-jump-how-to"
+  },
+  {
+   "name": "ds046",
+   "who": "daxter",
+   "text": "high-jump-how-to"
+  },
+  {
+   "name": "ds046m",
+   "who": "message",
+   "text": "high-jump-how-to"
+  },
+  {
+   "name": "dax101",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax102",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax103",
+   "who": "daxter",
+   "text": "press-to-jump"
+  },
+  {
+   "name": "dax104",
+   "who": "daxter",
+   "text": "double-jump-how-to"
+  },
+  {
+   "name": "dax105",
+   "who": "daxter",
+   "text": "double-jump-how-to"
+  },
+  {
+   "name": "dax106",
+   "who": "daxter",
+   "text": "roll-how-to"
+  },
+  {
+   "name": "dax107",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax108",
+   "who": "daxter",
+   "text": "roll-jump-how-to"
+  },
+  {
+   "name": "dax109",
+   "who": "daxter",
+   "text": "text-0450"
+  },
+  {
+   "name": "dax110",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax111",
+   "who": "daxter",
+   "text": "text-0451"
+  },
+  {
+   "name": "dax112",
+   "who": "daxter",
+   "text": "ground-pound-how-to"
+  },
+  {
+   "name": "mess005",
+   "who": "message",
+   "text": "text-0452"
+  },
+  {
+   "name": "cityv063",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "cityv068",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "cityv069",
+   "who": "voicebox",
+   "text": "text-0147"
+  },
+  {
+   "name": "cityv070",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "cityv077",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "demo001",
+   "who": "message",
+   "text": "text-013e"
+  },
+  {
+   "name": "demo002",
+   "who": "message",
+   "text": ""
+  },
+  {
+   "name": "demo003",
+   "who": "message",
+   "text": ""
+  },
+  {
+   "name": "demo004",
+   "who": "message",
+   "text": ""
+  },
+  {
+   "name": "demo005",
+   "who": "message",
+   "text": ""
+  },
+  {
+   "name": "sam001",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "ds162",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "sksp0002",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "sksp0005",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "sksp0004",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "sksp009b",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "sksp0006",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "sksp009c",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "sksp0035",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "sksp009d",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "sksp009e",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "sksp0072",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "ds164",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "ds129",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "racehint",
+   "who": "message",
+   "text": ""
+  },
+  {
+   "name": "cityv179",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "cityv180",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "cityv181",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "str001",
+   "who": "message",
+   "text": "text-013a"
+  },
+  {
+   "name": "str002",
+   "who": "message",
+   "text": "text-013a"
+  },
+  {
+   "name": "note001",
+   "who": "notice",
+   "text": ""
+  },
+  {
+   "name": "intro01",
+   "who": "notice",
+   "text": "text-0155"
+  },
+  {
+   "name": "intro01e",
+   "who": "notice",
+   "text": "text-0156"
+  },
+  {
+   "name": "intro01j",
+   "who": "notice",
+   "text": "text-0158"
+  },
+  {
+   "name": "intro01k",
+   "who": "notice",
+   "text": "text-0157"
+  },
+  {
+   "name": "intro03",
+   "who": "notice-low",
+   "text": "text-020a"
+  },
+  {
+   "name": "peck002",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "peck004",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "sam007",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "klev001",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "dax118",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "peck135",
+   "who": "pecker",
+   "text": ""
+  },
+  {
+   "name": "peck114",
+   "who": "pecker",
+   "text": "press-to-jump"
+  },
+  {
+   "name": "peck115",
+   "who": "pecker",
+   "text": "press-to-jump"
+  },
+  {
+   "name": "peck129",
+   "who": "pecker",
+   "text": "roll-how-to"
+  },
+  {
+   "name": "peck122",
+   "who": "pecker",
+   "text": "text-0450"
+  },
+  {
+   "name": "peck119",
+   "who": "pecker",
+   "text": "double-jump-how-to"
+  },
+  {
+   "name": "peck124",
+   "who": "pecker",
+   "text": "text-0451"
+  },
+  {
+   "name": "peck141",
+   "who": "pecker",
+   "text": "high-jump-how-to"
+  },
+  {
+   "name": "peck141m",
+   "who": "message",
+   "text": "high-jump-how-to"
+  },
+  {
+   "name": "peck131",
+   "who": "pecker",
+   "text": "roll-jump-how-to"
+  },
+  {
+   "name": "peck131m",
+   "who": "message",
+   "text": "roll-jump-how-to"
+  },
+  {
+   "name": "peck126",
+   "who": "pecker",
+   "text": "ground-pound-how-to"
+  },
+  {
+   "name": "peck126m",
+   "who": "message",
+   "text": "ground-pound-how-to"
+  },
+  {
+   "name": "dax126",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "gun-fire",
+   "who": "message",
+   "text": "text-012c"
+  },
+  {
+   "name": "klev002",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "ash001",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "pregame1",
+   "who": "message",
+   "text": "text-0465"
+  },
+  {
+   "name": "leaper01",
+   "who": "message",
+   "text": "text-0466"
+  },
+  {
+   "name": "leaper02",
+   "who": "message",
+   "text": "text-0467"
+  },
+  {
+   "name": "vehic01",
+   "who": "message",
+   "text": "text-0468"
+  },
+  {
+   "name": "vehic02",
+   "who": "message",
+   "text": "text-0469"
+  },
+  {
+   "name": "vehic03",
+   "who": "message",
+   "text": "text-046a"
+  },
+  {
+   "name": "vehic04",
+   "who": "message",
+   "text": "text-058d"
+  },
+  {
+   "name": "vehic05",
+   "who": "message",
+   "text": "text-0571"
+  },
+  {
+   "name": "vehic06",
+   "who": "message",
+   "text": "use-turbo-to-break-obstacles"
+  },
+  {
+   "name": "sig001",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "torn002",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "dax133",
+   "who": "daxter",
+   "text": "text-046b"
+  },
+  {
+   "name": "mine001",
+   "who": "message",
+   "text": "text-053d"
+  },
+  {
+   "name": "klev004",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "gun001",
+   "who": "message",
+   "text": "text-053e"
+  },
+  {
+   "name": "dam003",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "dax234",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "fac001",
+   "who": "message",
+   "text": "text-0547"
+  },
+  {
+   "name": "sam003",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "keir002",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "sam002",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "for001",
+   "who": "message",
+   "text": "activate-statue-by-punching-kicking-nose"
+  },
+  {
+   "name": "keir004",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "sam006",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "powup001",
+   "who": "alert",
+   "text": "text-056b"
+  },
+  {
+   "name": "powup002",
+   "who": "alert",
+   "text": "text-056c"
+  },
+  {
+   "name": "powup003",
+   "who": "alert",
+   "text": "text-056d"
+  },
+  {
+   "name": "powup004",
+   "who": "alert",
+   "text": "text-0579"
+  },
+  {
+   "name": "powup005",
+   "who": "alert",
+   "text": "text-057a"
+  },
+  {
+   "name": "powup006",
+   "who": "alert",
+   "text": "text-0576"
+  },
+  {
+   "name": "powup007",
+   "who": "alert",
+   "text": "text-057b"
+  },
+  {
+   "name": "powup008",
+   "who": "alert",
+   "text": "text-0577"
+  },
+  {
+   "name": "powup009",
+   "who": "alert",
+   "text": "text-057c"
+  },
+  {
+   "name": "powup010",
+   "who": "alert",
+   "text": "text-057d"
+  },
+  {
+   "name": "powup011",
+   "who": "alert",
+   "text": "text-0578"
+  },
+  {
+   "name": "powup012",
+   "who": "alert",
+   "text": "text-057e"
+  },
+  {
+   "name": "powup013",
+   "who": "alert",
+   "text": "text-057f"
+  },
+  {
+   "name": "powup014",
+   "who": "alert",
+   "text": "text-0580"
+  },
+  {
+   "name": "powup015",
+   "who": "alert",
+   "text": "text-0581"
+  },
+  {
+   "name": "powup016",
+   "who": "alert",
+   "text": "text-0582"
+  },
+  {
+   "name": "powup017",
+   "who": "alert",
+   "text": "text-05f2"
+  },
+  {
+   "name": "powup018",
+   "who": "alert",
+   "text": "text-05f3"
+  },
+  {
+   "name": "powup019",
+   "who": "alert",
+   "text": "text-0614"
+  },
+  {
+   "name": "powup020",
+   "who": "alert",
+   "text": "text-05f5"
+  },
+  {
+   "name": "powup021",
+   "who": "alert",
+   "text": "text-0615"
+  },
+  {
+   "name": "powup022",
+   "who": "alert",
+   "text": "text-0616"
+  },
+  {
+   "name": "powup023",
+   "who": "alert",
+   "text": "text-0617"
+  },
+  {
+   "name": "powup024",
+   "who": "alert",
+   "text": "text-0618"
+  },
+  {
+   "name": "powup025",
+   "who": "alert",
+   "text": "text-0619"
+  },
+  {
+   "name": "powup026",
+   "who": "alert",
+   "text": "text-061a"
+  },
+  {
+   "name": "powup099",
+   "who": "alert",
+   "text": "text-061b"
+  },
+  {
+   "name": "powup028",
+   "who": "alert",
+   "text": "you-can-now-afford-to-purchase-new-secrets"
+  },
+  {
+   "name": "powup029",
+   "who": "alert",
+   "text": "new-secrets-available"
+  },
+  {
+   "name": "powup030",
+   "who": "alert",
+   "text": "secrets-still-available"
+  },
+  {
+   "name": "powup031",
+   "who": "alert",
+   "text": "congrats-600-orbs-new-duds"
+  },
+  {
+   "name": "hang001",
+   "who": "message",
+   "text": "text-056e"
+  },
+  {
+   "name": "torn001",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "jak112",
+   "who": "jak",
+   "text": ""
+  },
+  {
+   "name": "torn008",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "torn136",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "torn137",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "torn138",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "torn139",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "torn140",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "torn141",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "torn142",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "torn143",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "torn144",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "torn145",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "torn146",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "torn147",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "torn148",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "dax779",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "dax780",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "volmes01",
+   "who": "message",
+   "text": "roll-jump-how-to"
+  },
+  {
+   "name": "volmes02",
+   "who": "message",
+   "text": "high-jump-how-to"
+  },
+  {
+   "name": "volmes03",
+   "who": "message",
+   "text": "roll-jump-how-to"
+  },
+  {
+   "name": "tplmes01",
+   "who": "message",
+   "text": "roll-jump-how-to"
+  },
+  {
+   "name": "ash004",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "sam005",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "forest-turn-on-mach-res",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "dam004",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "ds704",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "ds705",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "ds256",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "ds257",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax123",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax586",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax585",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "seem003",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "dax724",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax725",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax726",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax727",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax728",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax729",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax730",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax731",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "seem002",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "darkjak1",
+   "who": "message",
+   "text": "text-0600"
+  },
+  {
+   "name": "bb10win",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "bb21fail",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "o-bb01w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb01f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb02w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb02f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb03w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb03f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb04w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb04f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb05w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb05f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb06w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb06f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb07w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb07f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb08w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb08f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb09w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb09f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb10w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb10f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb11w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb11f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb12w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb12f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb13w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb13f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb14w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb14f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb15w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb15f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb16w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb16f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb17w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb17f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb18w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb18f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb19w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb19f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb20w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb20f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb21w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb21f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb22w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb22f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb23w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "o-bb23f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "light001",
+   "who": "alert",
+   "text": "text-05f6"
+  },
+  {
+   "name": "light002",
+   "who": "alert",
+   "text": "text-05f7"
+  },
+  {
+   "name": "keir003",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "ash002",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "t-bb01w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb01f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb02w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb02f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb03w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb03f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb04w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb04f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb05w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb05f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb06w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb06f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb07w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb07f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb08w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb08f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb09w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb09f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb10w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb10f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb11w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb11f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb12w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb12f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb13w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb13f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb14w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb14f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb15w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb15f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb16w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb16f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb17w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb17f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb18w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb18f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb19w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb19f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb20w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb20f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb21w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb21f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb22w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb22f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb23w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb23f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb24w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb24f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb25w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb25f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb26w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "t-bb26f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "bb17win",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "bb18fail",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "bb13win",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "bb03fail",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb01w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb01f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb02w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb02f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb03w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb03f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb04w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb04f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb05w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb05f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb06w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb06f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb07w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb07f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb08w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb08f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb09w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb09f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb10w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb10f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb11w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb11f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb12w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb12f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb13w",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "k-bb13f",
+   "who": "alert",
+   "text": ""
+  },
+  {
+   "name": "torn123",
+   "who": "rider",
+   "text": ""
+  },
+  {
+   "name": "torn124",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "torn131",
+   "who": "rider",
+   "text": ""
+  },
+  {
+   "name": "torn128",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "torn199",
+   "who": "rider",
+   "text": ""
+  },
+  {
+   "name": "torn200",
+   "who": "rider",
+   "text": ""
+  },
+  {
+   "name": "guards125a",
+   "who": "rider",
+   "text": ""
+  },
+  {
+   "name": "tor062",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "dax137",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax141",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax142",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax143",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax675",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax676",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax678",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax680",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "tor033",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "ash119",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "ash132",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "ash119a",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "ash101",
+   "who": "ashelin",
+   "text": ""
+  },
+  {
+   "name": "ash109",
+   "who": "ashelin",
+   "text": ""
+  },
+  {
+   "name": "dam102",
+   "who": "rider",
+   "text": ""
+  },
+  {
+   "name": "dam116",
+   "who": "rider",
+   "text": ""
+  },
+  {
+   "name": "dam117",
+   "who": "rider",
+   "text": ""
+  },
+  {
+   "name": "dam105",
+   "who": "rider",
+   "text": ""
+  },
+  {
+   "name": "dam109",
+   "who": "rider",
+   "text": ""
+  },
+  {
+   "name": "dam115",
+   "who": "rider",
+   "text": ""
+  },
+  {
+   "name": "dam121",
+   "who": "rider",
+   "text": ""
+  },
+  {
+   "name": "dam129",
+   "who": "rider",
+   "text": ""
+  },
+  {
+   "name": "teach-pickup",
+   "who": "message",
+   "text": "press-to-grab-objects"
+  },
+  {
+   "name": "teach-place",
+   "who": "message",
+   "text": "press-to-place-held-objects"
+  },
+  {
+   "name": "teach-shield",
+   "who": "message",
+   "text": "hold-to-use-shield"
+  },
+  {
+   "name": "formess1",
+   "who": "message",
+   "text": "text-05ff"
+  },
+  {
+   "name": "darkp001",
+   "who": "message",
+   "text": "text-05e7"
+  },
+  {
+   "name": "darkp002",
+   "who": "message",
+   "text": "dark-strike-how-to"
+  },
+  {
+   "name": "redhint1",
+   "who": "message",
+   "text": "use-the-wave-concussor"
+  },
+  {
+   "name": "redhint2",
+   "who": "message",
+   "text": "hold-to-charge-and-then-release-to-fire-bigger-blast"
+  },
+  {
+   "name": "dax619",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax613",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax615",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax624",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax623",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "dax622",
+   "who": "daxter",
+   "text": ""
+  },
+  {
+   "name": "hellcat-fire",
+   "who": "message",
+   "text": "hold-to-auto-fire"
+  },
+  {
+   "name": "seem005",
+   "who": "voicebox",
+   "text": ""
+  },
+  {
+   "name": "yellow3hint",
+   "who": "message",
+   "text": "press-again-to-make-gyro-burster-hover-in-place"
+  }
+ ],
+ "sounds": [
+  {
+   "name": "bridge-storm",
+   "level": "precurd",
+   "banks": [
+    "precur1",
+    "precur2",
+    "precur3"
+   ]
+  },
+  {
+   "name": "can-fire",
+   "level": "ctysluma",
+   "banks": [
+    "ctyslmah"
+   ]
+  },
+  {
+   "name": "city-wind",
+   "level": "ctygenb",
+   "banks": [
+    "ctygnbh"
+   ]
+  },
+  {
+   "name": "desert-wtrfall",
+   "level": "desertd",
+   "banks": [
+    "wasall1",
+    "desert1",
+    "desert2"
+   ]
+  },
+  {
+   "name": "factory-amb",
+   "level": "factoryc",
+   "banks": [
+    "factory4",
+    "factory5",
+    "factory6"
+   ]
+  },
+  {
+   "name": "forest-amb-1",
+   "level": "foresta",
+   "banks": [
+    "forest1",
+    "forest2",
+    "forest3"
+   ]
+  },
+  {
+   "name": "forest-brook",
+   "level": "foresta",
+   "banks": [
+    "forest1",
+    "forest2",
+    "forest3"
+   ]
+  },
+  {
+   "name": "forest-pond",
+   "level": "foresta",
+   "banks": [
+    "forest1",
+    "forest2",
+    "forest3"
+   ]
+  },
+  {
+   "name": "gen-room-tone",
+   "level": "hiphog",
+   "banks": [
+    "ctyprtdh",
+    "ctyporth"
+   ]
+  },
+  {
+   "name": "hide-amb",
+   "level": "ctysluma",
+   "banks": [
+    "ctyslmah"
+   ]
+  },
+  {
+   "name": "hiphog-amb",
+   "level": "hiphog",
+   "banks": [
+    "ctyprtdh",
+    "ctyporth"
+   ]
+  },
+  {
+   "name": "hq-ambloop",
+   "level": "freehq",
+   "banks": [
+    "cityhq1",
+    "cityhq2",
+    "ctyslmch"
+   ]
+  },
+  {
+   "name": "hq-fountain",
+   "level": "ctyslumc",
+   "banks": [
+    "ctyslmch"
+   ]
+  },
+  {
+   "name": "ladder-slide",
+   "level": "halfpipe",
+   "banks": []
+  },
+  {
+   "name": "launchpad-amb",
+   "level": "comba",
+   "banks": [
+    "cmbtask1",
+    "cmbtask2",
+    "cmbtask3"
+   ]
+  },
+  {
+   "name": "lava-amb",
+   "level": "volcanoa",
+   "banks": [
+    "volcano1",
+    "volcano2",
+    "volcano3"
+   ]
+  },
+  {
+   "name": "lava-ambience",
+   "level": "wasstada",
+   "banks": [
+    "wascity1",
+    "wasstad1",
+    "wasstad2"
+   ]
+  },
+  {
+   "name": "lava-fountain",
+   "level": "volcanoa",
+   "banks": [
+    "volcano1",
+    "volcano2",
+    "volcano3"
+   ]
+  },
+  {
+   "name": "magic-bowl",
+   "level": "onintent",
+   "banks": [
+    "onin1",
+    "ctyslmah"
+   ]
+  },
+  {
+   "name": "med-wtrfal-gate",
+   "level": "sewd",
+   "banks": [
+    "sewer1",
+    "sewer2",
+    "sewer3"
+   ]
+  },
+  {
+   "name": "mine-amb-large",
+   "level": "minec",
+   "banks": [
+    "mine4",
+    "mine5",
+    "mine6"
+   ]
+  },
+  {
+   "name": "mine-amb-small",
+   "level": "minec",
+   "banks": [
+    "mine4",
+    "mine5",
+    "mine6"
+   ]
+  },
+  {
+   "name": "mine-amb-small2",
+   "level": "mineb",
+   "banks": [
+    "mine1",
+    "mine2",
+    "mine3"
+   ]
+  },
+  {
+   "name": "neon-loop",
+   "level": "hiphog",
+   "banks": [
+    "ctyprtdh",
+    "ctyporth"
+   ]
+  },
+  {
+   "name": "ocean-amb",
+   "level": "wascityb",
+   "banks": [
+    "wascity1",
+    "wascity2",
+    "wascity3"
+   ]
+  },
+  {
+   "name": "onin-amb",
+   "level": "onintent",
+   "banks": [
+    "onin1",
+    "ctyslmah"
+   ]
+  },
+  {
+   "name": "onin-birds",
+   "level": "onintent",
+   "banks": [
+    "onin1",
+    "ctyslmah"
+   ]
+  },
+  {
+   "name": "pillar-amb",
+   "level": "foresta",
+   "banks": [
+    "forest1",
+    "forest2",
+    "forest3"
+   ]
+  },
+  {
+   "name": "port-ambient",
+   "level": "ctyport",
+   "banks": [
+    "ctyporth"
+   ]
+  },
+  {
+   "name": "prec-amb",
+   "level": "precura",
+   "banks": [
+    "precur1",
+    "precur2",
+    "precur3"
+   ]
+  },
+  {
+   "name": "punch",
+   "level": "halfpipe",
+   "banks": []
+  },
+  {
+   "name": "ruin-amb-large",
+   "level": "stadium",
+   "banks": [
+    "ruintsk1",
+    "ruintsk2",
+    "ruintsk3"
+   ]
+  },
+  {
+   "name": "sew-e-wtrfl-4",
+   "level": "sewe",
+   "banks": [
+    "sewer2",
+    "sewer3",
+    "sewer4"
+   ]
+  },
+  {
+   "name": "sew-e-wtrfl-lg2",
+   "level": "sewe",
+   "banks": [
+    "sewer2",
+    "sewer3",
+    "sewer4"
+   ]
+  },
+  {
+   "name": "sew-g-path-fal3",
+   "level": "sewa",
+   "banks": [
+    "sewer1",
+    "sewer2",
+    "sewer3"
+   ]
+  },
+  {
+   "name": "sew-g-path-fall",
+   "level": "sewa",
+   "banks": [
+    "sewer1",
+    "sewer2",
+    "sewer3"
+   ]
+  },
+  {
+   "name": "sew-g-sml-wtrfl",
+   "level": "sewg",
+   "banks": [
+    "sewer4",
+    "sewer5",
+    "sewer6"
+   ]
+  },
+  {
+   "name": "sew-j-drains-lg",
+   "level": "sewj",
+   "banks": [
+    "sewer4",
+    "sewer5",
+    "sewer6"
+   ]
+  },
+  {
+   "name": "sew-l-drain-lg",
+   "level": "sewl",
+   "banks": [
+    "sewer7",
+    "sewer8",
+    "sewer9"
+   ]
+  },
+  {
+   "name": "sew-m-pool-flow",
+   "level": "sewm",
+   "banks": [
+    "sewer7",
+    "sewer8",
+    "sewer9"
+   ]
+  },
+  {
+   "name": "sewer-d-tunnel2",
+   "level": "sewd",
+   "banks": [
+    "sewer1",
+    "sewer2",
+    "sewer3"
+   ]
+  },
+  {
+   "name": "sewer-flow",
+   "level": "sewc",
+   "banks": [
+    "sewer1",
+    "sewer2",
+    "sewer3"
+   ]
+  },
+  {
+   "name": "ship-gen-amb",
+   "level": "precura",
+   "banks": [
+    "precur1",
+    "precur2",
+    "precur3"
+   ]
+  },
+  {
+   "name": "ship-lrg-amb",
+   "level": "precura",
+   "banks": [
+    "precur1",
+    "precur2",
+    "precur3"
+   ]
+  },
+  {
+   "name": "slum-fountain",
+   "level": "ctyslumb",
+   "banks": [
+    "ctyslmbh"
+   ]
+  },
+  {
+   "name": "sm-waterfall",
+   "level": "foresta",
+   "banks": [
+    "forest1",
+    "forest2",
+    "forest3"
+   ]
+  },
+  {
+   "name": "sml-waterfall-d",
+   "level": "sewd",
+   "banks": [
+    "sewer1",
+    "sewer2",
+    "sewer3"
+   ]
+  },
+  {
+   "name": "sml-wtr-d-flow",
+   "level": "sewd",
+   "banks": [
+    "sewer1",
+    "sewer2",
+    "sewer3"
+   ]
+  },
+  {
+   "name": "spin",
+   "level": "halfpipe",
+   "banks": []
+  },
+  {
+   "name": "spooled-wind",
+   "level": "factoryc",
+   "banks": [
+    "factory4",
+    "factory5",
+    "factory6"
+   ]
+  },
+  {
+   "name": "temple-tone",
+   "level": "templex",
+   "banks": [
+    "wasall1",
+    "temple1",
+    "temple6"
+   ]
+  },
+  {
+   "name": "temple-tone-def",
+   "level": "templed",
+   "banks": [
+    "temple3",
+    "temple4",
+    "temple5"
+   ]
+  },
+  {
+   "name": "temple-water",
+   "level": "templea",
+   "banks": [
+    "temple3",
+    "temple4",
+    "temple5"
+   ]
+  },
+  {
+   "name": "temple-wind",
+   "level": "templex",
+   "banks": [
+    "wasall1",
+    "temple1",
+    "temple6"
+   ]
+  },
+  {
+   "name": "temple-wtrfall",
+   "level": "templex",
+   "banks": [
+    "wasall1",
+    "temple1",
+    "temple6"
+   ]
+  },
+  {
+   "name": "tunnel-amb",
+   "level": "comba",
+   "banks": [
+    "cmbtask1",
+    "cmbtask2",
+    "cmbtask3"
+   ]
+  },
+  {
+   "name": "vin-bg",
+   "level": "vinroom",
+   "banks": [
+    "vinroomh",
+    "ctyindh"
+   ]
+  },
+  {
+   "name": "volcano-amb",
+   "level": "volcanoa",
+   "banks": [
+    "volcano1",
+    "volcano2",
+    "volcano3"
+   ]
+  },
+  {
+   "name": "was-chickens",
+   "level": "wascitya",
+   "banks": [
+    "wascity1",
+    "wascity2",
+    "wascity3"
+   ]
+  },
+  {
+   "name": "was-day-amb",
+   "level": "wascitya",
+   "banks": [
+    "wascity1",
+    "wascity2",
+    "wascity3"
+   ]
+  },
+  {
+   "name": "was-night-amb",
+   "level": "wascitya",
+   "banks": [
+    "wascity1",
+    "wascity2",
+    "wascity3"
+   ]
+  },
+  {
+   "name": "was-palace-amb",
+   "level": "waspala",
+   "banks": [
+    "wascity1",
+    "wascity2",
+    "waspala1"
+   ]
+  }
+ ]
+}

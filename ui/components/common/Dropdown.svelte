@@ -2,12 +2,14 @@
   // An ImGui combo: what is chosen on a button, the list under it (over it near the bottom of the
   // editor), a filter field on top when `filter` (its placeholder), a tooltip per item (`tip`).
   // The combo's own tooltip: `tip` (a text) or `guide` (a tip of the guide), on its button only.
+  // An item's `game` ("jak1", "jak2", "jak3"): its game's mark before it (GameMark).
   import { tick } from "svelte";
   import IconDown from "~icons/mdi/chevron-down";
   import { input } from "./classes";
+  import GameMark from "./GameMark.svelte";
   import Tip from "./Tip.svelte";
 
-  type Item = { label: string; value: T; tip?: string };
+  type Item = { label: string; value: T; tip?: string; game?: string };
   let {
     items,
     value,
@@ -65,6 +67,7 @@
     onselect(v);
   }
 
+  const chosen = $derived(items.find((i) => i.value === value));
   const shown = $derived(
     text
       ? items.filter((i) => i.label.toLowerCase().includes(text.toLowerCase()))
@@ -90,6 +93,7 @@
     : ''} {cls}"
   onclick={toggle}
 >
+  {#if chosen?.game}<GameMark game={chosen.game} />{/if}
   <span class="min-w-0 flex-1 truncate">{label}</span>
   <IconDown class="shrink-0 text-neutral-500" />
 </button>
@@ -127,6 +131,7 @@
             : 'text-neutral-200'}"
           onclick={() => choose(item.value)}
         >
+          {#if item.game}<GameMark game={item.game} />{/if}
           {item.label}
         </button>
         {#if item.tip}<Tip text={item.tip} placement="right" />{/if}

@@ -1,19 +1,18 @@
 //! What the panels list of the library (actions.cpp set_library, rebuild_catalog,
-//! apply_library_index, refresh_prefabs, start_game_prefabs; panels.cpp ui_catalog_*,
-//! ui_prefabs_panel; surface_panel.cpp ui_texture_browser): the catalog's objects and models, the
-//! index of every level read on a worker thread (the decor of all the levels, the textures of the
-//! games), the palette of materials, the user's prefabs and the game's (made from the extracted
-//! levels on a worker thread). The asset store loads the models and decor the Place tool and the
-//! panels show. The plugin's timer polls the workers (`poll_library_work`).
+//! apply_library_index, refresh_prefabs; panels.cpp ui_catalog_*, ui_prefabs_panel;
+//! surface_panel.cpp ui_texture_browser): the catalog's objects and models, the index of every
+//! level read on a worker thread (the decor of all the levels, the textures of the games), the
+//! palette of materials, the prefabs (the user's, the game's and the custom ones, io/prefabs). The
+//! asset store loads the models and decor the Place tool and the panels show. The plugin's timer
+//! polls the workers (`poll_library_work`).
 
-use std::collections::BTreeSet;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::thread::JoinHandle;
+use std::collections::{BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
-use super::levels::open_level;
 use super::{Editor, Job, ToolMode};
 use crate::i18n::tr;
 use crate::io::asset_store::AssetStore;
@@ -21,12 +20,11 @@ use crate::io::catalog::{
   CatalogModel, CatalogObject, CatalogPart, build_catalog, effect_kind, jak2_creatures,
   list_catalog_models, list_parts,
 };
+use crate::io::game_data::data_dir;
 use crate::io::jak2_import::jak2_structure;
 use crate::io::library_index::{DecorEntry, LibraryIndex, all_decor};
-use crate::io::prefab_recipes::{
-  PrefabRecipe, game_prefab_infos, load_prefab_recipes, prefab_recipes_path, start_game_prefabs,
-};
-use crate::io::prefabs::{PrefabInfo, list_prefabs};
+use crate::io::prefabs::{PrefabInfo, list_described, list_prefabs};
+use crate::io::recipes::{EnsureReport, ensure_baked};
 use crate::io::texture_palette::{
   PaletteTexture, TexturePalette, all_textures, read_level_textures, recurring_textures,
 };
@@ -36,8 +34,20 @@ use crate::scene::shapes::add_texture_once;
 use crate::scene::{NodeKind, Scene};
 use crate::strf;
 
+/// The prefabs made from the recipes the editor ships (data/prefabs, io/recipes) on a worker
+/// thread: its progress, and what its last run did
+#[derive(Default)]
+pub(crate) struct RecipeBake {
+  pub running: bool,
+  pub done: usize,
+  pub total: usize,
+  /// the runs finished
+  pub runs: u64,
+  pub report: EnsureReport,
+}
+
 /// The library's lists and workers (app.h: store, catalog, catalog_models, library_index,
-/// all_parts, palette, prefabs, game_prefabs, m_game_prefab_work...)
+/// all_parts, palette, prefabs...)
 #[derive(Default)]
 pub(crate) struct CatalogState {
   /// models, prefabs and levels' decor read on worker threads (the preview, a level's decor)
@@ -63,19 +73,13 @@ pub(crate) struct CatalogState {
   /// every texture of the games' levels, once their index is ready
   pub game_textures: Vec<PaletteTexture>,
   pub game_textures_jak2: Vec<PaletteTexture>,
-  /// the user's prefabs, the game's (made or not yet)
+  /// the user's prefabs, the game's (<prefabs>/game/), the custom ones (<prefabs>/custom/)
   pub prefabs: Vec<PrefabInfo>,
-  pub recipes: Vec<PrefabRecipe>,
   pub game_prefabs: Vec<PrefabInfo>,
-  game_job: Option<JoinHandle<usize>>,
-  game_total: usize,
-  game_done: Arc<AtomicUsize>,
-  /// counts the builds finished (the remote control waits on it)
-  pub game_prefab_runs: u64,
-  /// the levels whose prefabs were wanted (shown, placed): made as soon as possible
-  levels_wanted: BTreeSet<(String, String)>,
-  /// clicked before it was made: placed once it is
-  pub(crate) place_when_made: String,
+  pub custom_prefabs: Vec<PrefabInfo>,
+  /// what the files of the game's and custom prefabs say they are, by path (read again when a
+  /// file's time changes)
+  described: HashMap<String, PrefabInfo>,
   /// the decor of the level the Decor tab shows: its background, the level, its parts
   decor: Option<(String, Arc<Scene>, Vec<CatalogPart>)>,
   /// bumped when what the panels list changes (get_state.catalog.epoch)
@@ -84,6 +88,10 @@ pub(crate) struct CatalogState {
   pending: usize,
   /// the indexes' progress last told (Jak 3's, Jak II's)
   index_done: [usize; 2],
+  /// the prefabs of the recipes made on a worker thread (`start_recipe_bake`)
+  pub bake: Arc<Mutex<RecipeBake>>,
+  /// its runs and progress last seen by the poll
+  bake_seen: (u64, usize),
 }
 
 fn lower(s: &str) -> String {
@@ -92,8 +100,8 @@ fn lower(s: &str) -> String {
 
 fn prefab_json(p: &PrefabInfo) -> Value {
   json!({
-    "name": p.name, "path": p.path, "mtime": p.mtime, "category": p.category,
-    "description": p.description, "game": p.game, "level": p.level, "made": p.made,
+    "name": p.name, "path": p.path, "mtime": p.mtime, "kind": p.kind, "category": p.category,
+    "description": p.description, "game": p.game, "level": p.level,
   })
 }
 
@@ -140,6 +148,77 @@ impl Editor {
     self.placing.styles.clear();
     self.rebuild_catalog();
     self.refresh_prefabs();
+    self.start_recipe_bake();
+  }
+
+  /// The prefabs of the recipes the editor ships (data/prefabs, io/recipes) made on a worker thread
+  /// from the user's extracted levels: those missing, or made from an older recipe (a prefab made
+  /// otherwise is left as it is). Nobody receives a prefab's .glb: it holds the game's meshes and
+  /// pictures. The Prefabs panel tells the progress and the recipes waiting for a game's levels; the
+  /// prefabs are read again once it is done (`poll_library_work`).
+  pub(crate) fn start_recipe_bake(&mut self) {
+    let folder = self.prefab_folder();
+    if !self.write_prefs
+      || READ_ONLY.load(Ordering::Relaxed)
+      || self.library_root.is_empty()
+      || folder.is_empty()
+    {
+      return;
+    }
+    let recipes = data_dir().join("prefabs");
+    if !recipes.is_dir() {
+      return;
+    }
+    let state = self.catalog.bake.clone();
+    {
+      let mut s = state.lock().unwrap_or_else(|e| e.into_inner());
+      if s.running {
+        return;
+      }
+      s.running = true;
+      s.done = 0;
+      s.total = 0;
+    }
+    let library = PathBuf::from(&self.library_root);
+    let prefabs = PathBuf::from(folder);
+    std::thread::spawn(move || {
+      let st = state.clone();
+      let report = ensure_baked(&recipes, &library, &prefabs, |done, total| {
+        let mut s = st.lock().unwrap_or_else(|e| e.into_inner());
+        s.done = done;
+        s.total = total;
+      });
+      for (file, e) in &report.failed {
+        crate::log_error!("%s: %s", file, e);
+      }
+      let mut s = state.lock().unwrap_or_else(|e| e.into_inner());
+      s.running = false;
+      s.runs += 1;
+      s.report = report;
+    });
+  }
+
+  /// The recipes' worker seen by the poll: the panel told of its progress, the prefabs read again
+  /// once it is done
+  fn recipe_bake_update(&mut self) {
+    let (runs, done) = {
+      let s = self.catalog.bake.lock().unwrap_or_else(|e| e.into_inner());
+      (s.runs, s.done)
+    };
+    if (runs, done / 10) != (self.catalog.bake_seen.0, self.catalog.bake_seen.1 / 10) {
+      let finished = runs != self.catalog.bake_seen.0;
+      self.catalog.bake_seen = (runs, done);
+      if finished {
+        self.refresh_prefabs();
+      } else {
+        self.catalog.epoch += 1;
+      }
+    }
+  }
+
+  fn recipe_bake_busy(&self) -> bool {
+    let s = self.catalog.bake.lock().unwrap_or_else(|e| e.into_inner());
+    s.running || s.runs != self.catalog.bake_seen.0
   }
 
   /// catalog, catalog_models and all_parts
@@ -246,146 +325,46 @@ impl Editor {
 
   pub fn refresh_prefabs(&mut self) {
     let folder = self.prefab_folder();
-    let c = &mut self.catalog;
-    c.prefabs = if folder.is_empty() {
-      Vec::new()
+    let (fresh, game, custom) = if folder.is_empty() {
+      Default::default()
     } else {
-      list_prefabs(&folder)
+      let known = &self.catalog.described;
+      (
+        list_prefabs(&folder),
+        list_described(&Path::new(&folder).join("game"), "game", known),
+        list_described(&Path::new(&folder).join("custom"), "custom", known),
+      )
     };
-    // the game's prefabs made so far, in the order of their recipes (Jak II's when it was
-    // extracted)
-    c.recipes = load_prefab_recipes(&prefab_recipes_path(""), "").unwrap_or_default();
-    if !self.library_jak2.is_empty() {
-      c.recipes
-        .extend(load_prefab_recipes(&prefab_recipes_path("jak2"), "jak2").unwrap_or_default());
-    }
-    c.game_prefabs = if folder.is_empty() {
-      Vec::new()
-    } else {
-      game_prefab_infos(&c.recipes, &folder)
-    };
-    c.epoch += 1;
-  }
-
-  /// the prefabs of that level are wanted (shown in the panel, placed): made as soon as possible
-  pub fn want_game_prefabs(&mut self, game: &str, level: &str) {
-    self
-      .catalog
-      .levels_wanted
-      .insert((game.into(), level.into()));
-  }
-
-  pub fn game_prefabs_busy(&self) -> bool {
-    self.catalog.game_job.is_some()
-  }
-
-  /// Makes the game's prefabs not made yet (all of them again: `rebuild`), or only those of
-  /// `levels` (game, level), on a worker thread: each level opened once, without its actors.
-  pub fn start_game_prefabs(&mut self, rebuild: bool, levels: &BTreeSet<(String, String)>) {
-    let folder = self.prefab_folder();
-    if self.catalog.game_job.is_some() || self.library.is_empty() || folder.is_empty() {
-      return;
-    }
-    self.refresh_prefabs();
-    let data = self.game_data();
-    let (lib, lib2, d) = (
-      self.library.clone(),
-      self.library_jak2.clone(),
-      data.clone(),
-    );
-    let open = move |game: &str, name: &str| -> Result<Scene, String> {
-      let jak2 = game == "jak2";
-      let lib = if jak2 { &lib2 } else { &lib };
-      // a level missing: no error text of its own (the worker logs the recipe's level)
-      let entry = lib.level(name).ok_or_else(String::new)?;
-      let mut level = Scene::new();
-      open_level(
-        &mut level,
-        lib,
-        if jak2 { None } else { d.as_deref() },
-        entry,
-        false,
-      )?;
-      Ok(level)
-    };
-    let c = &mut self.catalog;
-    let done = c.game_done.clone();
-    if let Some((work, total)) =
-      start_game_prefabs(&c.recipes, &folder, rebuild, levels, data, done, open)
-    {
-      c.game_job = Some(work);
-      c.game_total = total;
-      self.game_prefabs_progress(false);
-    }
-  }
-
-  fn game_prefabs_progress(&mut self, finished: bool) {
+    // a prefab written again by another program (the Blender add-on's Replace, a build of the
+    // game's prefabs): read again
     let c = &self.catalog;
-    let done = c.game_done.load(Ordering::Relaxed);
-    let job = Job {
-      id: "game_prefabs".into(),
-      label: strf!(tr("prefabs.game.making"), done, c.game_total),
-      done: if finished { c.game_total } else { done },
-      total: c.game_total.max(1),
-      finished,
-    };
-    self.emit("jle:progress", json!(job));
-    if finished {
-      self.jobs.remove(&job.id);
-    } else {
-      self.jobs.insert(job.id.clone(), job);
+    let changed: Vec<String> = c
+      .prefabs
+      .iter()
+      .chain(&c.game_prefabs)
+      .chain(&c.custom_prefabs)
+      .filter(|old| {
+        !fresh
+          .iter()
+          .chain(&game)
+          .chain(&custom)
+          .any(|p| p.path == old.path && p.mtime == old.mtime)
+      })
+      .map(|old| old.path.clone())
+      .collect();
+    for path in changed {
+      self.forget_prefab(&path);
     }
-  }
-
-  fn poll_game_prefabs(&mut self) {
-    let Some(work) = &self.catalog.game_job else {
-      // the levels whose prefabs were wanted meanwhile, all at once
-      if !self.catalog.levels_wanted.is_empty() {
-        let levels = std::mem::take(&mut self.catalog.levels_wanted);
-        self.start_game_prefabs(false, &levels);
-        if self.catalog.game_job.is_none() {
-          self.catalog.game_prefab_runs += 1; // nothing to make: they are there
-        }
-      }
-      return;
-    };
-    if !work.is_finished() {
-      let done = self.catalog.game_done.load(Ordering::Relaxed);
-      if self.jobs.get("game_prefabs").is_none_or(|j| j.done != done) {
-        self.game_prefabs_progress(false);
-      }
-      return;
-    }
-    // (the worker logged how many it made)
-    let _ = self.catalog.game_job.take().unwrap().join();
-    self.catalog.game_prefab_runs += 1;
-    self.game_prefabs_progress(true);
-    self.refresh_prefabs();
-    // clicked before it was made: placed now
-    let wanted = self.catalog.place_when_made.clone();
-    if !wanted.is_empty()
-      && let Some(p) = self
-        .catalog
-        .game_prefabs
-        .iter()
-        .find(|p| p.name == wanted && p.made)
-        .cloned()
-    {
-      self.start_placement(&p.path, &p.name, false);
-      self.catalog.place_when_made.clear();
-    }
-  }
-
-  /// Waits for the game's prefabs being made (the tests, the remote control)
-  pub fn wait_game_prefabs(&mut self) {
-    self.poll_game_prefabs();
-    if let Some(work) = self.catalog.game_job.take() {
-      while !work.is_finished() {
-        std::thread::sleep(std::time::Duration::from_millis(20));
-      }
-      self.catalog.game_job = Some(work);
-      self.poll_game_prefabs();
-    }
+    let c = &mut self.catalog;
+    c.described = game
+      .iter()
+      .chain(&custom)
+      .map(|p| (p.path.clone(), p.clone()))
+      .collect();
+    c.prefabs = fresh;
+    c.game_prefabs = game;
+    c.custom_prefabs = custom;
+    c.epoch += 1;
   }
 
   // ----------------------------------------------------------------------------------------------
@@ -401,14 +380,15 @@ impl Editor {
       || !c.index_jak2_applied
       || c.store.pending() > 0
       || c.palette.busy()
-      || c.game_job.is_some()
-      || !c.levels_wanted.is_empty()
       || self.placement_waiting()
-      || self.style_waiting();
+      || self.build_waiting()
+      || self.style_waiting()
+      || self.recipe_bake_busy();
     if !busy {
       return;
     }
     let before = self.watch();
+    self.recipe_bake_update();
     self.catalog.store.update();
     self.catalog.palette.update();
     let ready = self.catalog.index.update() | self.catalog.index_jak2.update();
@@ -416,9 +396,11 @@ impl Editor {
       self.apply_library_index();
     }
     self.index_progress();
-    self.poll_game_prefabs();
     if self.tool == ToolMode::Place {
       self.placement_mesh();
+    }
+    if self.tool == ToolMode::Build {
+      self.build_meshes();
     }
     let level = self.placing.style_level.clone();
     if self.style_waiting() {
@@ -485,7 +467,6 @@ impl Editor {
       "ready": c.index_applied,
       "ready_jak2": c.index_jak2_applied,
       "objects": c.objects.len(),
-      "prefabs_busy": c.game_job.is_some(),
       "style_level": self.placing.style_level,
     })
   }
@@ -495,23 +476,20 @@ impl Editor {
     let s = |k: &str| a.get(k).and_then(Value::as_str).unwrap_or_default();
     Some(match name {
       "catalog" => Ok(self.catalog_list(a)),
-      "prefabs" => Ok(self.prefabs_list()),
-      "want_game_prefabs" => {
-        let levels: Vec<(String, String)> = a
-          .get("levels")
-          .and_then(|l| serde_json::from_value(l.clone()).ok())
-          .unwrap_or_else(|| vec![(s("game").into(), s("level").into())]);
-        for (game, level) in levels {
-          if !level.is_empty() {
-            self.want_game_prefabs(&game, &level);
+      "prefabs" => {
+        let folder = self.prefab_folder();
+        if !folder.is_empty() {
+          let now = list_prefabs(&folder);
+          let same = now.len() == self.catalog.prefabs.len()
+            && now
+              .iter()
+              .zip(&self.catalog.prefabs)
+              .all(|(a, b)| a.path == b.path && a.mtime == b.mtime);
+          if !same {
+            self.refresh_prefabs();
           }
         }
-        Ok(Value::Null)
-      }
-      "game_prefabs" => {
-        let rebuild = a.get("rebuild").and_then(Value::as_bool).unwrap_or(false);
-        self.start_game_prefabs(rebuild, &BTreeSet::new());
-        Ok(json!({"busy": self.game_prefabs_busy(), "total": self.catalog.game_total}))
+        Ok(self.prefabs_list())
       }
       "texture_list" => Ok(self.texture_list(a)),
       "selection_meshes" => {
@@ -720,20 +698,39 @@ impl Editor {
   }
 
   /// `prefabs`: the Prefabs panel's (ui_prefabs_panel): {folder, mine: [prefab], game: [prefab],
-  /// busy, done, total, jak2, waiting}; a prefab {name, path, mtime, category, description, game,
-  /// level, made}
+  /// custom: [prefab], jak2, library, baking: {done, total} | null (the recipes made into prefabs),
+  /// waiting: {count, games} (recipes waiting for a game's levels)}; a prefab {name, path, mtime, kind, category (a game's: its
+  /// type; a custom one: its zone), description, game, level}
   fn prefabs_list(&self) -> Value {
     let c = &self.catalog;
+    // the recipes' worker: its progress, the recipes waiting for a game's levels
+    let (baking, waiting) = {
+      let s = c.bake.lock().unwrap_or_else(|e| e.into_inner());
+      let baking = if s.running {
+        json!({"done": s.done, "total": s.total})
+      } else {
+        Value::Null
+      };
+      let mut games: BTreeSet<String> = BTreeSet::new();
+      for (_, missing) in &s.report.missing_game {
+        for m in missing {
+          games.insert(m.split('/').next().unwrap_or_default().to_string());
+        }
+      }
+      (
+        baking,
+        json!({"count": s.report.missing_game.len(), "games": games}),
+      )
+    };
     json!({
+      "baking": baking,
+      "waiting": waiting,
       "folder": self.prefab_folder(),
       "mine": c.prefabs.iter().map(prefab_json).collect::<Vec<_>>(),
       "game": c.game_prefabs.iter().map(prefab_json).collect::<Vec<_>>(),
-      "busy": c.game_job.is_some(),
-      "done": c.game_done.load(Ordering::Relaxed),
-      "total": c.game_total,
-      "jak2": !self.library_jak2.is_empty(),
+      "custom": c.custom_prefabs.iter().map(prefab_json).collect::<Vec<_>>(),
+      "jak2": c.game_prefabs.iter().any(|p| p.game == "jak2"),
       "library": !self.library.is_empty(),
-      "waiting": c.place_when_made,
     })
   }
 
@@ -836,7 +833,7 @@ impl Editor {
   }
 
   /// the render nodes of the selection a texture of the browser goes to: the Materials tab's (not
-  /// an actor's model, unless `actors`: the Build panel's)
+  /// an actor's model, unless `actors`)
   pub fn selection_meshes(&self, actors: bool) -> Vec<u32> {
     let roots = self.selection_roots();
     let below = self.scene.descendants_of(&roots);

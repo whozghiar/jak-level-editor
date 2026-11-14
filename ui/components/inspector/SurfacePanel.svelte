@@ -6,9 +6,15 @@
   // game's materials are drawn twice as bright, their vertex colors at half). The engine's calls:
   // shape, set_shape, materials, material_image, import_match_lighting (surfaces.rs).
   import { open } from "@tauri-apps/plugin-dialog";
+  import IconFile from "~icons/mdi/folder-image";
+  import IconPalette from "~icons/mdi/palette-swatch";
+  import IconReset from "~icons/mdi/restore";
+  import IconTexture from "~icons/mdi/texture-box";
   import { engine } from "../../lib/engine.svelte";
   import { t } from "../../lib/i18n";
+  import { documentTexture } from "../../lib/texture_images";
   import { windows } from "../../lib/windows.svelte";
+  import IconMenu from "../common/IconMenu.svelte";
   import Tip from "../common/Tip.svelte";
   import DragNumber from "./DragNumber.svelte";
   import {
@@ -20,6 +26,7 @@
     live,
     muted,
     query,
+    small,
   } from "./edit.svelte";
 
   type Vec3 = [number, number, number];
@@ -39,14 +46,21 @@
       } | null;
     }[];
     more: number;
+    // changed since it was placed: its default textures can be put back
+    changed: boolean;
   };
 
-  let { node }: { node: any } = $props();
+  // textures: only its textures (the inspector's card), else the rest (More settings)
+  let { node, textures = false }: { node: any; textures?: boolean } = $props();
   const id = $derived(node.id as number);
   const render = $derived(node.kind === "render");
   const hasMesh = $derived(render && !!node.mesh);
-  const shapeQ = query<Shape>("shape", () => (render ? { id } : null));
-  const matQ = query<Materials>("materials", () => (hasMesh ? { id } : null));
+  const shapeQ = query<Shape>("shape", () =>
+    render && !textures ? { id } : null,
+  );
+  const matQ = query<Materials>("materials", () =>
+    hasMesh && textures ? { id } : null,
+  );
   const shape = $derived(shapeQ.value);
   const p = $derived(shape?.params);
 
@@ -76,7 +90,8 @@
 
   // a structure of Jak II brought into this Jak 3 level: what was checked and converted
   const imported = $derived(
-    hasMesh &&
+    !textures &&
+      hasMesh &&
       node.extras?.og_import &&
       typeof node.extras.og_import === "object"
       ? node.extras.og_import
@@ -157,7 +172,12 @@
     );
   }
 
+  // the textures it had before the first change, back (one undo step)
+  const resetTextures = (ids: number[]) => commit("reset_textures", { ids });
+
   const row = "flex items-center gap-1.5";
+  const thumb =
+    "flex size-8 shrink-0 items-center justify-center overflow-hidden rounded border bg-[#0b0b0b] text-xs text-neutral-500";
   const label =
     "w-24 shrink-0 text-xs leading-tight break-words text-neutral-400";
 </script>
@@ -367,41 +387,95 @@
 {#if hasMesh && matQ.value}
   {@const m = matQ.value}
   <h3 class={heading}>{t("inspector.material")}</h3>
-  <div class="mt-1.5 flex flex-col divide-y divide-white/10 text-sm">
-    {#each m.slots as s, slot}
-      {@const on = texturesOpen(slot, m.targets)}
-      <div class="flex flex-col gap-1 py-1.5">
-        {#if s.texture}
-          <p class="break-all text-neutral-200">
-            {s.texture.name} ({s.texture.width}x{s.texture.height})
-          </p>
-        {:else}
-          <p class={muted}>{t("inspector.material.no_texture")}</p>
-        {/if}
-        <div class="flex gap-1.5">
-          <span class="inline-flex"
-            ><button class={button} onclick={() => image(slot)}
-              >{t("inspector.material.image")}</button
-            ></span
-          >
-          <Tip text={t("inspector.material.image.tip")} />
-          <!-- a texture of the games: the window chooses it (a game, a level, a name) -->
-          <span class="inline-flex">
-            <button
-              class="{button} {on
-                ? 'border-orange-500 bg-orange-500/15 text-orange-300'
-                : ''}"
-              onclick={() => windows.open("textures", { ids: m.targets, slot })}
-            >
-              {t("inspector.material.textures")}
-            </button>
-          </span>
-          <Tip text={t("inspector.material.textures.tip")} />
+  <Tip guide="textures" />
+  <!-- its textures: the icon's menu changes them, the reset icon puts back the ones it had, each
+       texture's picture after them (a click: the game's textures for that one) -->
+  <div class="flex flex-wrap items-center gap-1.5">
+    <IconMenu
+      icon={IconTexture}
+      label={t("inspector.textures")}
+      tip={t("inspector.textures.icon.tip")}
+      on={m.changed}
+    >
+      {#snippet menu()}
+        <div class="flex flex-col divide-y divide-white/10">
+          {#each m.slots as s, slot}
+            {@const on = texturesOpen(slot, m.targets)}
+            <div class="flex items-center gap-2 py-1.5">
+              <div class="{thumb} size-10 border-white/10">
+                {#if s.texture}
+                  {#await documentTexture(s.texture) then url}
+                    {#if url}<img
+                        src={url}
+                        alt=""
+                        class="size-full object-cover"
+                      />{/if}
+                  {/await}
+                {:else}-{/if}
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-xs text-neutral-200">
+                  {s.texture
+                    ? `${s.texture.name} (${s.texture.width}x${s.texture.height})`
+                    : t("inspector.material.no_texture")}
+                </p>
+                <div class="mt-1 flex gap-1">
+                  <button
+                    class="{small} flex items-center gap-1"
+                    onclick={() => image(slot)}
+                    ><IconFile />{t("inspector.material.image")}</button
+                  >
+                  <button
+                    class="{small} flex items-center gap-1 {on
+                      ? 'border-orange-500 text-orange-300'
+                      : ''}"
+                    onclick={() =>
+                      windows.open("textures", { ids: m.targets, slot })}
+                    ><IconPalette />{t("inspector.material.textures")}</button
+                  >
+                </div>
+              </div>
+            </div>
+          {/each}
         </div>
-      </div>
+        {#if m.more > 0}<p class="mt-1 {muted}">
+            {t("inspector.material.more", m.more)}
+          </p>{/if}
+        <p class="mt-2 {muted}">{t("inspector.material.textures.tip")}</p>
+      {/snippet}
+    </IconMenu>
+    <IconMenu
+      icon={IconReset}
+      label={t("inspector.textures.reset")}
+      tip={t(
+        m.changed
+          ? "inspector.textures.reset.tip"
+          : "inspector.textures.reset.none",
+      )}
+      disabled={!m.changed}
+      onclick={() => resetTextures(m.targets)}
+    />
+    {#each m.slots as s, slot}
+      <button
+        class="{thumb} border-[#2a2a2a] hover:border-orange-500"
+        aria-label={s.texture?.name ?? t("inspector.material.no_texture")}
+        onclick={() => windows.open("textures", { ids: m.targets, slot })}
+      >
+        {#if s.texture}
+          {#await documentTexture(s.texture) then url}
+            {#if url}<img
+                src={url}
+                alt=""
+                class="size-full object-cover"
+              />{/if}
+          {/await}
+        {:else}-{/if}
+      </button>
+      <Tip
+        text={s.texture
+          ? `${s.texture.name} (${s.texture.width}x${s.texture.height})`
+          : t("inspector.material.no_texture")}
+      />
     {/each}
   </div>
-  {#if m.more > 0}<p class={muted}>
-      {t("inspector.material.more", m.more)}
-    </p>{/if}
 {/if}

@@ -359,7 +359,7 @@ pub fn set_data_dir(dir: impl Into<PathBuf>) {
   *DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()) = Some(dir.into());
 }
 
-/// The folder of the game's tables (jak3/game-data.json, jak3/prefabs.json...): the one the
+/// The folder of the game's tables (jak3/game-data.json, jak3/particles.json...): the one the
 /// application set, else data/ next to the executable, else the repository's (a build in
 /// development).
 pub fn data_dir() -> PathBuf {
@@ -374,6 +374,22 @@ pub fn data_dir() -> PathBuf {
     return dir;
   }
   Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data")
+}
+
+/// The zone of a Jak 3 level with decor of its own ("slums", "desert"...), "" for the others:
+/// data/jak3/level_zones.json (tools/gen_level_zones.py), read once
+pub fn level_zone(level: &str) -> &'static str {
+  static ZONES: std::sync::OnceLock<std::collections::HashMap<String, String>> =
+    std::sync::OnceLock::new();
+  ZONES
+    .get_or_init(|| {
+      std::fs::read(data_dir().join("jak3").join("level_zones.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+    })
+    .get(level)
+    .map_or("", String::as_str)
 }
 
 /// data/jak3/game-data.json (data_dir()).

@@ -11,7 +11,7 @@ use crate::scene::pick::{K_PICK_ALL_MAX, PickFilter, pick_all};
 
 impl Editor {
   /// The select tool's filter, `args` may change it: `{render?, actors?, collision?, navmesh?,
-  /// include_locked?, exclude?}` (the actors and nav meshes as the view shows them, the locked
+  /// include_locked?, zones?, exclude?}` (the actors, zones and nav meshes as the view shows them, the locked
   /// ground included: it hides what is behind it)
   pub(crate) fn pick_filter(&self, args: &Value) -> PickFilter {
     let flag = |k: &str, d: bool| args.get(k).and_then(Value::as_bool).unwrap_or(d);
@@ -21,6 +21,13 @@ impl Editor {
       collision: flag("collision", false),
       navmesh: flag("navmesh", self.view.navmesh),
       include_locked: flag("include_locked", true),
+      zones: flag("zones", true),
+      shown: self.shown(),
+      only: match self.selectable_only.as_str() {
+        "gameplay" => "gameplay",
+        "zones" => "zones",
+        _ => "",
+      },
       exclude_list: args
         .get("exclude")
         .and_then(|e| serde_json::from_value(e.clone()).ok())
@@ -72,10 +79,34 @@ impl Editor {
       .scene
       .nodes
       .iter()
-      .filter(|n| n.kind == NodeKind::Actor || (few_selected && self.selection.contains(&n.id)))
+      .filter(|n| {
+        n.kind == NodeKind::Actor
+          || (few_selected && self.selection.contains(&n.id))
+          // the zones loading or letting go levels, while the zones are shown: where it happens
+          || (self.view.zones
+            && ["loads", "unloads"]
+              .iter()
+              .any(|k| n.extras["og_zone"][*k].as_str().is_some_and(|l| !l.is_empty())))
+      })
       .map(|n| match n.kind {
         NodeKind::Actor => json!({"id": n.id, "name": n.name, "etype": n.extras.get("etype")}),
-        _ => json!({"id": n.id, "name": n.name}),
+        // a zone: what it is for after its name, the levels it loads and lets go
+        _ => match crate::io::zones::zone_of(&n.extras) {
+          Some(z) => {
+            let mut name = n.name.clone();
+            if !z.description.is_empty() {
+              name = format!("{name}: {}", z.description);
+            }
+            if !z.loads.is_empty() {
+              name = format!("{name} [{} {}]", crate::i18n::tr("zone.label.loads"), z.loads);
+            }
+            if !z.unloads.is_empty() {
+              name = format!("{name} [{} {}]", crate::i18n::tr("zone.label.unloads"), z.unloads);
+            }
+            json!({"id": n.id, "name": name})
+          }
+          None => json!({"id": n.id, "name": n.name}),
+        },
       })
       .collect();
     json!(out)

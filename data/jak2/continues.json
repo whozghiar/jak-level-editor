@@ -1,0 +1,3169 @@
+{
+ "andrew01": [
+  {
+   "name": "andrew01-start",
+   "position": [
+    474.222,
+    8.418,
+    67.267
+   ],
+   "shows": [
+    "andrew01"
+   ]
+  }
+ ],
+ "atoll": [
+  {
+   "name": "atoll-start",
+   "position": [
+    558.62,
+    2.149,
+    -843.003
+   ],
+   "shows": [
+    "atollext",
+    "atoll"
+   ]
+  },
+  {
+   "name": "atoll-airlock",
+   "position": [
+    557.842,
+    2.455,
+    -811.657
+   ],
+   "shows": [
+    "atollext"
+   ]
+  },
+  {
+   "name": "atoll-movie",
+   "position": [
+    558.62,
+    2.149,
+    -843.003
+   ],
+   "shows": [
+    "atollext",
+    "atoll"
+   ]
+  },
+  {
+   "name": "sig0-hiding-behind-blocks",
+   "position": [
+    494.778,
+    13.125,
+    -946.614
+   ],
+   "shows": [
+    "atollext",
+    "atoll"
+   ]
+  },
+  {
+   "name": "sig0-down-ramp",
+   "position": [
+    430.245,
+    13.113,
+    -983.224
+   ],
+   "shows": [
+    "atollext",
+    "atoll"
+   ]
+  },
+  {
+   "name": "sig0-charge-gun-for-sniper-c",
+   "position": [
+    379.053,
+    13.113,
+    -1166.808
+   ],
+   "shows": [
+    "atollext",
+    "atoll"
+   ]
+  },
+  {
+   "name": "sig0-cross-water",
+   "position": [
+    457.568,
+    1.52,
+    -1083.737
+   ],
+   "shows": [
+    "atollext",
+    "atoll"
+   ]
+  },
+  {
+   "name": "sig0-show-sniper-e",
+   "position": [
+    559.865,
+    1.198,
+    -1041.309
+   ],
+   "shows": [
+    "atollext",
+    "atoll"
+   ]
+  },
+  {
+   "name": "atoll-battle",
+   "position": [
+    436.121,
+    42.327,
+    -1192.731
+   ],
+   "shows": [
+    "atollext",
+    "atoll"
+   ]
+  }
+ ],
+ "casboss": [
+  {
+   "name": "casboss-start",
+   "position": [
+    -330.062,
+    355.067,
+    -1678.323
+   ],
+   "shows": [
+    "casboss",
+    "cascity",
+    "casext"
+   ]
+  }
+ ],
+ "caspad": [
+  {
+   "name": "caspad-start",
+   "position": [
+    286.514,
+    19.999,
+    -1675.128
+   ],
+   "shows": [
+    "caspad"
+   ]
+  },
+  {
+   "name": "caspad-warp",
+   "position": [
+    281.315,
+    27.999,
+    -1647.082
+   ],
+   "shows": [
+    "caspad"
+   ]
+  },
+  {
+   "name": "caspad-face-castle",
+   "position": [
+    269.364,
+    27.999,
+    -1640.238
+   ],
+   "shows": [
+    "caspad"
+   ]
+  }
+ ],
+ "castle": [
+  {
+   "name": "castle-start",
+   "position": [
+    5.137,
+    55.999,
+    -1683.033
+   ],
+   "shows": [
+    "castle"
+   ]
+  },
+  {
+   "name": "castle-midpoint",
+   "position": [
+    -130.9,
+    47.999,
+    -1703.86
+   ],
+   "shows": [
+    "castle"
+   ]
+  }
+ ],
+ "consite": [
+  {
+   "name": "consite-start",
+   "position": [
+    697.889,
+    4.774,
+    910.435
+   ],
+   "shows": [
+    "consite",
+    "consiteb"
+   ]
+  },
+  {
+   "name": "consite-runway",
+   "position": [
+    697.42,
+    -5.172,
+    881.149
+   ],
+   "shows": [
+    "consite",
+    "consiteb"
+   ]
+  }
+ ],
+ "consiteb": [
+  {
+   "name": "consite-airlock",
+   "position": [
+    748.611,
+    8.0,
+    870.06
+   ],
+   "shows": [
+    "consiteb"
+   ]
+  }
+ ],
+ "ctyfarma": [
+  {
+   "name": "ctyfarma-start",
+   "position": [
+    -328.653,
+    8.579,
+    209.533
+   ],
+   "shows": [
+    "ctyfarma",
+    "ctywide",
+    "ctygena"
+   ]
+  },
+  {
+   "name": "ctyfarma-airlock-movie",
+   "position": [
+    -433.028,
+    30.34,
+    208.163
+   ],
+   "shows": [
+    "ctyfarma",
+    "ctywide",
+    "ljakdax"
+   ]
+  },
+  {
+   "name": "ctyfarma-airlock",
+   "position": [
+    -436.754,
+    30.34,
+    208.284
+   ],
+   "shows": [
+    "ctyfarma"
+   ]
+  },
+  {
+   "name": "ctyfarma-burning-bush",
+   "position": [
+    -57.719,
+    7.999,
+    95.103
+   ],
+   "shows": [
+    "ctyfarma",
+    "ctywide",
+    "ctygena"
+   ]
+  }
+ ],
+ "ctyfarmb": [
+  {
+   "name": "ctyfarmb-start",
+   "position": [
+    -359.796,
+    7.998,
+    1146.271
+   ],
+   "shows": [
+    "ctyfarmb",
+    "ctywide",
+    "ctyport"
+   ]
+  },
+  {
+   "name": "ctyfarmb-burning-bush",
+   "position": [
+    -315.661,
+    7.999,
+    1076.162
+   ],
+   "shows": [
+    "ctywide",
+    "ctyfarmb"
+   ]
+  }
+ ],
+ "ctygena": [
+  {
+   "name": "ctygena-start",
+   "position": [
+    -234.583,
+    9.709,
+    -196.668
+   ],
+   "shows": [
+    "ctygena",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "ctygena-burning-bush-2",
+   "position": [
+    -378.278,
+    7.996,
+    -196.709
+   ],
+   "shows": [
+    "ctyfarma",
+    "ctywide",
+    "ctygena"
+   ]
+  },
+  {
+   "name": "ctygena-burning-bush",
+   "position": [
+    -62.625,
+    8.0,
+    -28.36
+   ],
+   "shows": [
+    "ctygenb",
+    "ctywide",
+    "ctygena"
+   ]
+  }
+ ],
+ "ctygenb": [
+  {
+   "name": "ctygenb-start",
+   "position": [
+    167.612,
+    9.832,
+    -247.845
+   ],
+   "shows": [
+    "ctygenb",
+    "ctywide",
+    "ctygena"
+   ]
+  },
+  {
+   "name": "ctygenb-burning-bush",
+   "position": [
+    167.419,
+    7.999,
+    -296.386
+   ],
+   "shows": [
+    "ctygenb",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "ctygenb-burning-bush-2",
+   "position": [
+    266.704,
+    8.0,
+    -65.914
+   ],
+   "shows": [
+    "ctygenb",
+    "ctywide"
+   ]
+  }
+ ],
+ "ctygenc": [
+  {
+   "name": "ctygenc-start",
+   "position": [
+    190.803,
+    9.701,
+    322.864
+   ],
+   "shows": [
+    "ctygenc",
+    "ctywide",
+    "ctypal"
+   ]
+  },
+  {
+   "name": "ctygenc-burning-bush",
+   "position": [
+    215.723,
+    8.0,
+    8.758
+   ],
+   "shows": [
+    "ctygenc",
+    "ctywide",
+    "ctypal"
+   ]
+  },
+  {
+   "name": "ctygenc-burning-bush-2",
+   "position": [
+    34.564,
+    8.001,
+    263.944
+   ],
+   "shows": [
+    "ctygenc",
+    "ctywide",
+    "ctypal"
+   ]
+  }
+ ],
+ "ctyinda": [
+  {
+   "name": "ctyinda-start",
+   "position": [
+    963.159,
+    26.998,
+    908.649
+   ],
+   "shows": [
+    "ctyinda",
+    "ctywide",
+    "ctyindb"
+   ]
+  },
+  {
+   "name": "ctyinda-vinroom",
+   "position": [
+    1092.67,
+    24.834,
+    1093.542
+   ],
+   "shows": [
+    "ctyinda",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "lkiddoge-skip1",
+   "position": [
+    993.467,
+    7.994,
+    1134.711
+   ],
+   "shows": [
+    "ctyinda",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "ctyinda-consite",
+   "position": [
+    777.321,
+    7.994,
+    867.173
+   ],
+   "shows": [
+    "ctyinda",
+    "ctywide",
+    "consiteb"
+   ]
+  },
+  {
+   "name": "ctyinda-burning-bush",
+   "position": [
+    777.366,
+    8.389,
+    821.648
+   ],
+   "shows": [
+    "ctyinda",
+    "ctywide"
+   ]
+  }
+ ],
+ "ctyindb": [
+  {
+   "name": "ctyindb-start",
+   "position": [
+    971.416,
+    7.998,
+    546.106
+   ],
+   "shows": [
+    "ctyindb",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "ctyindb-intro-start",
+   "position": [
+    971.416,
+    7.998,
+    546.106
+   ],
+   "shows": [
+    "ctyindb",
+    "ctywide",
+    "introcst"
+   ]
+  },
+  {
+   "name": "ctyindb-burning-bush",
+   "position": [
+    784.686,
+    7.994,
+    711.293
+   ],
+   "shows": [
+    "ctyindb",
+    "ctywide",
+    "ctyinda"
+   ]
+  }
+ ],
+ "ctymarka": [
+  {
+   "name": "ctymarka-brutter",
+   "position": [
+    -107.195,
+    8.0,
+    477.727
+   ],
+   "shows": [
+    "ctymarka",
+    "ctywide",
+    "kiosk"
+   ]
+  },
+  {
+   "name": "ctymarka-burning-bush",
+   "position": [
+    -178.333,
+    7.999,
+    843.37
+   ],
+   "shows": [
+    "ctymarka",
+    "ctywide",
+    "ctyfarmb"
+   ]
+  }
+ ],
+ "ctymarkb": [
+  {
+   "name": "ctymarkb-tanker",
+   "position": [
+    524.289,
+    8.409,
+    475.587
+   ],
+   "shows": [
+    "ctymarkb",
+    "ctywide",
+    "ctyasha"
+   ]
+  },
+  {
+   "name": "ctymarkb-movie-end",
+   "position": [
+    471.584,
+    8.4,
+    432.032
+   ],
+   "shows": [
+    "ctymarkb",
+    "ctywide",
+    "ctyasha"
+   ]
+  },
+  {
+   "name": "ctymarkb-burning-bush",
+   "position": [
+    727.043,
+    8.409,
+    527.423
+   ],
+   "shows": [
+    "ctymarkb",
+    "ctyindb",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "ctymarkb-burning-bush-2",
+   "position": [
+    628.721,
+    8.409,
+    757.58
+   ],
+   "shows": [
+    "ctymarkb",
+    "ctypal",
+    "ctywide"
+   ]
+  }
+ ],
+ "ctypal": [
+  {
+   "name": "ctypal-shaft",
+   "position": [
+    191.175,
+    7.998,
+    773.67
+   ],
+   "shows": [
+    "ctypal",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "ctypal-tomb",
+   "position": [
+    191.792,
+    8.0,
+    907.765
+   ],
+   "shows": [
+    "ctypal",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "ctypal-burning-bush",
+   "position": [
+    92.135,
+    16.003,
+    447.956
+   ],
+   "shows": [
+    "ctywide",
+    "ctypal"
+   ]
+  },
+  {
+   "name": "ctypal-burning-bush-2",
+   "position": [
+    301.956,
+    8.0,
+    884.329
+   ],
+   "shows": [
+    "ctywide",
+    "ctypal"
+   ]
+  }
+ ],
+ "ctyport": [
+  {
+   "name": "ctyport-start",
+   "position": [
+    193.02,
+    17.286,
+    1753.981
+   ],
+   "shows": [
+    "ctywide",
+    "ctyport",
+    "ctypal"
+   ]
+  },
+  {
+   "name": "ctyport-hiphog",
+   "position": [
+    -57.902,
+    7.723,
+    1346.932
+   ],
+   "shows": [
+    "ctywide",
+    "ctyport",
+    "hiphog"
+   ]
+  },
+  {
+   "name": "ctyport-hiphog-no-hiphog",
+   "position": [
+    -64.295,
+    7.731,
+    1337.557
+   ],
+   "shows": [
+    "ctywide",
+    "ctyport"
+   ]
+  },
+  {
+   "name": "ctyport-gungame",
+   "position": [
+    424.871,
+    7.732,
+    1322.429
+   ],
+   "shows": [
+    "ctywide",
+    "ctyport"
+   ]
+  },
+  {
+   "name": "ctyport-warp",
+   "position": [
+    372.632,
+    7.678,
+    1799.353
+   ],
+   "shows": [
+    "ctywide",
+    "ctyport"
+   ]
+  },
+  {
+   "name": "ctyport-air-train",
+   "position": [
+    372.632,
+    7.678,
+    1799.353
+   ],
+   "shows": [
+    "ctywide",
+    "ctyport",
+    "ljakdax"
+   ]
+  },
+  {
+   "name": "ctyport-air-train-ashelin",
+   "position": [
+    372.632,
+    7.678,
+    1799.353
+   ],
+   "shows": [
+    "ctywide",
+    "ctyport",
+    "ljkdxash"
+   ]
+  },
+  {
+   "name": "ctyport-under",
+   "position": [
+    10.806,
+    7.698,
+    1742.008
+   ],
+   "shows": [
+    "ctyport",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "ctyport-errol-record-path",
+   "position": [
+    -49.854,
+    10.38,
+    1347.163
+   ],
+   "shows": [
+    "ctywide",
+    "ctyport",
+    "hiphog"
+   ]
+  },
+  {
+   "name": "ctyport-race-fail",
+   "position": [
+    598.376,
+    11.137,
+    1605.013
+   ],
+   "shows": [
+    "ctywide",
+    "ctyport"
+   ]
+  },
+  {
+   "name": "ctyport-race-retry",
+   "position": [
+    615.021,
+    7.718,
+    1598.01
+   ],
+   "shows": [
+    "ctywide",
+    "ctyport"
+   ]
+  },
+  {
+   "name": "ctyport-errol-race-retry",
+   "position": [
+    -57.968,
+    7.728,
+    1334.976
+   ],
+   "shows": [
+    "ctywide",
+    "ctyport"
+   ]
+  },
+  {
+   "name": "ctyport-race-record-path",
+   "position": [
+    608.32,
+    10.982,
+    1605.364
+   ],
+   "shows": [
+    "ctywide",
+    "ctyport"
+   ]
+  },
+  {
+   "name": "ctyport-outro",
+   "position": [
+    -79.583,
+    8.88,
+    1316.319
+   ],
+   "shows": [
+    "outrocst",
+    "hiphog",
+    "ctyport"
+   ]
+  },
+  {
+   "name": "ctyport-outro-fireworks",
+   "position": [
+    74.826,
+    7.717,
+    1381.984
+   ],
+   "shows": [
+    "outrocst",
+    "ctywide",
+    "ctyport"
+   ]
+  },
+  {
+   "name": "ctyport-burning-bush-3",
+   "position": [
+    627.196,
+    7.725,
+    1579.511
+   ],
+   "shows": [
+    "ctywide",
+    "ctyport"
+   ]
+  },
+  {
+   "name": "ctyport-burning-bush",
+   "position": [
+    -99.873,
+    7.754,
+    1361.735
+   ],
+   "shows": [
+    "hiphog",
+    "ctywide",
+    "ctyport"
+   ]
+  }
+ ],
+ "ctysluma": [
+  {
+   "name": "ctysluma-start",
+   "position": [
+    1062.233,
+    8.144,
+    221.911
+   ],
+   "shows": [
+    "ctysluma",
+    "ctywide",
+    "ctyindb"
+   ]
+  },
+  {
+   "name": "ctysluma-alley",
+   "position": [
+    1137.868,
+    8.146,
+    14.981
+   ],
+   "shows": [
+    "ctysluma",
+    "hideout",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "ctysluma-tower-intro",
+   "position": [
+    1137.868,
+    8.146,
+    14.981
+   ],
+   "shows": [
+    "ctysluma",
+    "ltrntess",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "ctysluma-tower-intro-exit",
+   "position": [
+    1150.849,
+    8.143,
+    60.422
+   ],
+   "shows": [
+    "ctysluma",
+    "ltrntess",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "ctysluma-alley-no-hideout",
+   "position": [
+    1137.868,
+    8.146,
+    14.981
+   ],
+   "shows": [
+    "ctysluma",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "ctysluma-fort-entrance",
+   "position": [
+    781.311,
+    6.36,
+    226.145
+   ],
+   "shows": [
+    "ctysluma",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "ctysluma-fort-end",
+   "position": [
+    791.334,
+    8.142,
+    348.966
+   ],
+   "shows": [
+    "ctysluma",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "escort-kid-intro",
+   "position": [
+    1152.497,
+    8.142,
+    58.193
+   ],
+   "shows": [
+    "ctysluma",
+    "lyskdcd",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "ctysluma-escort-retry",
+   "position": [
+    1147.889,
+    8.142,
+    48.082
+   ],
+   "shows": [
+    "ctysluma",
+    "lyskdcd",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "ctysluma-burning-bush",
+   "position": [
+    834.977,
+    8.144,
+    240.279
+   ],
+   "shows": [
+    "ctysluma",
+    "ctywide"
+   ]
+  }
+ ],
+ "ctyslumb": [
+  {
+   "name": "ctyslumb-start",
+   "position": [
+    587.995,
+    7.992,
+    -248.018
+   ],
+   "shows": [
+    "ctyslumb",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "ctyslumb-fort",
+   "position": [
+    609.624,
+    7.998,
+    -26.227
+   ],
+   "shows": [
+    "ctyslumb",
+    "ctywide",
+    "ctykora"
+   ]
+  },
+  {
+   "name": "ctyslumb-burning-bush",
+   "position": [
+    706.955,
+    8.125,
+    -81.245
+   ],
+   "shows": [
+    "ctysluma",
+    "ctywide",
+    "ctyslumb"
+   ]
+  },
+  {
+   "name": "ctyslumb-burning-bush-2",
+   "position": [
+    426.519,
+    8.0,
+    -60.922
+   ],
+   "shows": [
+    "ctygenb",
+    "ctyslumb",
+    "ctywide"
+   ]
+  }
+ ],
+ "ctyslumc": [
+  {
+   "name": "ctyslumc-start",
+   "position": [
+    598.901,
+    7.936,
+    -553.929
+   ],
+   "shows": [
+    "ctyslumc",
+    "ctyslumb",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "ctyslumc-slums",
+   "position": [
+    755.847,
+    9.37,
+    -715.601
+   ],
+   "shows": [
+    "ctyslumc",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "ctyslumc-seal-movie",
+   "position": [
+    755.847,
+    9.37,
+    -715.601
+   ],
+   "shows": [
+    "ctyslumc",
+    "ljakdax",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "ctyslumc-burning-bush",
+   "position": [
+    537.49,
+    7.997,
+    -580.566
+   ],
+   "shows": [
+    "ctyslumc",
+    "ctyslumb",
+    "ctywide"
+   ]
+  }
+ ],
+ "demo": [
+  {
+   "name": "demo-start",
+   "position": [
+    980.0,
+    85.0,
+    346.0
+   ],
+   "shows": [
+    "demo",
+    "ctywide",
+    "ctysluma"
+   ]
+  },
+  {
+   "name": "demo-restart",
+   "position": [
+    980.0,
+    85.0,
+    346.0
+   ],
+   "shows": [
+    "demo"
+   ]
+  },
+  {
+   "name": "demo-movie",
+   "position": [
+    980.0,
+    85.0,
+    346.0
+   ],
+   "shows": [
+    "demo",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "demo-movie-end",
+   "position": [
+    980.0,
+    85.0,
+    346.0
+   ],
+   "shows": [
+    "demo",
+    "ctywide",
+    "ctysluma"
+   ]
+  },
+  {
+   "name": "lkiddoge-skip0",
+   "position": [
+    1091.018,
+    7.998,
+    189.3
+   ],
+   "shows": [
+    "ctysluma",
+    "ctywide"
+   ]
+  }
+ ],
+ "dig1": [
+  {
+   "name": "dig1-start",
+   "position": [
+    429.451,
+    -59.776,
+    -1808.581
+   ],
+   "shows": [
+    "dig1",
+    "caspad"
+   ]
+  }
+ ],
+ "dig3a": [
+  {
+   "name": "dig3-start",
+   "position": [
+    429.451,
+    -59.776,
+    -1808.581
+   ],
+   "shows": [
+    "dig3a",
+    "caspad"
+   ]
+  },
+  {
+   "name": "dig-totem",
+   "position": [
+    188.61,
+    -14.001,
+    -1866.212
+   ],
+   "shows": [
+    "dig3a",
+    "dig3b"
+   ]
+  },
+  {
+   "name": "dig3b-start",
+   "position": [
+    280.836,
+    -53.167,
+    -2151.306
+   ],
+   "shows": [
+    "dig3a",
+    "dig3b"
+   ]
+  },
+  {
+   "name": "dig3b-back-room",
+   "position": [
+    343.413,
+    -73.981,
+    -1996.279
+   ],
+   "shows": [
+    "dig3a",
+    "dig3b"
+   ]
+  }
+ ],
+ "dptest": [
+  {
+   "name": "dptest-start",
+   "position": [
+    90.473,
+    1.169,
+    189.326
+   ],
+   "shows": [
+    "dptest"
+   ]
+  }
+ ],
+ "drillmid": [
+  {
+   "name": "drill1-warp",
+   "position": [
+    -85.629,
+    8.0,
+    216.084
+   ],
+   "shows": [
+    "drillmid",
+    "drill",
+    "drillmtn"
+   ]
+  },
+  {
+   "name": "drill-warp-gunship",
+   "position": [
+    26.581,
+    15.998,
+    6.682
+   ],
+   "shows": [
+    "drillmid",
+    "drill",
+    "drillmtn"
+   ]
+  },
+  {
+   "name": "drillmid-checkpoint",
+   "position": [
+    209.566,
+    12.0,
+    -159.331
+   ],
+   "shows": [
+    "drillmid",
+    "drill",
+    "drillmtn"
+   ]
+  },
+  {
+   "name": "drillmid-checkpoint-b",
+   "position": [
+    -170.96,
+    11.997,
+    -207.447
+   ],
+   "shows": [
+    "drillmid",
+    "drill",
+    "drillmtn"
+   ]
+  },
+  {
+   "name": "drillmid-checkpoint-c",
+   "position": [
+    -173.671,
+    23.997,
+    -176.748
+   ],
+   "shows": [
+    "drillmid",
+    "drill",
+    "drillmtn"
+   ]
+  },
+  {
+   "name": "drillmid-ship-warp",
+   "position": [
+    164.971,
+    23.999,
+    -180.879
+   ],
+   "shows": [
+    "drillmid",
+    "drill",
+    "drillmtn"
+   ]
+  },
+  {
+   "name": "drill3-warp",
+   "position": [
+    -85.629,
+    8.0,
+    216.084
+   ],
+   "shows": [
+    "drillmid",
+    "drill",
+    "drillmtn"
+   ]
+  },
+  {
+   "name": "drill-escape",
+   "position": [
+    144.192,
+    -28.002,
+    -93.734
+   ],
+   "shows": [
+    "drillmid",
+    "drillb",
+    "drillmtn"
+   ]
+  }
+ ],
+ "fordumpa": [
+  {
+   "name": "fordumpa-start",
+   "position": [
+    736.369,
+    9.05,
+    228.763
+   ],
+   "shows": [
+    "fordumpa"
+   ]
+  },
+  {
+   "name": "fordumpa-midpoint",
+   "position": [
+    468.276,
+    23.0,
+    285.844
+   ],
+   "shows": [
+    "fordumpa",
+    "fordumpb"
+   ]
+  }
+ ],
+ "fordumpb": [
+  {
+   "name": "fordumpb-start",
+   "position": [
+    422.401,
+    22.997,
+    291.085
+   ],
+   "shows": [
+    "fordumpa",
+    "fordumpb"
+   ]
+  }
+ ],
+ "fordumpc": [
+  {
+   "name": "fordumpc-start",
+   "position": [
+    631.636,
+    35.999,
+    353.122
+   ],
+   "shows": [
+    "fordumpc",
+    "fordumpb",
+    "fordumpd"
+   ]
+  },
+  {
+   "name": "fordumpc-movie-end",
+   "position": [
+    628.146,
+    36.055,
+    355.076
+   ],
+   "shows": [
+    "fordumpc"
+   ]
+  },
+  {
+   "name": "fordumpc-explode-movie",
+   "position": [
+    628.146,
+    36.055,
+    355.076
+   ],
+   "shows": [
+    "fordumpc",
+    "ctywide",
+    "ctysluma"
+   ]
+  }
+ ],
+ "forest": [
+  {
+   "name": "forest-start",
+   "position": [
+    -582.048,
+    32.518,
+    569.848
+   ],
+   "shows": [
+    "forest",
+    "mountain"
+   ]
+  },
+  {
+   "name": "forest-tree",
+   "position": [
+    -637.775,
+    36.618,
+    869.382
+   ],
+   "shows": [
+    "forest",
+    "forestb"
+   ]
+  }
+ ],
+ "forexita": [
+  {
+   "name": "forexita-start",
+   "position": [
+    573.879,
+    26.0,
+    188.354
+   ],
+   "shows": [
+    "forexita",
+    "prison"
+   ]
+  },
+  {
+   "name": "forexita-mid",
+   "position": [
+    741.489,
+    72.246,
+    167.593
+   ],
+   "shows": [
+    "forexita",
+    "forexitb"
+   ]
+  }
+ ],
+ "forexitb": [
+  {
+   "name": "forexitb-end",
+   "position": [
+    570.927,
+    30.059,
+    10.07
+   ],
+   "shows": [
+    "forexitb"
+   ]
+  },
+  {
+   "name": "forexita-tube",
+   "position": [
+    658.727,
+    59.999,
+    41.364
+   ],
+   "shows": [
+    "forexita",
+    "forexitb"
+   ]
+  }
+ ],
+ "forresca": [
+  {
+   "name": "forresca-start",
+   "position": [
+    732.2,
+    8.246,
+    225.794
+   ],
+   "shows": [
+    "forresca"
+   ]
+  }
+ ],
+ "forrescb": [
+  {
+   "name": "forrescb-mid",
+   "position": [
+    457.302,
+    13.576,
+    147.137
+   ],
+   "shows": [
+    "forresca",
+    "forrescb"
+   ]
+  }
+ ],
+ "garage": [
+  {
+   "name": "garage-start-skate",
+   "position": [
+    88.53,
+    12.0,
+    -438.257
+   ],
+   "shows": [
+    "stadium",
+    "ctywide",
+    "garage"
+   ]
+  },
+  {
+   "name": "garage-start-class3",
+   "position": [
+    105.767,
+    12.0,
+    -447.356
+   ],
+   "shows": [
+    "stadium",
+    "ctywide",
+    "garage"
+   ]
+  },
+  {
+   "name": "garage-class3-movie",
+   "position": [
+    105.767,
+    12.0,
+    -447.356
+   ],
+   "shows": [
+    "stadium",
+    "garage",
+    "ctywide"
+   ]
+  }
+ ],
+ "gungame": [
+  {
+   "name": "gungame-start",
+   "position": [
+    438.896,
+    8.5,
+    1303.0
+   ],
+   "shows": [
+    "gungame"
+   ]
+  },
+  {
+   "name": "gungame-movie",
+   "position": [
+    438.896,
+    8.5,
+    1303.0
+   ],
+   "shows": [
+    "gungame",
+    "ctywide"
+   ]
+  }
+ ],
+ "halfpipe": [
+  {
+   "name": "halfpipe",
+   "position": [
+    -0.256,
+    -42.004,
+    -51.894
+   ],
+   "shows": [
+    "halfpipe"
+   ]
+  }
+ ],
+ "hideout": [
+  {
+   "name": "hideout-start",
+   "position": [
+    1191.552,
+    3.687,
+    59.712
+   ],
+   "shows": [
+    "hideout",
+    "ctywide",
+    "ctysluma"
+   ]
+  },
+  {
+   "name": "hideout-movie",
+   "position": [
+    1191.552,
+    3.687,
+    59.712
+   ],
+   "shows": [
+    "hideout",
+    "ctywide",
+    "ctysluma"
+   ]
+  }
+ ],
+ "hiphog": [
+  {
+   "name": "hiphog-start",
+   "position": [
+    -79.583,
+    8.88,
+    1316.319
+   ],
+   "shows": [
+    "hiphog",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "hiphog-movie",
+   "position": [
+    -79.583,
+    8.88,
+    1316.319
+   ],
+   "shows": [
+    "hiphog"
+   ]
+  },
+  {
+   "name": "hiphog-movie-all",
+   "position": [
+    -79.583,
+    8.88,
+    1316.319
+   ],
+   "shows": [
+    "hiphog",
+    "ctywide",
+    "ctyport"
+   ]
+  },
+  {
+   "name": "hiphog-demo",
+   "position": [
+    -79.583,
+    8.88,
+    1316.319
+   ],
+   "shows": [
+    "hiphog",
+    "demo"
+   ]
+  },
+  {
+   "name": "hiphog-demo-end",
+   "position": [
+    557.795,
+    2.148,
+    -837.694
+   ],
+   "shows": [
+    "demo"
+   ]
+  },
+  {
+   "name": "hiphog-outro",
+   "position": [
+    -79.583,
+    8.88,
+    1316.319
+   ],
+   "shows": [
+    "outrocst",
+    "hiphog"
+   ]
+  }
+ ],
+ "island1": [
+  {
+   "name": "island1-start",
+   "position": [
+    -15.472,
+    5.629,
+    24.406
+   ],
+   "shows": [
+    "island1",
+    "ctywide"
+   ]
+  }
+ ],
+ "kiosk": [
+  {
+   "name": "kiosk-start",
+   "position": [
+    -107.195,
+    8.0,
+    477.727
+   ],
+   "shows": [
+    "kiosk",
+    "ctymarka",
+    "ctywide"
+   ]
+  }
+ ],
+ "mincan": [
+  {
+   "name": "mincan-start",
+   "position": [
+    -483.599,
+    28.422,
+    -15.362
+   ],
+   "shows": [
+    "mountain",
+    "mincan"
+   ]
+  },
+  {
+   "name": "mincan-city",
+   "position": [
+    -521.109,
+    16.294,
+    -176.984
+   ],
+   "shows": [
+    "mincan"
+   ]
+  }
+ ],
+ "mountain": [
+  {
+   "name": "mountain-start",
+   "position": [
+    -567.375,
+    120.144,
+    206.834
+   ],
+   "shows": [
+    "mountain",
+    "mtnext"
+   ]
+  },
+  {
+   "name": "mountain-warp-top",
+   "position": [
+    -572.36,
+    120.513,
+    208.951
+   ],
+   "shows": [
+    "mountain"
+   ]
+  },
+  {
+   "name": "mountain-top",
+   "position": [
+    -570.036,
+    120.306,
+    209.165
+   ],
+   "shows": [
+    "mountain",
+    "mtnext"
+   ]
+  },
+  {
+   "name": "mountain-warp-bottom",
+   "position": [
+    -470.915,
+    29.07,
+    186.243
+   ],
+   "shows": [
+    "mountain"
+   ]
+  },
+  {
+   "name": "mountain-movie",
+   "position": [
+    -470.915,
+    29.07,
+    186.243
+   ],
+   "shows": [
+    "mountain",
+    "mtnext"
+   ]
+  },
+  {
+   "name": "mountain-aval",
+   "position": [
+    -898.172,
+    59.302,
+    133.757
+   ],
+   "shows": [
+    "mountain",
+    "mtnext"
+   ]
+  },
+  {
+   "name": "mountain-dark-eco",
+   "position": [
+    -634.379,
+    94.165,
+    -32.021
+   ],
+   "shows": [
+    "mountain",
+    "mtnext"
+   ]
+  },
+  {
+   "name": "mountain-kiosk",
+   "position": [
+    -583.331,
+    120.853,
+    235.117
+   ],
+   "shows": [
+    "mountain",
+    "mtnext"
+   ]
+  },
+  {
+   "name": "mountain-grind-rail",
+   "position": [
+    -607.612,
+    67.998,
+    118.416
+   ],
+   "shows": [
+    "mountain"
+   ]
+  },
+  {
+   "name": "mountain-door",
+   "position": [
+    -641.961,
+    79.219,
+    168.216
+   ],
+   "shows": [
+    "mountain",
+    "mtnext"
+   ]
+  }
+ ],
+ "nest": [
+  {
+   "name": "nest-start",
+   "position": [
+    3.764,
+    -1.065,
+    -97.741
+   ],
+   "shows": [
+    "nest",
+    "nestb"
+   ]
+  },
+  {
+   "name": "nest-warp",
+   "position": [
+    12.73,
+    -1.064,
+    -75.462
+   ],
+   "shows": [
+    "nest",
+    "nestb"
+   ]
+  },
+  {
+   "name": "nest-gun",
+   "position": [
+    -114.188,
+    29.999,
+    -154.275
+   ],
+   "shows": [
+    "nest",
+    "nestb"
+   ]
+  },
+  {
+   "name": "nest-barrier",
+   "position": [
+    -114.188,
+    29.999,
+    -154.275
+   ],
+   "shows": [
+    "nest",
+    "nestb"
+   ]
+  }
+ ],
+ "nestb": [
+  {
+   "name": "nestb-start",
+   "position": [
+    80.101,
+    34.48,
+    -321.103
+   ],
+   "shows": [
+    "nest",
+    "nestb"
+   ]
+  },
+  {
+   "name": "nestb-boss",
+   "position": [
+    154.865,
+    32.734,
+    -395.457
+   ],
+   "shows": [
+    "nest",
+    "nestb"
+   ]
+  },
+  {
+   "name": "nestb-boss-pit",
+   "position": [
+    168.57,
+    20.652,
+    -414.711
+   ],
+   "shows": [
+    "nestb"
+   ]
+  },
+  {
+   "name": "nestb-outro",
+   "position": [
+    154.865,
+    32.734,
+    -395.457
+   ],
+   "shows": [
+    "outrocst",
+    "nestb"
+   ]
+  }
+ ],
+ "onintent": [
+  {
+   "name": "onintent-start",
+   "position": [
+    712.631,
+    8.409,
+    755.25
+   ],
+   "shows": [
+    "onintent",
+    "ctymarkb",
+    "ctywide"
+   ]
+  }
+ ],
+ "oracle": [
+  {
+   "name": "oracle-start",
+   "position": [
+    706.372,
+    5.997,
+    -458.641
+   ],
+   "shows": [
+    "oracle"
+   ]
+  }
+ ],
+ "palcab": [
+  {
+   "name": "palcab-start",
+   "position": [
+    226.989,
+    440.419,
+    -138.673
+   ],
+   "shows": [
+    "palcab",
+    "palroof",
+    "palshaft"
+   ]
+  },
+  {
+   "name": "palcab-mid",
+   "position": [
+    208.037,
+    390.029,
+    209.37
+   ],
+   "shows": [
+    "palcab",
+    "palroof"
+   ]
+  }
+ ],
+ "palent": [
+  {
+   "name": "palent-throne",
+   "position": [
+    168.225,
+    345.183,
+    614.37
+   ],
+   "shows": [
+    "palent",
+    "throne",
+    "palshaft"
+   ]
+  },
+  {
+   "name": "palent-start",
+   "position": [
+    193.09,
+    324.577,
+    526.551
+   ],
+   "shows": [
+    "palent",
+    "throne",
+    "palout"
+   ]
+  }
+ ],
+ "palroof": [
+  {
+   "name": "palroof-throne",
+   "position": [
+    143.972,
+    423.703,
+    497.916
+   ],
+   "shows": [
+    "palroof",
+    "throne",
+    "palcab"
+   ]
+  },
+  {
+   "name": "palroof-boss",
+   "position": [
+    212.596,
+    407.997,
+    494.991
+   ],
+   "shows": [
+    "palroof",
+    "palboss",
+    "palcab"
+   ]
+  },
+  {
+   "name": "palroof-boss-victory",
+   "position": [
+    286.915,
+    407.998,
+    669.363
+   ],
+   "shows": [
+    "palroof",
+    "palboss",
+    "palcab"
+   ]
+  }
+ ],
+ "palshaft": [
+  {
+   "name": "palshaft-lobby",
+   "position": [
+    146.159,
+    16.878,
+    658.62
+   ],
+   "shows": [
+    "palshaft",
+    "palent"
+   ]
+  }
+ ],
+ "prison": [
+  {
+   "name": "prison-start",
+   "position": [
+    474.222,
+    8.418,
+    67.267
+   ],
+   "shows": [
+    "prison"
+   ]
+  },
+  {
+   "name": "game-start",
+   "position": [
+    474.222,
+    8.418,
+    67.267
+   ],
+   "shows": [
+    "prison"
+   ]
+  },
+  {
+   "name": "game-start-hero",
+   "position": [
+    474.222,
+    8.418,
+    67.267
+   ],
+   "shows": [
+    "prison"
+   ]
+  },
+  {
+   "name": "prison-intro-start",
+   "position": [
+    474.222,
+    8.418,
+    67.267
+   ],
+   "shows": [
+    "introcst",
+    "prison"
+   ]
+  }
+ ],
+ "ruins": [
+  {
+   "name": "ruins-start",
+   "position": [
+    839.604,
+    0.005,
+    -339.513
+   ],
+   "shows": [
+    "ruins"
+   ]
+  },
+  {
+   "name": "ruins-tower",
+   "position": [
+    1012.597,
+    24.0,
+    -254.894
+   ],
+   "shows": [
+    "ruins",
+    "sagehut"
+   ]
+  },
+  {
+   "name": "ruins-movie",
+   "position": [
+    878.323,
+    0.681,
+    -219.253
+   ],
+   "shows": [
+    "ruins",
+    "sagehut"
+   ]
+  },
+  {
+   "name": "ruins-hut",
+   "position": [
+    1059.261,
+    24.248,
+    -484.354
+   ],
+   "shows": [
+    "ruins",
+    "sagehut"
+   ]
+  },
+  {
+   "name": "ruins-tower-end",
+   "position": [
+    1130.761,
+    45.997,
+    -241.989
+   ],
+   "shows": [
+    "ruins",
+    "sagehut"
+   ]
+  }
+ ],
+ "sewer": [
+  {
+   "name": "sewer-start",
+   "position": [
+    1129.618,
+    -50.579,
+    511.533
+   ],
+   "shows": [
+    "sewerb",
+    "sewer"
+   ]
+  },
+  {
+   "name": "sewer-start-kiosk",
+   "position": [
+    1125.257,
+    -50.579,
+    511.929
+   ],
+   "shows": [
+    "sewerb",
+    "sewer"
+   ]
+  }
+ ],
+ "sewesc": [
+  {
+   "name": "sewesc-start",
+   "position": [
+    1101.308,
+    -48.633,
+    512.251
+   ],
+   "shows": [
+    "sewescb",
+    "sewesc"
+   ]
+  },
+  {
+   "name": "hal2-plant-first-bomb",
+   "position": [
+    1151.091,
+    -66.86,
+    450.854
+   ],
+   "shows": [
+    "sewescb",
+    "sewesc"
+   ]
+  },
+  {
+   "name": "hal2-go-elevator2",
+   "position": [
+    1194.028,
+    -57.736,
+    333.678
+   ],
+   "shows": [
+    "sewescb",
+    "sewesc"
+   ]
+  },
+  {
+   "name": "hal2-wall2",
+   "position": [
+    1415.288,
+    -91.179,
+    488.919
+   ],
+   "shows": [
+    "sewescb",
+    "sewesc"
+   ]
+  }
+ ],
+ "skatea": [
+  {
+   "name": "skatea-start",
+   "position": [
+    109.104,
+    -9.5,
+    -566.919
+   ],
+   "shows": [
+    "skatea",
+    "ctywide",
+    "stadium"
+   ]
+  },
+  {
+   "name": "skatea-training",
+   "position": [
+    121.357,
+    -9.5,
+    -631.834
+   ],
+   "shows": [
+    "skatea",
+    "ctywide",
+    "stadium"
+   ]
+  },
+  {
+   "name": "skatea-training-judge",
+   "position": [
+    57.074,
+    -13.515,
+    -524.958
+   ],
+   "shows": [
+    "skatea",
+    "ctywide",
+    "stadium"
+   ]
+  }
+ ],
+ "skatepark": [
+  {
+   "name": "skatepark-debug",
+   "position": [
+    55.991,
+    10.0,
+    178.911
+   ],
+   "shows": [
+    "skatepark"
+   ]
+  }
+ ],
+ "stadium": [
+  {
+   "name": "stadium-start",
+   "position": [
+    298.141,
+    -4.0,
+    -454.447
+   ],
+   "shows": [
+    "stadium",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "stadium-burning-bush",
+   "position": [
+    339.746,
+    8.0,
+    -747.656
+   ],
+   "shows": [
+    "stadium",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "stadium-class1-res-end-movie",
+   "position": [
+    139.771,
+    12.0,
+    -668.268
+   ],
+   "shows": [
+    "stadium",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "stadium-blimp-intro",
+   "position": [
+    278.154,
+    -4.002,
+    -663.456
+   ],
+   "shows": [
+    "stadium",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "stadium-blimp",
+   "position": [
+    286.272,
+    -4.002,
+    -702.073
+   ],
+   "shows": [
+    "stadium",
+    "ctywide"
+   ]
+  }
+ ],
+ "stadiumb": [
+  {
+   "name": "stadiumb-start",
+   "position": [
+    34.015,
+    8.332,
+    -643.567
+   ],
+   "shows": [
+    "ctywide",
+    "stadium",
+    "stadiumb"
+   ]
+  },
+  {
+   "name": "stadiumb-race-fail",
+   "position": [
+    72.354,
+    11.5,
+    -610.249
+   ],
+   "shows": [
+    "ctywide",
+    "stadium",
+    "stadiumb"
+   ]
+  },
+  {
+   "name": "stadiumb-race-retry",
+   "position": [
+    56.806,
+    -2.592,
+    -596.615
+   ],
+   "shows": [
+    "ctywide",
+    "stadium",
+    "stadiumb"
+   ]
+  },
+  {
+   "name": "stadiumb-race-r-retry",
+   "position": [
+    69.429,
+    -3.599,
+    -592.348
+   ],
+   "shows": [
+    "ctywide",
+    "stadium",
+    "stadiumb"
+   ]
+  },
+  {
+   "name": "stadiumb-record-path",
+   "position": [
+    -46.993,
+    -30.305,
+    -321.189
+   ],
+   "shows": [
+    "ctywide",
+    "stadium",
+    "stadiumb"
+   ]
+  }
+ ],
+ "stadiumc": [
+  {
+   "name": "stadiumc-start",
+   "position": [
+    34.015,
+    8.332,
+    -643.567
+   ],
+   "shows": [
+    "ctywide",
+    "stadium",
+    "stadiumc"
+   ]
+  },
+  {
+   "name": "stadiumc-race-retry-pidax",
+   "position": [
+    -82.32,
+    -6.018,
+    -658.175
+   ],
+   "shows": [
+    "ctywide",
+    "stadium",
+    "stadiumc"
+   ]
+  },
+  {
+   "name": "stadiumc-race-retry",
+   "position": [
+    -82.32,
+    -6.018,
+    -658.175
+   ],
+   "shows": [
+    "ctywide",
+    "stadium",
+    "stadiumc"
+   ]
+  },
+  {
+   "name": "stadiumc-race-r-retry",
+   "position": [
+    -63.831,
+    -7.012,
+    -664.911
+   ],
+   "shows": [
+    "ctywide",
+    "stadium",
+    "stadiumc"
+   ]
+  },
+  {
+   "name": "stadiumc-race-fail",
+   "position": [
+    -85.492,
+    11.496,
+    -671.579
+   ],
+   "shows": [
+    "ctywide",
+    "stadium",
+    "stadiumc"
+   ]
+  },
+  {
+   "name": "stadiumc-record-path",
+   "position": [
+    17.203,
+    -41.761,
+    -692.49
+   ],
+   "shows": [
+    "ctywide",
+    "stadium",
+    "stadiumc"
+   ]
+  }
+ ],
+ "stadiumd": [
+  {
+   "name": "stadiumd-start",
+   "position": [
+    34.015,
+    8.332,
+    -643.567
+   ],
+   "shows": [
+    "ctywide",
+    "stadium",
+    "stadiumd"
+   ]
+  },
+  {
+   "name": "stadiumd-race-fail",
+   "position": [
+    19.353,
+    11.5,
+    -651.681
+   ],
+   "shows": [
+    "ctywide",
+    "stadium",
+    "stadiumd"
+   ]
+  },
+  {
+   "name": "stadiumd-race-retry",
+   "position": [
+    4.412,
+    -4.701,
+    -646.699
+   ],
+   "shows": [
+    "ctywide",
+    "stadium",
+    "stadiumd"
+   ]
+  },
+  {
+   "name": "stadiumd-race-r-retry",
+   "position": [
+    23.668,
+    -5.691,
+    -629.459
+   ],
+   "shows": [
+    "ctywide",
+    "stadium",
+    "stadiumd"
+   ]
+  },
+  {
+   "name": "stadiumd-record-path",
+   "position": [
+    -260.165,
+    -22.196,
+    -447.384
+   ],
+   "shows": [
+    "ctywide",
+    "stadium",
+    "stadiumd"
+   ]
+  }
+ ],
+ "strip": [
+  {
+   "name": "strip-start",
+   "position": [
+    2537.16,
+    71.139,
+    -47.462
+   ],
+   "shows": [
+    "vinroom",
+    "strip"
+   ]
+  },
+  {
+   "name": "strip-warp",
+   "position": [
+    2537.16,
+    71.139,
+    -47.462
+   ],
+   "shows": [
+    "vinroom",
+    "strip"
+   ]
+  },
+  {
+   "name": "strip-warp-2",
+   "position": [
+    2362.675,
+    90.0,
+    -42.59
+   ],
+   "shows": [
+    "vinroom",
+    "strip"
+   ]
+  },
+  {
+   "name": "strip-drop-midpoint",
+   "position": [
+    2709.522,
+    114.664,
+    90.745
+   ],
+   "shows": [
+    "vinroom",
+    "strip"
+   ]
+  }
+ ],
+ "throne": [
+  {
+   "name": "throne-ashelin",
+   "position": [
+    154.807,
+    345.226,
+    565.112
+   ],
+   "shows": [
+    "palent",
+    "throne",
+    "palout"
+   ]
+  },
+  {
+   "name": "throne-outro",
+   "position": [
+    154.807,
+    345.226,
+    565.112
+   ],
+   "shows": [
+    "outrocst",
+    "throne"
+   ]
+  }
+ ],
+ "title": [
+  {
+   "name": "title-start",
+   "position": [
+    980.0,
+    85.0,
+    346.0
+   ],
+   "shows": [
+    "title"
+   ]
+  },
+  {
+   "name": "title-restart",
+   "position": [
+    980.0,
+    85.0,
+    346.0
+   ],
+   "shows": [
+    "title",
+    "ctywide",
+    "ctysluma"
+   ]
+  },
+  {
+   "name": "title-movie",
+   "position": [
+    980.0,
+    85.0,
+    346.0
+   ],
+   "shows": [
+    "title",
+    "ctywide"
+   ]
+  },
+  {
+   "name": "title-movie-end",
+   "position": [
+    980.0,
+    85.0,
+    346.0
+   ],
+   "shows": [
+    "title",
+    "ctywide",
+    "ctysluma"
+   ]
+  }
+ ],
+ "tomba": [
+  {
+   "name": "tomb-start",
+   "position": [
+    192.499,
+    -32.004,
+    1042.528
+   ],
+   "shows": [
+    "tomba"
+   ]
+  },
+  {
+   "name": "tomb-water-switch",
+   "position": [
+    133.534,
+    -53.998,
+    1084.803
+   ],
+   "shows": [
+    "tomba",
+    "tombb",
+    "tombc"
+   ]
+  },
+  {
+   "name": "tomb-poles-switch",
+   "position": [
+    250.198,
+    -53.991,
+    1085.68
+   ],
+   "shows": [
+    "tomba",
+    "tombb",
+    "tombc"
+   ]
+  },
+  {
+   "name": "tomb-poles-start",
+   "position": [
+    271.488,
+    -78.001,
+    1278.134
+   ],
+   "shows": [
+    "tomba",
+    "tombb"
+   ]
+  },
+  {
+   "name": "tomb-water-start",
+   "position": [
+    73.503,
+    -61.0,
+    1276.986
+   ],
+   "shows": [
+    "tomba",
+    "tombc"
+   ]
+  },
+  {
+   "name": "tomb-start-bottom",
+   "position": [
+    192.253,
+    -80.175,
+    1133.175
+   ],
+   "shows": [
+    "tomba",
+    "tombb"
+   ]
+  }
+ ],
+ "tombb": [
+  {
+   "name": "tomb-boulder-pre",
+   "position": [
+    347.38,
+    -115.0,
+    1157.713
+   ],
+   "shows": [
+    "tomba",
+    "tombb",
+    "tombe"
+   ]
+  },
+  {
+   "name": "tomb-boulder-end",
+   "position": [
+    337.07,
+    -115.004,
+    1131.932
+   ],
+   "shows": [
+    "tomba",
+    "tombb"
+   ]
+  }
+ ],
+ "tombboss": [
+  {
+   "name": "tombboss-start",
+   "position": [
+    192.399,
+    -72.001,
+    1401.085
+   ],
+   "shows": [
+    "tomba",
+    "tombboss",
+    "tombext"
+   ]
+  },
+  {
+   "name": "tombboss-play-start",
+   "position": [
+    192.994,
+    -72.0,
+    1426.989
+   ],
+   "shows": [
+    "tomba",
+    "tombboss",
+    "tombext"
+   ]
+  }
+ ],
+ "tombc": [
+  {
+   "name": "tombc-midpoint",
+   "position": [
+    -9.95,
+    -55.002,
+    1318.971
+   ],
+   "shows": [
+    "tomba",
+    "tombb",
+    "tombc"
+   ]
+  }
+ ],
+ "tombd": [
+  {
+   "name": "tombd-start",
+   "position": [
+    193.232,
+    -32.0,
+    999.951
+   ],
+   "shows": [
+    "tombd",
+    "tomba"
+   ]
+  }
+ ],
+ "tombe": [
+  {
+   "name": "tomb-boulder",
+   "position": [
+    350.143,
+    -115.0,
+    1120.187
+   ],
+   "shows": [
+    "tomba",
+    "tombb",
+    "tombe"
+   ]
+  },
+  {
+   "name": "tomb-boulder-explode",
+   "position": [
+    460.125,
+    -124.842,
+    1189.964
+   ],
+   "shows": [
+    "tomba",
+    "tombb",
+    "tombe"
+   ]
+  },
+  {
+   "name": "tomb-boulder-climb",
+   "position": [
+    397.547,
+    -145.001,
+    1423.569
+   ],
+   "shows": [
+    "tomba",
+    "tombb",
+    "tombe"
+   ]
+  }
+ ],
+ "under": [
+  {
+   "name": "under-start",
+   "position": [
+    -26.356,
+    -65.001,
+    1947.019
+   ],
+   "shows": [
+    "underb",
+    "under"
+   ]
+  }
+ ],
+ "underb": [
+  {
+   "name": "under-airlock",
+   "position": [
+    60.427,
+    -64.825,
+    1741.26
+   ],
+   "shows": [
+    "underb",
+    "under"
+   ]
+  },
+  {
+   "name": "cent1-path0-record-path",
+   "position": [
+    -79.188,
+    -67.002,
+    2041.683
+   ],
+   "shows": [
+    "underb",
+    "under"
+   ]
+  },
+  {
+   "name": "cent2-path0-record-path",
+   "position": [
+    -208.895,
+    -71.0,
+    1951.911
+   ],
+   "shows": [
+    "underb",
+    "under"
+   ]
+  },
+  {
+   "name": "sig5-skip-to-cent2",
+   "position": [
+    -252.99,
+    -71.002,
+    1958.589
+   ],
+   "shows": [
+    "underb",
+    "under"
+   ]
+  }
+ ],
+ "village1": [
+  {
+   "name": "village1-start",
+   "position": [
+    -167.832,
+    37.841,
+    183.71
+   ],
+   "shows": [
+    "introcst",
+    "village1"
+   ]
+  },
+  {
+   "name": "intro-start",
+   "position": [
+    -167.832,
+    37.841,
+    183.71
+   ],
+   "shows": [
+    "introcst",
+    "village1"
+   ]
+  },
+  {
+   "name": "intro-start-hero",
+   "position": [
+    -167.832,
+    37.841,
+    183.71
+   ],
+   "shows": [
+    "introcst",
+    "village1"
+   ]
+  }
+ ],
+ "vinroom": [
+  {
+   "name": "vinroom-start",
+   "position": [
+    1109.601,
+    25.5,
+    1110.161
+   ],
+   "shows": [
+    "vinroom",
+    "ctywide",
+    "ctyinda"
+   ]
+  },
+  {
+   "name": "vinroom-face-warp",
+   "position": [
+    1120.448,
+    25.497,
+    1134.959
+   ],
+   "shows": [
+    "vinroom",
+    "ctywide",
+    "ctyinda"
+   ]
+  },
+  {
+   "name": "vinroom-face-door",
+   "position": [
+    1108.222,
+    25.5,
+    1108.51
+   ],
+   "shows": [
+    "vinroom",
+    "ctywide",
+    "ctyinda"
+   ]
+  },
+  {
+   "name": "vinroom-movie",
+   "position": [
+    1109.601,
+    25.5,
+    1110.161
+   ],
+   "shows": [
+    "vinroom"
+   ]
+  },
+  {
+   "name": "vinroom-warp",
+   "position": [
+    1120.096,
+    25.498,
+    1140.944
+   ],
+   "shows": [
+    "vinroom"
+   ]
+  },
+  {
+   "name": "vinroom-demo",
+   "position": [
+    1120.791,
+    25.497,
+    1121.272
+   ],
+   "shows": [
+    "vinroom",
+    "demo"
+   ]
+  },
+  {
+   "name": "vinroom-demo-end",
+   "position": [
+    1120.791,
+    25.497,
+    1121.272
+   ],
+   "shows": [
+    "vinroom",
+    "demo"
+   ]
+  }
+ ]
+}

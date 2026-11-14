@@ -13,6 +13,11 @@ pub(super) struct Pieces {
   removed: usize,
 }
 
+/// meters at most between the two ends of an airlock (the game's are 33 m apart)
+const K_AIRLOCK_PAIR: f32 = 50.0;
+/// meters at most between the doors of one end (Jak II's: an outer and an inner door, 4 m apart)
+const K_AIRLOCK_END: f32 = 12.0;
+
 pub(super) struct Exported {
   index: usize,
   ty: String,
@@ -33,24 +38,29 @@ pub fn export_level(
   o: &LevelExportOptions,
 ) -> Result<LevelExportReport, String> {
   let mut rep = LevelExportReport::default();
+  // the game the level is for: Jak 1 and Jak II get the decor, its collision and the continue
+  // points (other_games.rs); the game's data (Jak 3's) and what is made from it are Jak 3's alone
+  let game = o.game();
+  let jak3 = game == "jak3";
+  let data = data.filter(|_| jak3);
   if let Some(bad) = check_export_names(o, data) {
     return Err(tr(bad).to_string());
   }
   // a level replacing one of the game's: the document's own level alone (the levels added next to
   // it are the game's, loaded by the game as they are); never a level shown for reference
-  let replacing = !o.replaces.is_empty();
+  let replacing = jak3 && !o.replaces.is_empty();
   let replaced = if replacing {
     data.and_then(|d| d.level(&o.replaces))
   } else {
     None
   };
   // the export's folder, laid out like the jak-project checkout it is copied into
-  let install_dir = format!("custom_assets/jak3/levels/{}/", o.name);
-  let code_dir = format!("goal_src/jak3/levels/{}/", o.name);
+  let install_dir = format!("custom_assets/{game}/levels/{}/", o.name);
+  let code_dir = format!("goal_src/{game}/levels/{}/", o.name);
   let top = PathBuf::from(&o.folder);
   let dir = top
     .join("custom_assets")
-    .join("jak3")
+    .join(game)
     .join("levels")
     .join(&o.name);
   let _ = std::fs::create_dir_all(&dir);
@@ -65,6 +75,15 @@ pub fn export_level(
     K_DEFAULT_BASE_ID
   };
   let mut notes = Notes::default();
+  if !jak3 {
+    // what only Jak 3's levels can have (the export's settings)
+    if !o.replaces.is_empty() {
+      notes.add("export.note.game_replaces", &o.replaces, 1);
+    }
+    if o.ocean == "city" {
+      notes.add("export.note.game_ocean", "", 1);
+    }
+  }
 
   let cache = scene.cache();
   let count = scene.nodes.len().min(cache.visible.len());
@@ -84,6 +103,8 @@ pub fn export_level(
   // the levels with the game's collision: the parent of their "<level>-collision" group, and <level>
   // (a level is told from another copy of it, a reference, by that parent)
   let mut with_collision: BTreeSet<(u32, String)> = BTreeSet::new();
+  // their collision group: how the level was moved (with it, or its groups each the same way)
+  let mut collision_group: HashMap<(u32, String), usize> = HashMap::new();
   for i in 0..count {
     let n = &scene.nodes[i];
     if n.kind != NodeKind::Collision || n.mesh.is_none() || !exported_part(i) {
@@ -93,6 +114,7 @@ pub fn export_level(
     let g = &scene.nodes[p];
     if let Some(level) = collision_group_level(&g.name) {
       with_collision.insert((g.parent, level.to_string()));
+      collision_group.insert((g.parent, level.to_string()), p);
     }
   }
   // The pieces of a level's decor still where the game has them: its collision holds for them. The
@@ -104,8 +126,25 @@ pub fn export_level(
       let Some(orig) = o.originals.get(&level.1) else {
         continue;
       };
-      // the document's pieces of that level, shown, where they are
-      let mut here: HashMap<&str, AABB> = HashMap::new();
+      // a level moved or turned as a whole (its group, or each of its groups the same way): its
+      // collision went with it, and so did its pieces still in place
+      let to_doc = collision_group
+        .get(level)
+        .map(|&p| {
+          let g = &scene.nodes[p];
+          let was = orig
+            .nodes
+            .iter()
+            .find(|n| n.kind == NodeKind::Group && n.name == g.name)
+            .map(|n| orig.world(n))
+            .unwrap_or_default();
+          cache.worlds[p] * was.inverse()
+        })
+        .unwrap_or_default();
+      // the document's pieces of that level, shown, where their faces are in the level's frame (the
+      // editor moves the origin of some pieces to their middle: their faces stay where they were)
+      let from_doc = to_doc.inverse();
+      let mut here: HashMap<&str, (AABB, Mat4, &Mesh)> = HashMap::new();
       for i in 0..count {
         let n = &scene.nodes[i];
         if n.kind != NodeKind::Render
@@ -119,7 +158,9 @@ pub fn export_level(
           continue;
         }
         if piece_level(scene, n) == *level {
-          here.insert(&n.name, cache.bounds[i]);
+          let mesh = n.mesh.as_ref().unwrap();
+          let m = from_doc * cache.worlds[i];
+          here.insert(&n.name, (faces_bounds(&m, mesh), m, mesh));
         }
       }
       let ps = pieces.entry(level.clone()).or_insert_with(|| Pieces {
@@ -135,10 +176,15 @@ pub fn export_level(
         if n.kind != NodeKind::Render || n.mesh.is_none() || piece_level(orig, n).1 != level.1 {
           continue;
         }
-        let was = orig.world_bounds(n);
-        let same = here
-          .get(n.name.as_str())
-          .is_some_and(|h| length(h.lo - was.lo) < 0.05 && length(h.hi - was.hi) < 0.05);
+        let mesh = n.mesh.as_ref().unwrap();
+        let w = orig.world(n);
+        let was = faces_bounds(&w, mesh);
+        // in place, or its points moved for less than a tenth of them (the topology tool: a ground
+        // lowered where it rose inside the city): the game's collision still holds for it
+        let same = here.get(n.name.as_str()).is_some_and(|(h, m, now)| {
+          (length(h.lo - was.lo) < 0.05 && length(h.hi - was.hi) < 0.05)
+            || mostly_in_place(m, now, &w, mesh)
+        });
         if same {
           ps.kept.insert(n.name.clone());
           kept.push(n);
@@ -151,7 +197,7 @@ pub fn export_level(
         continue; // nothing to take out
       }
       let add = |grid: &mut TriGrid, n: &Node| {
-        let w = orig.world(n);
+        let w = to_doc * orig.world(n);
         for prim in &n.mesh.as_ref().unwrap().prims {
           for [a, b, c] in triangles(prim) {
             grid.add(w.point(a), w.point(b), w.point(c));
@@ -192,6 +238,11 @@ pub fn export_level(
   // the elements colliding by the box around them (their collision set to "box")
   let mut boxes = Vec::new();
   let mut bounds = AABB::default();
+  // the zones: what they do, their box in the world
+  let mut zones: Vec<(Zone, ZoneBox)> = Vec::new();
+  let mut water_surfaces = 0;
+  // the props of Jak 1 the game moves or breaks: actors drawing their models (io/prop_actors.rs)
+  let mut prop_nodes = Vec::new();
   for i in 0..count {
     let n = &scene.nodes[i];
     let Some(mesh) = &n.mesh else { continue };
@@ -204,6 +255,49 @@ pub fn export_level(
     }
     if !cache.visible[i] {
       hidden += 1;
+      continue;
+    }
+    // a zone: not drawn, no collision: regions of the level (io/zones); a water's surface drawn,
+    // see-through, Jak going through it
+    if let Some(z) = zone_of(&n.extras) {
+      if !jak3 {
+        // regions and the level's code: Jak 3's
+        notes.add("export.note.game_zones", &n.name, 1);
+        continue;
+      }
+      let b = ZoneBox::new(&cache.worlds[i], &mesh.bounds());
+      if !z.water.is_empty() && z.look != K_OCEAN_LOOK {
+        let material = mesh.prims.first().map_or(-1, |p| p.material);
+        // a box's top in cells; another shape's (a round basin) its own top
+        let look = water_look(&z.look);
+        let boxed = n.extras["og_shape"]["kind"]
+          .as_str()
+          .is_none_or(|k| k == "box");
+        let mut surface = if boxed {
+          water_surface(&b, look, material)
+        } else {
+          water_surface_of(&cache.worlds[i], mesh, look, material)
+        };
+        surface.name = format!("{}-water", n.name);
+        eo.extra_meshes
+          .push((Arc::new(surface), json!({"set_collision": 1, "ignore": 1})));
+        water_surfaces += 1;
+      }
+      zones.push((z, b));
+      continue;
+    }
+    let prop = crate::io::prop_actors::is_prop_actor(&n.extras, &o.prop_models, &n.name);
+    if prop && !jak3 {
+      // its actor is Jak 3's code: still decor in another game
+      notes.add("export.note.game_props", &n.name, 1);
+    }
+    if prop && jak3 {
+      // one that moves keeps the box it collides by (Jak 1's harvesters); one that breaks, none
+      let decor = decor_behavior_of(&n.extras);
+      if decor.collision.kind == "box" && crate::io::prop_actors::active(&n.extras).1.is_none() {
+        boxes.push((i, decor.collision.clone()));
+      }
+      prop_nodes.push(i);
       continue;
     }
     let covered = covered_by_game(i);
@@ -256,8 +350,11 @@ pub fn export_level(
       eo.node_extras
         .insert(n.id, json!({"set_collision": 1, "ignore": 1}));
     }
-    if decor.bounce.set || decor.launch.set {
+    if (decor.bounce.set || decor.launch.set) && jak3 {
       decor_actions.push(i);
+    } else if decor.bounce.set || decor.launch.set {
+      // an actor of the level's code, Jak 3's
+      notes.add("export.note.game_decor_actions", &n.name, 1);
     }
   }
   if rep.collision_from_decor > 0 {
@@ -462,7 +559,9 @@ pub fn export_level(
   }
 
   // the builder's grid of the level's collision has no cell along an axis where the collision
-  // spans less than one (7.3 m): a small invisible face beyond gives it one
+  // spans less than one (7.3 m): a small invisible face beyond gives it one. A level colliding
+  // nowhere (a backdrop seen from afar) gets one far under its start too: the builder writes an
+  // empty collision then, which the game crashes on when the level loads
   {
     let mut span = AABB::default();
     for (mesh, _) in &eo.extra_meshes {
@@ -472,8 +571,17 @@ pub fn export_level(
         }
       }
     }
-    const K_HASH_CELL: f32 = 30000.0 / 4096.0;
-    if span.valid() {
+    let mut faces: Vec<(Vec3, &str)> = Vec::new();
+    if !span.valid() {
+      let mut under = o.start - Vec3::new(0.0, 200.0, 0.0);
+      if let Some([lo, _]) = o.collision_heights {
+        under.y = lo + 0.1; // kept by the cut below
+      }
+      faces.push((under, "under"));
+      span.add(under);
+      span.add(under + Vec3::new(0.5, 0.5, 0.5));
+    }
+    {
       let size = span.size();
       let mut at = span.lo;
       let mut needed = false;
@@ -484,6 +592,9 @@ pub fn export_level(
         }
       }
       if needed {
+        faces.push((at, "span"));
+      }
+      for (at, what) in faces {
         let mut p = Primitive {
           pos: vec![
             at,
@@ -495,11 +606,64 @@ pub fn export_level(
         };
         p.compute_normals();
         let mut m = Mesh::new();
-        m.name = format!("{}-collision-span", o.name);
+        m.name = format!("{}-collision-{what}", o.name);
         m.prims.push(p);
         eo.extra_meshes
           .push((Arc::new(m), json!({"set_collision": 1, "set_invisible": 1})));
       }
+    }
+  }
+
+  // --- the collision kept between the heights set (o.collision_heights): the game's, the boxes'
+  // and the shapes', cut there
+  if let Some([lo, hi]) = o.collision_heights {
+    let mut cut = 0;
+    for (mesh, e) in &mut eo.extra_meshes {
+      if e["ignore"] == 1 {
+        continue; // drawn only (water)
+      }
+      let m = Arc::make_mut(mesh);
+      for p in &mut m.prims {
+        let normals = p.nrm.len() == p.pos.len();
+        let (pos, nrm, idx) = (
+          std::mem::take(&mut p.pos),
+          std::mem::take(&mut p.nrm),
+          std::mem::take(&mut p.idx),
+        );
+        let tri_pat = std::mem::take(&mut p.tri_pat);
+        for (t, tri) in idx.as_chunks::<3>().0.iter().enumerate() {
+          if tri.iter().any(|&k| k as usize >= pos.len()) {
+            continue;
+          }
+          let v = tri.map(|k| pos[k as usize]);
+          if v.iter().any(|q| q.y < lo || q.y > hi) {
+            cut += 1;
+          }
+          let n = if normals {
+            nrm[tri[0] as usize]
+          } else {
+            Vec3::new(0.0, 1.0, 0.0)
+          };
+          let pat = tri_pat.get(t).copied();
+          clip_band(v[0], v[1], v[2], lo, hi, &mut |a, b, c| {
+            for q in [a, b, c] {
+              p.idx.push(p.pos.len() as u32);
+              p.pos.push(q);
+              p.nrm.push(n);
+            }
+            if let Some(pat) = pat {
+              p.tri_pat.push(pat);
+            }
+          });
+        }
+      }
+    }
+    if cut > 0 {
+      notes.add(
+        "export.note.collision_cut",
+        &format!("{lo:.1} .. {hi:.1} m"),
+        cut,
+      );
     }
   }
 
@@ -537,6 +701,42 @@ pub fn export_level(
     }
     rep.dense_places = dense.len();
     rep.densest = dense.into_iter().take(100).collect();
+    // the builder's grid of it: a level whose collision spans the city (its far mountains) takes
+    // tens of MB, where a level of the city holds about 4
+    let mut span = AABB::default();
+    for (mesh, e) in &eo.extra_meshes {
+      if e["ignore"] == 1 {
+        continue;
+      }
+      for prim in &mesh.prims {
+        for &q in &prim.pos {
+          span.add(q);
+        }
+      }
+    }
+    if span.valid() {
+      let size = span.size();
+      rep.collision_grid_bytes = collision_grid_bytes(size);
+      let mb = rep.collision_grid_bytes as f32 / 1048576.0;
+      if mb >= 1.0 {
+        notes.add(
+          "export.note.collision_grid",
+          &format!(
+            "{:.0} x {:.0} x {:.0} m, from ({:.0}, {:.0}, {:.0}) to ({:.0}, {:.0}, {:.0})",
+            size.x,
+            size.y,
+            size.z,
+            span.lo.x,
+            span.lo.y,
+            span.lo.z,
+            span.hi.x,
+            span.hi.y,
+            span.hi.z
+          ),
+          mb.ceil() as usize,
+        );
+      }
+    }
   }
 
   // --- the actors ------------------------------------------------------------------------------
@@ -573,6 +773,13 @@ pub fn export_level(
           } else {
             checkpoints.push((n.name.clone(), t.t, f.x.atan2(f.z)));
           }
+        }
+        continue;
+      }
+      // the objects of the catalog are Jak 3's
+      if !jak3 {
+        if exported_part(i) && cache.visible[i] && !etype.is_empty() {
+          notes.add("export.note.game_actors", etype, 1);
         }
         continue;
       }
@@ -662,6 +869,7 @@ pub fn export_level(
   }
   let mut actor_lines: Vec<String> = Vec::new();
   let mut art_groups: BTreeSet<String> = BTreeSet::new();
+  let mut model_textures: BTreeSet<String> = BTreeSet::new();
   let mut kill_masks = 0;
   // the code of the level (<name>-obs.gc)
   let mut generated = String::new();
@@ -707,6 +915,32 @@ pub fn export_level(
   if let Some(r) = replaced {
     need(&r.code);
   }
+  // an airlock: doors of the game (com-airlock) at its two ends, 12 to 50 m apart (one door an end,
+  // or Jak II's two); each opens only once those of the other end are shut, the game loading the
+  // levels behind meanwhile
+  let partner_of: HashMap<usize, String> = {
+    let doors: Vec<(usize, &str, Vec3)> = exported
+      .iter()
+      .filter(|e| {
+        data.is_some_and(|d| d.derives_from(&e.ty, "com-airlock"))
+          && behavior_kind(data, &e.ty) == BehaviorKind::Door
+      })
+      .map(|e| (e.index, e.name.as_str(), cache.worlds[e.index].col3(3)))
+      .collect();
+    let mut out = HashMap::new();
+    for &(i, _, p) in &doors {
+      let other_end: Vec<&str> = doors
+        .iter()
+        .filter(|d| d.0 != i)
+        .filter(|d| (K_AIRLOCK_END..K_AIRLOCK_PAIR).contains(&crate::math::length(d.2 - p)))
+        .map(|d| d.1)
+        .collect();
+      if !other_end.is_empty() {
+        out.insert(i, other_end.join(" "));
+      }
+    }
+    out
+  };
   for e in &exported {
     let n = &scene.nodes[e.index];
     // the code of its type, and of the particle group it draws (a part-spawner's art-name)
@@ -739,6 +973,9 @@ pub fn export_level(
         if let Some(name) = renamed {
           c["arg"] = name.into();
         }
+      }
+      if let Some(other) = partner_of.get(&e.index) {
+        behavior.insert("partner".into(), Value::String(other.clone()));
       }
       let own = behavior_type_name(&o.name, &e.name);
       let code = behavior_code(
@@ -938,10 +1175,40 @@ pub fn export_level(
         }
       }
     }
+    // the textures its model wears (its visual's materials): given to the level by name, the
+    // builder's art group alone leaving some out (the bottom of the airlock door's frame drawn as
+    // a checkerboard)
+    for c in scene.children(n.id) {
+      let Some(m) = scene.find(c).filter(|m| m.extras.get("og_actor_visual").is_some()) else {
+        continue;
+      };
+      for p in m.mesh.iter().flat_map(|mesh| &mesh.prims) {
+        if let Some(t) = usize::try_from(p.material)
+          .ok()
+          .and_then(|i| scene.materials.get(i))
+          .and_then(|mat| usize::try_from(mat.texture).ok())
+          .and_then(|t| scene.textures.get(t))
+          .filter(|t| !t.name.is_empty())
+        {
+          model_textures.insert(t.name.clone());
+        }
+      }
+    }
   }
-  // the decor that bounces or launches Jak: an actor of the level's code on its top
+  // the decor that bounces or launches Jak: an actor of the level's code on its top, its type
+  // named after it (elements of the same name: Jak 1's spring pads, a type each)
   {
     let mut taken: HashSet<String> = exported.iter().map(|e| e.name.clone()).collect();
+    let mut unique = |base: String| {
+      let mut name = base.clone();
+      let mut k = 2;
+      while taken.contains(&name) {
+        name = format!("{base}-{k}");
+        k += 1;
+      }
+      taken.insert(name.clone());
+      name
+    };
     for &i in &decor_actions {
       let n = &scene.nodes[i];
       let decor = decor_behavior_of(&n.extras);
@@ -951,15 +1218,7 @@ pub fn export_level(
       }
       let top = Vec3::new(b.center().x, b.hi.y, b.center().z);
       let radius = (b.size().x.max(b.size().z) * 0.5).clamp(1.0, 20.0);
-      let mut add_actor = |what: &str, code_of_type: String, mut lump: Value, ty: &str| {
-        let base = format!("{}-{what}", n.name);
-        let mut name = base.clone();
-        let mut k = 2;
-        while taken.contains(&name) {
-          name = format!("{base}-{k}");
-          k += 1;
-        }
-        taken.insert(name.clone());
+      let mut add_actor = |name: String, code_of_type: String, mut lump: Value, ty: &str| {
         generated += &code_of_type;
         generated.push('\n');
         rep.behaviors += 1;
@@ -977,14 +1236,15 @@ pub fn export_level(
         rep.actors += 1;
       };
       if decor.bounce.set {
-        let ty = behavior_type_name(&o.name, &format!("{}-bounce", n.name));
+        let name = unique(format!("{}-bounce", n.name));
+        let ty = behavior_type_name(&o.name, &name);
         let comment = format!(
           "{}: throws Jak up {} m",
           n.name,
           num(decor.bounce.height as f64)
         );
         add_actor(
-          "bounce",
+          name,
           bounce_code(&ty, radius, &comment),
           json!({"spring-height": ["float", decor.bounce.height * 4096.0]}),
           &ty,
@@ -1004,7 +1264,8 @@ pub fn export_level(
           Quat::axis_angle(Vec3::new(0.0, 1.0, 0.0), radians(decor.launch.yaw)).rotate(facing);
         let to = top + dir * decor.launch.distance + Vec3::new(0.0, decor.launch.height, 0.0);
         let to_units = [to.x * 4096.0, to.y * 4096.0, to.z * 4096.0];
-        let ty = behavior_type_name(&o.name, &format!("{}-launch", n.name));
+        let name = unique(format!("{}-launch", n.name));
+        let ty = behavior_type_name(&o.name, &name);
         let comment = format!(
           "{}: throws Jak {} m away, {} m up",
           n.name,
@@ -1012,7 +1273,7 @@ pub fn export_level(
           num(decor.launch.height as f64)
         );
         add_actor(
-          "launch",
+          name,
           launch_code(&ty, radius, to_units, decor.launch.time, &comment),
           json!({}),
           &ty,
@@ -1020,10 +1281,28 @@ pub fn export_level(
       }
     }
   }
+  let props = crate::io::prop_actors::export_props(
+    scene,
+    &cache.worlds,
+    &prop_nodes,
+    &o.name,
+    &top,
+    &o.prop_models,
+  )?;
+  generated += &props.code;
+  rep.actors += props.actor_lines.len();
+  rep.behaviors += props.actor_lines.len();
+  actor_lines.extend(props.actor_lines);
+  rep.files.extend(props.files);
   // the checkpoints: a continue point each (level-info.gc) and an actor that makes it Jak's when
   // he passes by; a level replacing one of the game's keeps the game's continue points
   if replacing && !checkpoints.is_empty() {
     notes.add("export.note.checkpoints_replaced", "", checkpoints.len());
+  } else if !jak3 {
+    // continue points alone: the actor taking them as Jak passes is Jak 3's code
+    if !checkpoints.is_empty() {
+      notes.add("export.note.game_checkpoints", "", checkpoints.len());
+    }
   } else {
     let mut taken: HashSet<String> = exported.iter().map(|e| e.name.clone()).collect();
     for (k, (name, p, _)) in checkpoints.iter().enumerate() {
@@ -1078,7 +1357,10 @@ pub fn export_level(
 
   let mut nav_line = String::new();
   let mut nav_blob = None;
-  if !o.navmeshes.is_empty() {
+  if !jak3 && !o.navmeshes.is_empty() {
+    // linked by the level's code, Jak 3's
+    notes.add("export.note.game_navmeshes", "", o.navmeshes.len());
+  } else if !o.navmeshes.is_empty() {
     // their ids far after the actors' (a creature names its nav mesh by it)
     let first = nav_first_aid(base_id);
     let entries: Vec<NavExportEntry> = o
@@ -1103,16 +1385,61 @@ pub fn export_level(
     nav_line = format!("  \"nav_data\": \"{install_dir}{}-nav.json\",\n", o.name);
   }
 
-  // the regions of the level replaced: the levels the game loads and shows around it
-  let mut regions_line = String::new();
+  // the regions of the level replaced (the levels the game loads and shows around it), the zones'
+  let mut trees = json!({});
   if replacing && o.region_trees.as_object().is_some_and(|t| !t.is_empty()) {
-    let regions = builder_regions(&o.region_trees, base_id + 2000, &mut rep.regions);
-    regions_line = format!(
-      "  // where the game loads and shows the levels around this one (the level replaced's)\n  \"region_trees\": {regions},\n"
-    );
+    trees = builder_regions(&o.region_trees, base_id + 2000, &mut rep.regions);
   } else if replacing && !o.region_trees.is_object() {
     // unknown (extracted before the regions were): {} is a level that has none (ctywide)
     notes.add("export.note.regions_missing", &o.replaces, 1);
+  }
+  if !zones.is_empty() {
+    // their ids after every other region's
+    let mut next = trees
+      .as_object()
+      .into_iter()
+      .flat_map(|t| t.values())
+      .flat_map(|t| t["regions"].as_array().into_iter().flatten())
+      .map(|r| region_id(r) + 1)
+      .max()
+      .unwrap_or(0)
+      .max(base_id + 2000);
+    // a water of the game in a zone: Jak swims in its waves
+    let waters: Vec<(Vec3, &str)> = exported
+      .iter()
+      .filter(|e| data.is_some_and(|d| d.is_water(&e.ty)))
+      .map(|e| (cache.worlds[e.index].col3(3), e.name.as_str()))
+      .collect();
+    for (z, b) in &zones {
+      let water = waters.iter().find(|(p, _)| b.contains(*p)).map(|w| w.1);
+      let regions = zone_regions(z, b, water, &mut next, &o.name, &mut generated);
+      rep.zones += usize::from(!regions.is_empty());
+      for (tree, region) in regions {
+        add_region(&mut trees, tree, region);
+      }
+    }
+    // Haven's sea under the zones of its look, where the city's ocean map has none
+    if o.ocean == "city" {
+      let seas: Vec<(f32, f32, f32, f32)> = zones
+        .iter()
+        .filter(|(z, _)| !z.water.is_empty() && z.look == K_OCEAN_LOOK)
+        .map(|(_, b)| b.xz_bounds())
+        .collect();
+      generated += &ocean_fill_code(&o.name, &seas);
+    }
+  }
+  let mut regions_line = String::new();
+  if trees.as_object().is_some_and(|t| !t.is_empty()) {
+    let what = match (rep.regions > 0, rep.zones > 0) {
+      (true, false) => {
+        "where the game loads and shows the levels around this one (the level replaced's)"
+      }
+      (true, true) => {
+        "where the game loads and shows the levels around this one (the level replaced's), its zones"
+      }
+      _ => "its zones: what they do while Jak is in them",
+    };
+    regions_line = format!("  // {what}\n  \"region_trees\": {trees},\n");
   }
   if regions_line.is_empty() {
     // OpenGOAL's builder dies on a level without regions (it writes their array without its actors):
@@ -1140,6 +1467,7 @@ pub fn export_level(
   };
   let auto_walls = rep.collision_from_decor > 0 || !o.game_collision;
   let art_list: Vec<String> = art_groups.iter().map(|ag| format!("\"{ag}\"")).collect();
+  let texture_list: Vec<String> = model_textures.iter().map(|t| format!("\"{t}\"")).collect();
   let mut j = format!(
     "// {name}: exported by Jak Level Editor for Jak 3 from {from}.
 // To add it to the game: README.md, at the top of the export's folder.
@@ -1155,8 +1483,8 @@ pub fn export_level(
   \"base_id\": {base_id},
   \"base_region_id\": {base_id},
   \"cameras\": [],
-{regions_line}{nav_line}  \"custom_models\": [],
-  \"textures\": [],
+{regions_line}{nav_line}  \"custom_models\": [{models}],
+  \"textures\": [{textures}],
   \"art_groups\": [{arts}],
   \"actors\": [
 ",
@@ -1164,6 +1492,13 @@ pub fn export_level(
     iso = o.iso_name,
     nick = o.nickname,
     arts = art_list.join(", "),
+    textures = texture_list.join(", "),
+    models = props
+      .models
+      .iter()
+      .map(|m| format!("\"{m}\""))
+      .collect::<Vec<_>>()
+      .join(", "),
   );
   for (i, line) in actor_lines.iter().enumerate() {
     j += &format!(
@@ -1176,26 +1511,30 @@ pub fn export_level(
     );
   }
   j += "  ]\n}\n";
+  if !jak3 {
+    j = other_games::jsonc(game, o, from, auto_walls, base_id, &regions_line);
+  }
   let jsonc = dir.join(format!("{}.jsonc", o.name));
   write_text(&jsonc, &j)?;
   rep.files.push(from_path(&jsonc));
 
   // what OpenGOAL's level builder does not write in a level of its own, set by the level's code when
   // the game births it (its definition calls it): its visibility, the tree of its translucent
-  // surfaces (when some exported material is), its nav meshes
-  if !replacing {
+  // surfaces (when some exported material is), its nav meshes (Jak 3's game, slot 33)
+  if jak3 && !replacing {
     let only: HashSet<u32> = eo.only.iter().copied().collect();
-    let translucent = scene.nodes.iter().any(|n| {
-      only.contains(&n.id)
-        && n.mesh.as_ref().is_some_and(|m| {
-          m.prims.iter().any(|p| {
-            usize::try_from(p.material)
-              .ok()
-              .and_then(|i| scene.materials.get(i))
-              .is_some_and(translucent_in_game)
+    let translucent = water_surfaces > 0
+      || scene.nodes.iter().any(|n| {
+        only.contains(&n.id)
+          && n.mesh.as_ref().is_some_and(|m| {
+            m.prims.iter().any(|p| {
+              usize::try_from(p.material)
+                .ok()
+                .and_then(|i| scene.materials.get(i))
+                .is_some_and(translucent_in_game)
+            })
           })
-        })
-    });
+      });
     generated += &level_login_code(&o.name, translucent, nav_blob.as_ref());
   }
 
@@ -1214,7 +1553,7 @@ pub fn export_level(
     );
     let gc_dir = top
       .join("goal_src")
-      .join("jak3")
+      .join(game)
       .join("levels")
       .join(&o.name);
     let _ = std::fs::create_dir_all(&gc_dir);
@@ -1241,10 +1580,13 @@ pub fn export_level(
   if !generated.is_empty() {
     gd += &format!("  \"{code_stem}.o\"\n");
   }
-  for ag in &art_groups {
+  for ag in art_groups.iter().cloned().chain(props.models.iter().map(|m| format!("{m}-ag"))) {
     gd += &format!("  \"{ag}.go\"\n");
   }
   gd += &format!("  \"{}.go\"\n  ))\n", o.name);
+  if !jak3 {
+    gd = other_games::gd(game, o);
+  }
   let gd_path = dir.join(format!("{}.gd", o.name));
   write_text(&gd_path, &gd)?;
   rep.files.push(from_path(&gd_path));
@@ -1256,18 +1598,62 @@ pub fn export_level(
   } else {
     start.y
   } - 20.0;
+  // the sound banks of its zones' ambient loops, loaded where Jak starts and continues (the game's
+  // own continue points for a level replacing one)
+  let loops: Vec<String> = zones
+    .iter()
+    .map(|z| z.0.sound.clone())
+    .filter(|s| !s.is_empty() && crate::io::game_audio::other_game(s).is_none())
+    .collect();
+  let banks = zone_choices().banks_for(&loops);
+  // Jak 1's and Jak II's musics and ambient loops of its zones: the level's own sound bank, wanted
+  // first (io/game_audio)
+  let banks = crate::io::game_audio::with_level_bank(&o.name, zones.iter().map(|z| &z.0), banks);
+  for (what, why) in crate::io::game_audio::write_level_bank(
+    &o.name,
+    zones.iter().map(|z| &z.0),
+    &dir,
+    &mut rep.files,
+  ) {
+    notes.add(
+      "export.note.zone_audio_missing",
+      &format!("{what}: {why}"),
+      1,
+    );
+  }
+  if replacing && !loops.is_empty() {
+    notes.add(
+      "export.note.zone_sounds_replaced",
+      &loops.join(", "),
+      loops.len(),
+    );
+  }
   let info_path = dir.join("level-info.gc");
-  let info_text = if let Some(r) = replaced {
-    // the game's own definition stays (continue points, music, missions...): its nickname names the
-    // DGO the game loads for it
+  let info_text = if !jak3 {
+    other_games::level_info(
+      game,
+      o,
+      (start, start_yaw),
+      bottom,
+      &checkpoints,
+      scene.settings.haze,
+    )
+  } else if let Some(r) = replaced {
+    // the game's own definition stays as it is (continue points, music, missions...): a line after
+    // it gives its nickname, the DGO the game loads for it, this level's, as the try does
+    let ocean = if o.ocean == "city" {
+      format!("
+(set! (-> {} ocean) '*ocean-map-city*)", o.replaces)
+    } else {
+      String::new()
+    };
     format!(
-      ";; {name} replaces {rep_name} in the game. In goal_src/jak3/engine/level/level-info.gc,
-;; in (define {rep_name} ...), the game loads <nickname>.DGO for the level: change its
-;; nickname so that it loads {nick_upper}.DGO, this level (put '{old} back to play the game's own {rep_name}):
-;;
-;;   :nickname '{old}
-;; becomes
-    :nickname '{nick}
+      ";; {name} replaces {rep_name} in the game, the game's own definition of {rep_name} left as it is:
+;; add these lines at the end of goal_src/jak3/engine/level/level-info.gc, after (define {rep_name} ...).
+;; The game loads <nickname>.DGO for a level: wherever it loads {rep_name}, it then loads
+;; {nick_upper}.DGO, this level (its own nickname is '{old}). Take them out to play the game's {rep_name} again.
+
+(set! (-> {rep_name} nickname) '{nick}){ocean}
 ",
       name = o.name,
       rep_name = o.replaces,
@@ -1277,7 +1663,15 @@ pub fn export_level(
   } else {
     format!(
       ";; add this to goal_src/jak3/engine/level/level-info.gc\n\n{}",
-      level_info(o, (start, start_yaw), bottom, &checkpoints)
+      level_info(
+        o,
+        (start, start_yaw),
+        bottom,
+        &checkpoints,
+        &banks,
+        scene.settings.haze,
+        &|p| levels_with(&zones, &o.name, p)
+      )
     )
   };
   write_text(&info_path, &info_text)?;
@@ -1298,28 +1692,75 @@ pub fn export_level(
     }
     game_gp.push(line + ")");
   }
+  // the models of its props (custom_assets/jak3/models/custom_levels/): their art groups
+  for m in &props.models {
+    game_gp.push(format!("(build-actor \"{m}\")"));
+  }
   game_gp.push(format!(
     "(custom-level-cgo \"{nick_upper}.DGO\" \"{0}/{0}.gd\")",
     o.name
   ));
 
   // how to add it to the game
-  let readme = readme(
-    scene,
-    o,
-    &rep,
-    replaced,
-    &install_dir,
-    &code_dir,
-    &code_stem,
-    &generated,
-    &game_gp,
-  );
+  let readme = if jak3 {
+    readme(
+      scene,
+      o,
+      &rep,
+      replaced,
+      &install_dir,
+      &code_dir,
+      &code_stem,
+      &generated,
+      &game_gp,
+    )
+  } else {
+    other_games::readme(game, scene, o, &rep, &game_gp)
+  };
   let md_path = top.join("README.md");
   write_text(&md_path, &readme)?;
 
   rep.files.push(from_path(&md_path));
   Ok(rep)
+}
+
+/// The levels a continue point of `level` at `p` wants with it: those of the zone loading `level`
+/// that holds `p`, else of the nearest one (the ways into the level: a district beyond an airlock
+/// comes back with the city's center and what its airlock loads); none without such a zone
+pub(super) fn levels_with(zones: &[(Zone, ZoneBox)], level: &str, p: Vec3) -> Vec<String> {
+  let loading = |z: &Zone| z.loads.split(' ').any(|l| l == level);
+  let near = |b: &ZoneBox| {
+    if b.contains(p) {
+      0.0
+    } else {
+      length(p - b.center) - b.radius
+    }
+  };
+  zones
+    .iter()
+    .filter(|(z, _)| loading(z))
+    .min_by(|a, b| near(&a.1).total_cmp(&near(&b.1)))
+    .map(|(z, _)| z.loads.split(' ').map(str::to_string).collect())
+    .unwrap_or_default()
+}
+
+/// `region` added to the tree `tree` of `trees` (made when missing), the tree's sphere around it
+fn add_region(trees: &mut Value, tree: &str, region: Value) {
+  let s = |v: &Value| {
+    let f = |k: usize| v[k].as_f64().unwrap_or(0.0) as f32;
+    (Vec3::new(f(0), f(1), f(2)), f(3))
+  };
+  let (c, r) = s(&region["bsphere"]);
+  let t = &mut trees[tree];
+  if !t.is_object() {
+    *t = json!({"bsphere": region["bsphere"], "regions": []});
+  }
+  let (c0, r0) = s(&t["bsphere"]);
+  let r1 = r0.max(length(c - c0) + r);
+  t["bsphere"] = json!([c0.x, c0.y, c0.z, r1]);
+  if let Some(a) = t["regions"].as_array_mut() {
+    a.push(region);
+  }
 }
 
 /// OpenGOAL's builder groups the collision in fragments, each with a grid over its box: a fragment

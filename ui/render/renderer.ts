@@ -135,6 +135,7 @@ export class Renderer {
   outlineSelection: number[] = [];
   outlineHover: number[] = [];
   outlineGroup: number[] = [];
+  outlineErase: number[] = [];
   // the decor the editor draws in the game view (a drag's pieces, left out of its chunks)
   editorDrawn: ReadonlySet<number> = new Set();
   // a capture of some elements alone (capture_view's `only`): the others are not drawn
@@ -1120,6 +1121,8 @@ export class Renderer {
     for (const id of this.outlineGroup) outline(id, [0.55, 0.85, 1, 0.22]);
     for (const id of this.outlineHover) outline(id, [1, 1, 0.75, 0.4]);
     for (const id of this.outlineSelection) outline(id, [1, 0.62, 0.15, 0.55]);
+    // what the eraser takes away
+    for (const id of this.outlineErase) outline(id, [1, 0.2, 0.15, 0.85]);
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND);
     gl.depthMask(true);

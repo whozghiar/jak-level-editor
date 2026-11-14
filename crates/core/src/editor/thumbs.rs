@@ -6,7 +6,7 @@
 //! then), so each is drawn once. `palette?...` is the image of a texture of the games (the texture
 //! browser's). docs/architecture.md §14.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -165,7 +165,7 @@ pub fn preview_package(
       let draws: Vec<(&Arc<Mesh>, Mat4)> = level
         .nodes
         .iter()
-        .filter(|n| n.kind == NodeKind::Render)
+        .filter(|n| drawn_in_picture(n))
         .filter_map(|n| Some((n.mesh.as_ref()?, level.world(n))))
         .collect();
       let textures: Vec<Texture> = level.textures.iter().map(|t| shrunk(t, 32)).collect();
@@ -188,6 +188,14 @@ pub fn preview_package(
     }
     _ => None,
   }
+}
+
+/// What a level's picture shows: what the game draws (a project's zones and invisible walls are
+/// the editor's)
+fn drawn_in_picture(n: &crate::scene::Node) -> bool {
+  n.kind == NodeKind::Render
+    && n.extras.get("og_zone").is_none()
+    && n.extras.pointer("/og_decor/collision/kind").and_then(|k| k.as_str()) != Some("invisible")
 }
 
 /// a thumbnail's file: its name is the interface's hash of what it shows (hex digits)
@@ -257,6 +265,44 @@ pub fn serve(
   match route {
     "preview" => preview_package(editor, rest, param).map(|b| (bin, b)),
     "thumb" => thumb_file(rest).map(|b| ("image/png", b)),
+    // an ambient loop of the game installed, read from its sound banks (io/sound_banks): sound?name=
+    "sound" | "voice"
+      if param("name").is_some_and(|n| crate::io::game_audio::other_game(&n).is_some()) =>
+    {
+      // Jak 1's or Jak II's ambient loop or music, from their discs (io/game_audio)
+      crate::io::game_audio::preview(&param("name")?)?
+        .map_err(|e| crate::log_warn!("%s", e))
+        .ok()
+        .map(|b| ("audio/wav", b))
+    }
+    "sound" => {
+      let name = param("name")?;
+      let (folder, _) = lock(editor).game_folder("jak3");
+      let sbk = crate::io::game_install::disc_folder("jak3", Path::new(&folder))?.join("SBK");
+      let banks = crate::io::zones::zone_choices().banks_for(std::slice::from_ref(&name));
+      crate::io::sound_banks::sound_wav(&sbk, &banks, &name)
+        .map_err(|e| crate::log_warn!("%s", e))
+        .ok()
+        .map(|b| ("audio/wav", b))
+    }
+    // a voice line or a music of the game installed, read from its disc's files (io/voices):
+    // voice?name=
+    "voice" => {
+      let name = param("name")?;
+      let (folder, _) = lock(editor).game_folder("jak3");
+      let vag = crate::io::game_install::disc_folder("jak3", Path::new(&folder))?.join("VAG");
+      let lang = match crate::prefs::Prefs::get().language.as_str() {
+        "fr" => "FRE",
+        "de" => "GER",
+        "es" => "SPA",
+        "it" => "ITA",
+        _ => "ENG",
+      };
+      crate::io::voices::voice_wav(&vag, &name, lang)
+        .map_err(|e| crate::log_warn!("%s", e))
+        .ok()
+        .map(|b| ("audio/wav", b))
+    }
     "palette" => {
       let t = PaletteTexture {
         name: param("name")?,
@@ -276,6 +322,20 @@ pub fn serve(
 mod tests {
   use super::*;
   use crate::io::test_library::make_box;
+
+  #[test]
+  fn a_levels_picture_leaves_out_zones_and_invisible_walls() {
+    let piece = |extras: serde_json::Value| crate::scene::Node {
+      kind: NodeKind::Render,
+      extras,
+      ..Default::default()
+    };
+    assert!(drawn_in_picture(&piece(serde_json::json!({}))));
+    assert!(!drawn_in_picture(&piece(serde_json::json!({"og_zone": {"water": "swim"}}))));
+    assert!(!drawn_in_picture(&piece(
+      serde_json::json!({"og_decor": {"collision": {"kind": "invisible"}}})
+    )));
+  }
 
   #[test]
   fn a_package_holds_each_mesh_once_with_what_it_draws() {

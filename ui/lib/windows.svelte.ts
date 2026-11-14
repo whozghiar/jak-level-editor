@@ -9,6 +9,7 @@ import DiscardWindow from "../components/windows/DiscardWindow.svelte";
 import ExportWindow from "../components/windows/ExportWindow.svelte";
 import ExtractWindow from "../components/windows/ExtractWindow.svelte";
 import GameWindow from "../components/windows/GameWindow.svelte";
+import GameChoiceWindow from "../components/windows/GameChoiceWindow.svelte";
 import GuideWindow from "../components/windows/GuideWindow.svelte";
 import LogWindow from "../components/windows/LogWindow.svelte";
 import NavMeshWindow from "../components/windows/NavMeshWindow.svelte";
@@ -18,7 +19,8 @@ import RepeatWindow from "../components/windows/RepeatWindow.svelte";
 import NewPrefabWindow from "../components/windows/NewPrefabWindow.svelte";
 import SaveAsWindow from "../components/windows/SaveAsWindow.svelte";
 import SettingsWindow from "../components/windows/SettingsWindow.svelte";
-import TerrainWindow from "../components/windows/TerrainWindow.svelte";
+import GatherWindow from "../components/windows/GatherWindow.svelte";
+import GroupsPanel from "../components/panels/GroupsPanel.svelte";
 import CollisionWindow from "../components/windows/CollisionWindow.svelte";
 import TexturesWindow from "../components/windows/TexturesWindow.svelte";
 import WelcomeWindow from "../components/windows/WelcomeWindow.svelte";
@@ -55,13 +57,13 @@ export const registry: Record<string, WindowDef> = {
     width: 980,
     height: 700,
   }, // Help, F1 (guide_panel.cpp)
-  // the terrain brush's: open while the tool is (terrain_tool.cpp); closed, the brush ends
-  terrain: {
-    title: "terrain.title",
-    component: TerrainWindow,
-    width: 270,
+  // Edit > Groups: the prefabs placed and the groups made (groups.cpp)
+  groups: {
+    title: "tab.groups",
+    component: GroupsPanel,
+    width: 340,
+    height: 480,
     anchor: "top-right",
-    onclose: () => void call("stop_terrain_brush"),
   },
   // the collision tool's: open while the tool is; closed, the tool ends
   collision: {
@@ -81,6 +83,32 @@ export const registry: Record<string, WindowDef> = {
     title: "save.title",
     component: SaveAsWindow,
     width: 460,
+    modal: true,
+  },
+  // Projects > New project; Levels > Custom: a project made apart, a level made in one
+  new_project: {
+    title: "project.new.title",
+    component: SaveAsWindow,
+    width: 460,
+    modal: true,
+  },
+  create_project: {
+    title: "project.new.title",
+    component: SaveAsWindow,
+    width: 460,
+    modal: true,
+  },
+  new_level: {
+    title: "project.level_new.title",
+    component: SaveAsWindow,
+    width: 460,
+    modal: true,
+  },
+  // the levels of the document gathered into a project (DocumentLevels)
+  gather: {
+    title: "project.gather.title",
+    component: GatherWindow,
+    width: 440,
     modal: true,
   },
   new_prefab: {
@@ -117,6 +145,13 @@ export const registry: Record<string, WindowDef> = {
     width: 600,
     modal: true,
   }, // the first start: the library
+  // at the start, File > New level: which game the level is for
+  game_choice: {
+    title: "game_choice.title",
+    component: GameChoiceWindow,
+    width: 520,
+    modal: true,
+  },
 };
 
 export type OpenWindow = {

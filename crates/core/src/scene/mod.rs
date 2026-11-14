@@ -16,6 +16,7 @@
 pub mod assemblies;
 pub mod bvh;
 mod ground;
+pub mod jak1_light;
 pub mod level_style;
 pub mod particles;
 pub mod pick;
@@ -376,6 +377,8 @@ pub struct TodPalette {
   pub rgba: Vec<u8>,
   /// made for one element, lit like the level around it (scene/relight), not a tree of the level's
   pub local: bool,
+  /// a palette of Jak 1 made again for Jak 3's moods (scene/jak1_light), once
+  pub jak3: bool,
 }
 
 impl TodPalette {
@@ -515,13 +518,69 @@ pub struct LevelSettings {
   /// a level of the game this one is made to replace in the game ("ctyindb"), "" for a level of
   /// its own: the game then loads it at that level's place, with that level's continue points
   pub replaces: String,
+  /// how hazy the level is in the game, 0..1 (its fog nearer and never thin: its definition's
+  /// fog-mult and mood-range, io/game_export)
+  pub haze: f32,
+  /// the game's regions made zones of the editor's ("<level>:<id>", editor/regions.rs): left out
+  /// of the export of the level replaced
+  pub regions_replaced: Vec<String>,
+  /// the heights (meters) the game's collision is kept between when exported (the level builder's
+  /// grid of the collision spans all of it: a city level's walls going under the sea and up to
+  /// 60 m take more of its memory than it has); None: all of it
+  pub collision_heights: Option<[f32; 2]>,
+  /// the sea the level draws in the game when exported ("city": Haven's; "": none)
+  pub ocean: String,
+  /// how it was exported last ({name, nickname, memory, actors, replaces, ocean,
+  /// collision_heights}): a level of a project of several exported again before a try
+  pub export: Value,
+  /// a project (the Projects menu: the levels it links, editor/assembly.rs): its name as the user
+  /// gave it ("My world"); "" for a level
+  pub project: String,
+  /// the game the level is made for, which its export follows (io/game_export): "jak1", "jak2",
+  /// or "" for Jak 3 (the projects made before the choice existed)
+  pub game: String,
+}
+
+/// `game` ("jak1", "jak2", "jak3", "") as LevelSettings::game keeps it: "" for Jak 3 and for any
+/// other text
+pub fn level_game(game: &str) -> String {
+  match game {
+    "jak1" | "jak2" => game.to_string(),
+    _ => String::new(),
+  }
 }
 
 impl LevelSettings {
+  /// the game the level is made for: "jak1", "jak2" or "jak3"
+  pub fn game(&self) -> &str {
+    if self.game.is_empty() { "jak3" } else { &self.game }
+  }
+
   pub fn to_json(&self) -> Value {
     let mut j = json!({"level": self.level, "source_group": self.source_group});
     if !self.replaces.is_empty() {
       j["replaces"] = json!(self.replaces);
+    }
+    if self.haze > 0.0 {
+      j["haze"] = json!(self.haze);
+    }
+    if !self.regions_replaced.is_empty() {
+      j["regions_replaced"] = json!(self.regions_replaced);
+    }
+    if let Some(h) = self.collision_heights {
+      j["collision_heights"] = json!(h);
+    }
+    if !self.ocean.is_empty() {
+      j["ocean"] = json!(self.ocean);
+    }
+    if !self.export.is_null() {
+      j["export"] = self.export.clone();
+    }
+    if !self.project.is_empty() {
+      j["project"] = json!(self.project);
+    }
+    if !self.game.is_empty() {
+      j["game"] = json!(self.game);
     }
     j
   }
@@ -532,8 +591,36 @@ impl LevelSettings {
       level: s("level"),
       source_group: s("source_group"),
       replaces: s("replaces"),
+      haze: j
+        .get("haze")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.0)
+        .clamp(0.0, 1.0) as f32,
+      regions_replaced: j
+        .get("regions_replaced")
+        .and_then(Value::as_array)
+        .map(|a| {
+          a.iter()
+            .filter_map(Value::as_str)
+            .map(str::to_string)
+            .collect()
+        })
+        .unwrap_or_default(),
+      collision_heights: heights_of(j.get("collision_heights")),
+      ocean: s("ocean"),
+      export: j.get("export").filter(|e| e.is_object()).cloned().unwrap_or(Value::Null),
+      project: s("project"),
+      game: level_game(&s("game")),
     }
   }
+}
+
+/// [low, high] meters from JSON, low below high; None otherwise
+pub fn heights_of(v: Option<&Value>) -> Option<[f32; 2]> {
+  let a = v?.as_array()?;
+  let lo = a.first()?.as_f64()? as f32;
+  let hi = a.get(1)?.as_f64()? as f32;
+  (lo < hi).then_some([lo, hi])
 }
 
 // ------------------------------------------------------------------------------------------------

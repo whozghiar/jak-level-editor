@@ -549,8 +549,8 @@ fn a_small_level() {
       && !rextras.contains_key("ctyindb-box")
       && rextras.contains_key("start-ground")
       && !info.contains("level-load-info")
-      && info.contains(":nickname 'cib")
-      && info.contains(":nickname 'mcy")
+      && info.contains("(set! (-> ctyindb nickname) 'mcy)")
+      && info.contains("its own nickname is 'cib")
       && at_part < at_obs
       && at_obs != usize::MAX
       && rinstall.contains("(get-continue-by-name *game-info* \"ctyindb-start\")")
@@ -583,6 +583,8 @@ fn the_decors_behaviors() {
       json!({"collision": {"kind": "box", "material": "metal"}}),
     ),
     ("pad", 10.0, json!({"bounce": {"height": 15}})),
+    // a second pad of the same name (Jak 1's spring pads): a type of its own
+    ("pad", 12.0, json!({"bounce": {"height": 15}})),
     (
       "ramp",
       15.0,
@@ -630,6 +632,8 @@ fn the_decors_behaviors() {
       && (pad["trans"][1].as_f64().unwrap() - 2.0).abs() < 1e-3
   );
   assert_eq!(actors["ramp-launch"]["etype"], "my-decor-ramp-launch");
+  assert_eq!(actors["pad-bounce-2"]["etype"], "my-decor-pad-bounce-2");
+  assert_eq!(dgc.matches("(deftype my-decor-pad-bounce").count(), 2);
   // the ramp faces +z: turned 90 degrees, Jak lands toward +x, 30 m away, 5 m above its top
   assert!(dgc.contains("(set-vector! (-> this landing) 184320.0 28672.0 0.0 1.0)"));
   assert!(
@@ -637,10 +641,74 @@ fn the_decors_behaviors() {
       && dgc.contains("(deftype my-decor-ramp-launch (process-drawable)")
       && dgc.contains("'launch-dir")
       && dgc.contains("450")
-      && dr.behaviors == 2,
+      && dr.behaviors == 3,
     "export: the decor's collision (deadly ice, none), a bounce and a launch as actors of the \
      level's code"
   );
+}
+
+/// a level colliding nowhere (a backdrop seen from afar): one hidden face far under its start, the
+/// builder's collision never empty (the game crashed loading such a level)
+#[test]
+fn a_level_without_collision_keeps_one_face() {
+  let data = real_data();
+  let tmp = temp_dir("game-export-backdrop");
+  let mut d = Scene::new();
+  let mut n = render("far-hills", make_box("hills", -1), 0, Vec3::new(0.0, 0.0, 0.0));
+  n.local.s = Vec3::new(20.0, 20.0, 20.0);
+  n.extras = json!({ "og_decor": {"collision": {"kind": "none"}} });
+  d.add(n);
+  d.begin_frame();
+  let o = LevelExportOptions {
+    name: "my-hills".into(),
+    nickname: "mhl".into(),
+    iso_name: "MYHILLS".into(),
+    folder: from_path(&tmp.join("export-hills")),
+    start: Vec3::new(5.0, 10.0, 5.0),
+    ..Default::default()
+  };
+  export_level(&d, Some(&data), &o).expect("exported");
+  let dir = tmp.join("export-hills/custom_assets/jak3/levels/my-hills");
+  let extras = glb_extras(&read_glb_json(&dir.join("my-hills.glb")));
+  assert_eq!(extras["far-hills"]["ignore"], 1);
+  let under = &extras["my-hills-collision-under"];
+  assert!(under["set_collision"] == 1 && under["set_invisible"] == 1, "{extras:?}");
+  // and one beyond it: the builder's grid a cell on each axis
+  assert_eq!(extras["my-hills-collision-span"]["set_collision"], 1);
+}
+
+/// a part of a mesh with no material (a terrain's edge kept from an old stroke) is written with the
+/// mesh's main one: the game would draw it as a checkerboard
+#[test]
+fn a_part_without_material_takes_its_meshs() {
+  let data = real_data();
+  let tmp = temp_dir("game-export-bare-part");
+  let mut d = Scene::new();
+  let mat = d.add_material(Material {
+    name: "stone".into(),
+    ..Default::default()
+  });
+  let mut mesh = (*make_box("ground", mat)).clone();
+  let mut bare = mesh.prims[0].clone();
+  bare.material = -1;
+  for q in &mut bare.pos {
+    q.x += 3.0;
+  }
+  mesh.prims.push(bare);
+  d.add(render("ground", Arc::new(mesh), 0, Vec3::new(0.0, 0.0, 0.0)));
+  d.begin_frame();
+  let o = LevelExportOptions {
+    name: "my-bare".into(),
+    nickname: "mbr".into(),
+    iso_name: "MYBARE".into(),
+    folder: from_path(&tmp.join("export-bare")),
+    ..Default::default()
+  };
+  export_level(&d, Some(&data), &o).expect("exported");
+  let glb = read_glb_json(&tmp.join("export-bare/custom_assets/jak3/levels/my-bare/my-bare.glb"));
+  let node = glb["nodes"].as_array().unwrap().iter().find(|n| n["name"] == "ground").unwrap();
+  let prims = glb["meshes"][node["mesh"].as_u64().unwrap() as usize]["primitives"].as_array().unwrap();
+  assert!(prims.len() == 2 && prims.iter().all(|p| p.get("material").is_some()), "{prims:?}");
 }
 
 /// the collision made with the collision tool is written whatever the export's choice of collision
@@ -818,6 +886,144 @@ fn the_games_collision_follows_its_decor() {
         .iter()
         .any(|n| n.key == "export.note.collision_dense"),
     "export: a place denser than Jak 3 gathers (461 triangles) said"
+  );
+}
+
+/// a level moved and turned as a whole (its group, or each of its groups the same way, as a level of
+/// Jak 1 without one): its pieces are still where the game has them in it, so its collision (moved
+/// with them) holds for them: none taken out, none made from their shape
+#[test]
+fn a_level_moved_whole_keeps_the_games_collision() {
+  let data = real_data();
+  let tmp = temp_dir("game-export-moved-whole");
+  // 0: as extracted, 1: its group moved, 2: its groups moved each, 3: its group moved and the
+  // block's origin moved to its middle as the editor does to large pieces (its faces in place),
+  // 4: its group moved and one corner of the block pulled out (the topology tool: a point in 24)
+  let level_scene = |moved: u32| {
+    let mut sc = Scene::new();
+    let mut root = group("lvx");
+    let to = |n: &mut Node| {
+      n.local.t = Vec3::new(1206.0, -13.0, 210.0);
+      n.local.r = Quat::from_euler_deg(Vec3::new(0.0, 90.0, 0.0));
+    };
+    if moved == 1 || moved >= 3 {
+      to(&mut root);
+    }
+    let root = if moved == 2 { 0 } else { sc.add(root) };
+    let mut tfrag = group("lvx-tfrag-normal");
+    tfrag.parent = root;
+    if moved == 2 {
+      to(&mut tfrag);
+    }
+    let tfrag = sc.add(tfrag);
+    sc.add(render("lvx-floor", make_floor(-1), tfrag, Vec3::default()));
+    let mut block = render(
+      "lvx-block",
+      make_box("block", -1),
+      tfrag,
+      Vec3::new(20.0, 0.0, 0.0),
+    );
+    block.local.s = Vec3::new(5.0, 5.0, 5.0);
+    if moved == 4 {
+      let m = Arc::make_mut(block.mesh.as_mut().unwrap());
+      m.prims[0].pos[0].y += 1.0;
+    }
+    if moved == 3 {
+      block.local.t += Vec3::new(0.0, 2.5, 0.0);
+      let m = Arc::make_mut(block.mesh.as_mut().unwrap());
+      for p in &mut m.prims[0].pos {
+        p.y -= 0.5;
+      }
+    }
+    sc.add(block);
+    let mut colg = group("lvx-collision");
+    colg.parent = root;
+    if moved == 2 {
+      to(&mut colg);
+    }
+    let colg = sc.add(colg);
+    let mut cmesh = make_box("c", -1);
+    let cp = &mut Arc::make_mut(&mut cmesh).prims[0];
+    cp.uv.clear();
+    for p in &mut cp.pos {
+      *p = Vec3::new(p.x * 5.0 + 20.0, p.y * 5.0, p.z * 5.0);
+    }
+    cp.tri_pat = vec![0; cp.idx.len() / 3];
+    sc.add(Node {
+      name: "lvx-collision-0".into(),
+      kind: NodeKind::Collision,
+      parent: colg,
+      mesh: Some(cmesh),
+      ..Default::default()
+    });
+    sc.begin_frame();
+    sc
+  };
+  for moved in [1, 2, 3, 4] {
+    let doc = level_scene(moved);
+    let mut o = LevelExportOptions {
+      name: "my-moved".into(),
+      nickname: "mmv".into(),
+      iso_name: "MYMOVED".into(),
+      folder: from_path(&tmp.join(format!("export-moved-{moved}"))),
+      ..Default::default()
+    };
+    o.originals.insert("lvx".into(), Arc::new(level_scene(0)));
+    let r = export_level(&doc, Some(&data), &o).expect("exported");
+    assert!(
+      r.collision_from_decor == 0
+        && r.collision_triangles == 12
+        && !r
+          .notes
+          .iter()
+          .any(|n| n.key == "export.note.collision_taken_out"),
+      "export: a level moved whole ({moved}) keeps the game's collision of its pieces: {} from      their shape, {} triangles of the game's",
+      r.collision_from_decor,
+      r.collision_triangles
+    );
+  }
+}
+
+/// the game's collision cut to a band of heights: a wall from 0 to 60 m kept up to 44.5 m, a face
+/// under the sea left out, a floor inside untouched
+#[test]
+fn the_collision_cut_to_heights() {
+  let mut tris: Vec<[Vec3; 3]> = Vec::new();
+  let (lo, hi) = (-3.0, 44.5);
+  let wall = [
+    Vec3::new(0.0, 0.0, 0.0),
+    Vec3::new(10.0, 0.0, 0.0),
+    Vec3::new(0.0, 60.0, 0.0),
+  ];
+  let sea = [
+    Vec3::new(0.0, -40.0, 0.0),
+    Vec3::new(10.0, -40.0, 0.0),
+    Vec3::new(0.0, -10.0, 0.0),
+  ];
+  let floor = [
+    Vec3::new(0.0, 8.0, 0.0),
+    Vec3::new(10.0, 8.0, 0.0),
+    Vec3::new(0.0, 8.0, 10.0),
+  ];
+  for [a, b, c] in [wall, sea, floor] {
+    clip_band(a, b, c, lo, hi, &mut |a, b, c| tris.push([a, b, c]));
+  }
+  let area = |t: &[Vec3; 3]| length(cross(t[1] - t[0], t[2] - t[0])) * 0.5;
+  let wall_area: f32 = tris
+    .iter()
+    .filter(|t| t[0].z == 0.0 && t[1].z == 0.0 && t[2].z == 0.0)
+    .map(area)
+    .sum();
+  // the wall's part below 44.5 m: 300 m2 less the triangle above (10 x 15.5 / 60 wide... )
+  let kept = 300.0 - 0.5 * (10.0 * 15.5 / 60.0) * 15.5;
+  assert!(
+    tris
+      .iter()
+      .all(|t| t.iter().all(|q| q.y >= lo - 1e-3 && q.y <= hi + 1e-3))
+      && (wall_area - kept).abs() < 0.5
+      && tris.iter().any(|t| t == &floor),
+    "the collision cut to {lo}..{hi} m: {} triangles, the wall's part {wall_area} m2 (expected {kept})",
+    tris.len()
   );
 }
 
@@ -999,8 +1205,9 @@ fn the_projects_exported_like_the_cpp_editor() {
       "{project}: the files"
     );
     for (path, text) in &theirs {
-      // the README: rewritten since (whozghiar/jak-project, the steps by hand)
-      if path == "README.md" {
+      // the README: rewritten since (whozghiar/jak-project, the steps by hand); a level replacing
+      // one of the game's: a line after the game's definition now, the definition left as it is
+      if path == "README.md" || (path.ends_with("level-info.gc") && text.contains(" replaces ")) {
         continue;
       }
       // the editor's name in the comments: renamed since
@@ -1019,11 +1226,15 @@ fn the_projects_exported_like_the_cpp_editor() {
           ":callback-list '((33 . {project}-login)) ;; what the level builder does not write (the level's code)"
         ),
       );
+      // the textures of the actors' models, given to the level by name: added since
+      let text = text.replace("  \"textures\": [],
+", "");
       // the region that does nothing, which OpenGOAL's builder needs: added since
       let regions_added = !text.contains("region_trees");
       let ours: String = ours[path]
         .lines()
         .filter(|l| !l.contains(":level-flags (level-flags sky)"))
+        .filter(|l| !l.starts_with("  \"textures\": ["))
         .filter(|l| {
           !(regions_added
             && (l.contains("no region of its own") || l.starts_with("  \"region_trees\": ")))
@@ -1154,6 +1365,215 @@ fn gameplay_markers_exported() {
         .any(|e| e["collide_event"] == 2 && e["set_invisible"] == 1),
     "{extras:?}"
   );
+  let _ = std::fs::remove_dir_all(&tmp);
+}
+
+/// `text`'s parentheses balanced (outside strings and `;` comments): the game's reader takes it
+fn balanced(text: &str) -> bool {
+  let mut depth = 0i32;
+  for line in text.lines() {
+    let mut in_string = false;
+    for c in line.chars() {
+      match c {
+        '"' => in_string = !in_string,
+        ';' if !in_string => break,
+        '(' if !in_string => depth += 1,
+        ')' if !in_string => depth -= 1,
+        _ => {}
+      }
+      if depth < 0 {
+        return false;
+      }
+    }
+  }
+  depth == 0
+}
+
+#[test]
+fn a_level_for_jak1_and_jak2() {
+  // a floor, Jak's start, a checkpoint, an object of the catalog (Jak 3's), a zone
+  crate::i18n::i18n_init(&crate::i18n::lang_dir(), "en");
+  let tmp = temp_dir("game-export-games");
+  let mut s = Scene::new();
+  s.add(render("floor", make_floor(-1), 0, Vec3::new(0.0, 0.0, 0.0)));
+  for (name, etype, at) in [
+    ("jak-start", K_START, Vec3::new(3.0, 1.0, 4.0)),
+    ("checkpoint", K_CHECKPOINT, Vec3::new(20.0, 1.0, 0.0)),
+    ("crate-1", "crate", Vec3::new(5.0, 1.0, 5.0)),
+  ] {
+    let mut a = Node {
+      name: name.into(),
+      kind: NodeKind::Actor,
+      extras: json!({"etype": etype}),
+      ..Default::default()
+    };
+    a.local.t = at;
+    s.add(a);
+  }
+  let mut zone = render("zone", make_box("zone", -1), 0, Vec3::new(-20.0, 1.0, 0.0));
+  zone.extras = json!({"og_zone": {"sound": "port-ambient"}});
+  s.add(zone);
+  s.begin_frame();
+  for game in ["jak1", "jak2"] {
+    let out = tmp.join(game);
+    let o = LevelExportOptions {
+      name: "my-lvl".into(),
+      nickname: "mlv".into(),
+      iso_name: "MYLVL".into(),
+      folder: from_path(&out),
+      game: game.into(),
+      replaces: "ctyindb".into(), // Jak 3's: left out
+      ..Default::default()
+    };
+    let r = export_level(&s, None, &o).expect("exported");
+    // the game's own folders, no code: what the builder of that game reads
+    let dir = out.join(format!("custom_assets/{game}/levels/my-lvl"));
+    for f in ["my-lvl.glb", "my-lvl.jsonc", "my-lvl.gd", "level-info.gc"] {
+      assert!(dir.join(f).is_file(), "{game}: {f}");
+    }
+    assert!(!out.join("goal_src").exists() && !out.join("custom_assets/jak3").exists());
+    let jsonc = read_jsonc(&dir.join("my-lvl.jsonc"));
+    assert_eq!(
+      jsonc["gltf_file"],
+      format!("custom_assets/{game}/levels/my-lvl/my-lvl.glb")
+    );
+    assert_eq!(jsonc["actors"], json!([]), "{game}: objects are Jak 3's");
+    assert_eq!(jsonc["double_sided_collide"], false, "the builders read it");
+    let gd = read_text(&dir.join("my-lvl.gd"));
+    let info = read_text(&dir.join("level-info.gc"));
+    assert!(gd.starts_with(";;") && gd.contains("(\"MLV.DGO\"") && gd.ends_with("  \"my-lvl.go\"\n  ))\n"), "{gd}");
+    assert!(balanced(&gd) && balanced(&info), "{info}");
+    // the start where its flag is, the checkpoint a continue point; the try's part of it
+    assert!(
+      info.contains(&format!(";; add this at the end of goal_src/{game}/engine/level/level-info.gc"))
+        && info.contains("(define my-lvl\n")
+        && info.contains(":name \"my-lvl-start\"")
+        && info.contains(":trans (new 'static 'vector :x (meters 3.0) :y (meters 1.0) :z (meters 4.0) :w 1.0)")
+        && info.contains(":name \"my-lvl-checkpoint-1\"")
+        && info.contains("(#when PC_PORT\n  (cons! *level-load-list* 'my-lvl)")
+        && !info.contains("callback-list"),
+      "{info}"
+    );
+    if game == "jak1" {
+      // Jak 1's builder: ambients needed, no regions, Sandover's sky with village1's pages
+      assert_eq!(jsonc["ambients"], json!([]));
+      assert_eq!(jsonc["sky"], "village1");
+      assert!(jsonc.get("region_trees").is_none() && jsonc.get("cameras").is_none());
+      assert!(gd.contains("  \"tpage-398.go\"\n") && gd.contains("\"tpage-1470.go\""));
+      assert!(info.contains(":lev0 'my-lvl") && info.contains(":mood '*village1-mood*"));
+    } else {
+      // Jak II's builder dies without a region: one that does nothing
+      assert_eq!(jsonc["region_trees"]["target"]["regions"][0]["shape"], "sphere");
+      assert!(jsonc.get("ambients").is_none() && gd.matches(".go\"").count() == 1);
+      assert!(
+        info.contains("(new 'static 'level-buffer-state :name 'my-lvl :display? 'display")
+          && info.contains(":memory-mode (load-buffer-mode large)")
+      );
+    }
+    // what Jak 3 alone has: said, never written
+    let keys: Vec<&str> = r.notes.iter().map(|n| n.key.as_str()).collect();
+    for k in [
+      "export.note.game_actors",
+      "export.note.game_checkpoints",
+      "export.note.game_zones",
+      "export.note.game_replaces",
+    ] {
+      assert!(keys.contains(&k), "{game}: {k} in {keys:?}");
+    }
+    let readme = read_text(&out.join("README.md"));
+    assert!(
+      readme.contains("(custom-level-cgo \"MLV.DGO\" \"my-lvl/my-lvl.gd\")")
+        && readme.contains(&format!("gk -g {game} -- -boot"))
+        && readme.contains("objects of the game left out"),
+      "{readme}"
+    );
+  }
+  let _ = std::fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn zones_exported_as_regions() {
+  // a floor, a pool Jak swims in, a zone with a voice line, an ambient loop and the camera
+  let tmp = temp_dir("game-export-zones");
+  let mut s = Scene::new();
+  s.add(render("floor", make_floor(-1), 0, Vec3::new(0.0, 0.0, 0.0)));
+  let mut pool = render(
+    "water-zone",
+    make_box("pool", -1),
+    0,
+    Vec3::new(5.0, 0.0, 5.0),
+  );
+  pool.extras = json!({"og_zone": {"water": "swim"}});
+  s.add(pool);
+  // the sea the game's ocean draws: swum, no surface of its own
+  let mut sea = render(
+    "sea-zone",
+    make_box("sea", -1),
+    0,
+    Vec3::new(40.0, 0.0, 5.0),
+  );
+  sea.extras = json!({"og_zone": {"water": "swim", "look": "ocean"}});
+  s.add(sea);
+  let mut zone = render("zone", make_box("zone", -1), 0, Vec3::new(-20.0, 1.0, 0.0));
+  zone.extras =
+    json!({"og_zone": {"voice": "DSbop002", "sound": "port-ambient", "camera_distance": 12}});
+  s.add(zone);
+  s.begin_frame();
+  let out = tmp.join("export");
+  let o = LevelExportOptions {
+    name: "my-zones".into(),
+    nickname: default_nickname("my-zones"),
+    iso_name: default_iso_name("my-zones"),
+    folder: from_path(&out),
+    ..Default::default()
+  };
+  let r = export_level(&s, None, &o).expect("exported");
+  let dir = out.join("custom_assets/jak3/levels/my-zones");
+  let jsonc = read_text(&dir.join("my-zones.jsonc"));
+  let info = read_text(&dir.join("level-info.gc"));
+  // the zones are regions of the level, never drawn
+  assert_eq!(r.zones, 3);
+  assert_eq!(jsonc.matches("(water height ").count(), 2, "{jsonc}");
+  assert!(
+    jsonc.contains("\"water\":{\"bsphere\"")
+      && jsonc.contains("(water height ")
+      && jsonc.contains("(talker-spawn \\\"DSbop002\\\")")
+      && jsonc.contains("(sound-play-loop \\\"port-ambient\\\")")
+      && jsonc.contains("string-max-length value (meters 12.0)")
+      && !jsonc.contains("no region of its own"),
+    "{jsonc}"
+  );
+  let extras = glb_extras(&read_glb_json(&dir.join("my-zones.glb")));
+  assert!(
+    !extras.contains_key("water-zone") && !extras.contains_key("zone"),
+    "{extras:?}"
+  );
+  // the water seen: a surface at the pool's top, Jak going through it, drawn see-through
+  assert_eq!(extras["water-zone-water"]["ignore"], 1, "{extras:?}");
+  assert!(!extras.contains_key("sea-zone-water"), "{extras:?}");
+  let code = read_text(&out.join("goal_src/jak3/levels/my-zones/my-zones-obs.gc"));
+  assert!(code.contains("drawable-tree-tfrag-trans"), "{code}");
+  assert!(
+    info.contains(":fog-mult 1.0") && info.contains(":min-fog 0.5 "),
+    "{info}"
+  );
+  // hazy: the fog nearer and never thin
+  let mut hazy = s.clone();
+  hazy.settings.haze = 0.8;
+  hazy.begin_frame();
+  export_level(&hazy, None, &o).expect("exported");
+  let hazy_info = read_text(&dir.join("level-info.gc"));
+  assert!(
+    hazy_info.contains(":fog-mult 0.4") && hazy_info.contains(":min-fog 0.9 "),
+    "{hazy_info}"
+  );
+  // the sound bank of its ambient loop loaded where Jak starts
+  if !zone_choices().sounds.is_empty() {
+    assert!(
+      info.contains(":want-sound (new 'static 'array symbol 3 'ctyporth #f #f)"),
+      "{info}"
+    );
+  }
   let _ = std::fs::remove_dir_all(&tmp);
 }
 
@@ -1310,4 +1730,41 @@ fn coordinates_the_builder_packs() {
   }
   // the check fails often enough there that it matters (the temple of Jak 3 stopped its build)
   assert!(moved * 100 > far, "{moved} of {far}");
+}
+
+#[test]
+fn a_continue_point_wants_the_levels_of_the_zone_loading_its_level() {
+  let zone = |loads: &str, at: Vec3| {
+    let b = ZoneBox::new(
+      &Transform {
+        t: at,
+        ..Default::default()
+      }
+      .matrix(),
+      &AABB {
+        lo: Vec3::new(-10.0, -10.0, -10.0),
+        hi: Vec3::new(10.0, 10.0, 10.0),
+      },
+    );
+    let z = Zone {
+      loads: loads.into(),
+      ..Default::default()
+    };
+    (z, b)
+  };
+  let zones = [
+    zone("ctywide-ff mydist mybeach", Vec3::new(0.0, 0.0, 0.0)),
+    zone("ctywide-ff mydist myjungle", Vec3::new(100.0, 0.0, 0.0)),
+    zone("ctywide-ff ctysluma", Vec3::new(60.0, 0.0, 0.0)),
+  ];
+  // inside the first; nearest the second (the third does not load the district)
+  assert_eq!(
+    super::write::levels_with(&zones, "mydist", Vec3::new(2.0, 0.0, 0.0)),
+    ["ctywide-ff", "mydist", "mybeach"]
+  );
+  assert_eq!(
+    super::write::levels_with(&zones, "mydist", Vec3::new(75.0, 0.0, 0.0)),
+    ["ctywide-ff", "mydist", "myjungle"]
+  );
+  assert!(super::write::levels_with(&zones, "myjungleb", Vec3::default()).is_empty());
 }

@@ -4,7 +4,7 @@
 
 use serde_json::{Value, json};
 
-use super::levels::story_view_from;
+use super::levels::{game_of, story_view_from};
 use super::selection::SelectMode;
 use super::{Editor, GizmoState, ViewSettings};
 use crate::game::mood::{MoodSettings, game_mood, weather_presets};
@@ -36,6 +36,8 @@ const QUERIES: &[&str] = &[
   "inspector",
   "actor_behavior",
   "decor_behavior",
+  "zone",
+  "zone_choices",
   "shape",
   "materials",
   "export_state",
@@ -52,6 +54,9 @@ const QUERIES: &[&str] = &[
   "selection_meshes",
   "thumb_store",
   "level_textures",
+  "terrain_ground",
+  "stretch_handles",
+  "erase_target",
   "preview_options",
   "library_setup",
 ];
@@ -172,6 +177,10 @@ impl Editor {
 
       // ---- documents, projects, levels
       "new_level" => {
+        // the game it is for (the window asking it), kept as the default
+        if let Some(game) = a.get("game").and_then(Value::as_str) {
+          self.save_prefs(|p| p.game = crate::scene::level_game(game));
+        }
         self.new_level();
         done
       }
@@ -184,17 +193,14 @@ impl Editor {
         if let Some(actors) = b(a, "actors") {
           self.load_actors = actors;
         }
-        let jak2 = b(a, "jak2").unwrap_or(false);
-        self.load_level(s(a, "name"), jak2).map(|_| Value::Null)
+        self
+          .load_level(s(a, "name"), game_of(a))
+          .map(|_| Value::Null)
       }
       "add_level" => {
-        let (reference, jak2) = (b(a, "reference"), b(a, "jak2"));
+        let reference = b(a, "reference").unwrap_or(false);
         self
-          .add_level_to_document(
-            s(a, "name"),
-            reference.unwrap_or(false),
-            jak2.unwrap_or(false),
-          )
+          .add_level_to_document(s(a, "name"), reference, game_of(a))
           .map(|_| Value::Null)
       }
       "remove_level" => self
@@ -204,7 +210,9 @@ impl Editor {
         self.load_actors = b(a, "actors").unwrap_or(false);
         done
       }
-      "list_levels" => Ok(self.list_levels(b(a, "jak2").unwrap_or(false))),
+      "list_levels" => Ok(self.list_levels(game_of(a))),
+      "list_projects" => Ok(self.list_projects()),
+      "add_project" => self.add_project_to_document(s(a, "path")).map(|_| Value::Null),
       "get_level_info" => Ok(self.level_info(s(a, "name"))),
       "level_bounds" => Ok(box_json(self.document_level_bounds(u(a, "group")))),
       "document_junction" => Ok(box_json(self.document_junction(u(a, "a"), u(a, "b")))),
@@ -213,10 +221,40 @@ impl Editor {
         self.turn_own_level(f(a, "degrees").unwrap_or(90.0));
         done
       }
+      "set_haze" => {
+        self.set_haze(f(a, "haze").unwrap_or(0.0));
+        done
+      }
+      "set_game" => {
+        self.set_level_game(s(a, "game"));
+        done
+      }
       "set_replaces" => {
         self.set_replaces(s(a, "level"));
         done
       }
+      "set_level_replaces" => self
+        .set_level_replaces(u(a, "group"), s(a, "level"))
+        .map(|_| Value::Null),
+      // the left tab open: what a click selects, the level its markers and zones go into
+      "set_selectable_only" => {
+        self.set_selectable_only(s(a, "what"));
+        done
+      }
+      "set_target_level" => {
+        self.target_level = u(a, "group");
+        done
+      }
+      "new_project" => self.new_project(s(a, "name")).map(|p| json!({ "path": p })),
+      // Levels > Custom: projects (folders of levels), a level made in one, the document's levels
+      // moved into one
+      "create_project" => self.create_project(s(a, "name")).map(|p| json!({ "path": p })),
+      "new_level_in_project" => self
+        .new_level_in_project(s(a, "project"), s(a, "name"))
+        .map(|p| json!({ "path": p })),
+      "gather_into_project" => self
+        .gather_into_project(s(a, "project"), s(a, "name"))
+        .map(|p| json!({ "path": p })),
       // the Replace section and the Save window (panels.rs)
       "replace_info" => Ok(self.replace_info()),
       "project_save_path" => Ok(self.project_save_path(s(a, "name"))),
@@ -318,6 +356,7 @@ impl Editor {
       "labels" => Ok(self.labels_call()),
       "node" => Ok(self.node_info(u(a, "id")).unwrap_or(Value::Null)),
       "set_node" => self.set_node(a).map(|_| Value::Null),
+      "set_brightness" => self.set_brightness(a),
       "edit_begin" => {
         self.edit_begin(u(a, "id"));
         done
@@ -347,11 +386,23 @@ impl Editor {
       "set_actor_param" => self.set_actor_param(a).map(|_| Value::Null),
       "decor_behavior" => Ok(self.decor_behavior(u(a, "id")).unwrap_or(Value::Null)),
       "set_decor_behavior" => self.set_decor_behavior(a).map(|_| Value::Null),
+      "zone" => Ok(self.zone_info(u(a, "id")).unwrap_or(Value::Null)),
+      "zone_choices" => Ok(self.zone_choices_json()),
+      "zone_level_choices" => Ok(self.zone_level_choices()),
+      "set_zone" => self.set_zone(a).map(|_| Value::Null),
       "shape" => Ok(self.shape_info(u(a, "id")).unwrap_or(Value::Null)),
       "set_shape" => self.set_shape(a).map(|_| Value::Null),
       "materials" => Ok(self.materials_info(a).unwrap_or(Value::Null)),
       "set_material" => self.set_material(a),
       "material_image" => Ok(self.material_image(a)),
+      "reset_textures" => Ok(self.reset_textures(a)),
+      "level_regions" => Ok(self.level_regions()),
+      "set_level_shown" => {
+        self.set_level_shown(u(a, "group"), b(a, "visible").unwrap_or(true));
+        done
+      }
+      "region_to_zone" => self.region_to_zone(a),
+      "set_region_left_out" => self.set_region_left_out(a),
       "import_match_lighting" => {
         self.import_match_lighting(u(a, "id"));
         done
@@ -371,11 +422,20 @@ impl Editor {
 
       // ---- the view, the tools
       "set_view" => {
+        let shown = self.shown();
         self.view = merged::<ViewSettings>(&self.view, a);
+        if self.shown() != shown {
+          self.scene_changed(); // the gameplay elements and the zones drawn or not
+          self.game_chunks.set_shown(self.shown());
+        }
         done
       }
       "set_gizmo" => {
         self.gizmo = merged::<GizmoState>(&self.gizmo, a);
+        // a mode of the gizmo picked: back to selecting from the eraser
+        if a.get("mode").is_some() {
+          self.stop_eraser();
+        }
         done
       }
       "set_camera_state" => {
@@ -455,12 +515,10 @@ impl Editor {
       | "terrain_generate"
       | "terrain_apply_style"
       | "terrain_start_new"
+      | "terrain_ground"
       | "level_textures" => self.terrain_call(name, a),
-      "start_topology" | "stop_topology" | "topology_delete" | "topology_view"
-      | "topology_pick" | "topology_box" | "topology_select" | "topology_drag"
-      | "topology_drag_end" | "topology_extrude" | "topology_subdivide" | "topology_flip" => {
-        self.topology_call(name, a)
-      }
+      "start_topology" | "stop_topology" | "topology_view" | "topology_pick" | "topology_box"
+      | "topology_select" | "topology_drag" | "topology_drag_end" => self.topology_call(name, a),
       "start_collision_tool"
       | "stop_collision_tool"
       | "collision_color_by"
@@ -478,6 +536,7 @@ impl Editor {
       "set_game_install" => self.set_game_install(s(a, "game"), s(a, "folder")),
       "test_in_game" => self.test_in_game().map(|()| self.game_test_state()),
       "game_test_state" => Ok(self.game_test_state()),
+      "add_jak1_crates" => Ok(json!(self.add_missing_jak1_crates())),
       "stop_game_test" => {
         self.stop_game_test();
         Ok(self.game_test_state())
@@ -524,6 +583,7 @@ impl Editor {
       | "import_model"
       | "stop_placement"
       | "turn_placement"
+      | "vary_placement"
       | "set_placement"
       | "placement_preview"
       | "place_at"
@@ -547,17 +607,30 @@ impl Editor {
       | "gameplay_list" => self
         .arrange_call(name, a)
         .unwrap_or_else(|| Err(format!("unknown call: {name}"))),
+      // build_tool.rs
+      "start_build" | "stop_build" | "set_build" | "build_turn" | "build_hover" | "build_press"
+      | "build_release" | "build_cancel" => self
+        .build_call(name, a)
+        .unwrap_or_else(|| Err(format!("unknown call: {name}"))),
       // structures.rs
       "building_kit"
       | "start_house_placement"
       | "start_structure_placement"
       | "structure_info"
+      | "rampart_kits"
+      | "game_stairs"
       | "set_structure"
       | "create_prefab_set" => self
         .structures_call(name, a)
         .unwrap_or_else(|| Err(format!("unknown call: {name}"))),
-      "catalog" | "prefabs" | "want_game_prefabs" | "game_prefabs" | "texture_list"
-      | "palette_texture" | "selection_meshes" => self
+      // stretch.rs, eraser.rs
+      "stretch_handles" | "stretch" => self
+        .stretch_call(name, a)
+        .unwrap_or_else(|| Err(format!("unknown call: {name}"))),
+      "start_eraser" | "stop_eraser" | "erase_target" | "erase" => self
+        .eraser_call(name, a)
+        .unwrap_or_else(|| Err(format!("unknown call: {name}"))),
+      "catalog" | "prefabs" | "texture_list" | "palette_texture" | "selection_meshes" => self
         .catalog_call(name, a)
         .unwrap_or_else(|| Err(format!("unknown call: {name}"))),
       "thumb_store" => super::thumbs::store_thumb(s(a, "name"), s(a, "png")).map(|_| Value::Null),
@@ -602,6 +675,44 @@ impl Editor {
     let size = [f(a, "width").unwrap_or(1.0), f(a, "height").unwrap_or(1.0)];
     let corner = |k: &str| get::<[f32; 2]>(a, k).unwrap_or_default();
     Ok(self.box_nodes(&vp, size, corner("a"), corner("b")))
+  }
+
+  /// how hazy the level is in the game (0..1, LevelSettings::haze), undoable
+  pub fn set_haze(&mut self, haze: f32) {
+    let before = self.scene.settings.haze;
+    let after = haze.clamp(0.0, 1.0);
+    if (before - after).abs() < 1e-4 {
+      return;
+    }
+    self.scene.settings.haze = after;
+    self.history.push(crate::history::HistoryEntry::new(
+      tr("undo.haze"),
+      move |s| s.settings.haze = before,
+      move |s| s.settings.haze = after,
+    ));
+  }
+
+  /// The game the level is made for (the Game menu, set_game: "jak1", "jak2", "jak3"), which its
+  /// export and its try in the game follow; undoable. Without a document: the game of the levels
+  /// made next (the preferences, the window at the start).
+  pub fn set_level_game(&mut self, game: &str) {
+    let after = crate::scene::level_game(game);
+    if !self.document_open() {
+      self.save_prefs(|p| p.game = after);
+      return;
+    }
+    let before = self.scene.settings.game.clone();
+    if before == after {
+      return;
+    }
+    self.scene.settings.game = after.clone();
+    // the export's options made again for it (its folders are the game's)
+    self.export.level.clear();
+    self.history.push(crate::history::HistoryEntry::new(
+      tr("undo.game"),
+      move |s| s.settings.game = before.clone(),
+      move |s| s.settings.game = after.clone(),
+    ));
   }
 
   /// the level of the game the document replaces (Level > Replace), undoable

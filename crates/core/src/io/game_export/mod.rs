@@ -31,10 +31,12 @@
 //! level has its own story). What the builder cannot write is left out, and said.
 //!
 //! Its parts: builder.rs (the builder's formats), collision.rs, write.rs (the export),
-//! readme.rs.
+//! readme.rs; other_games.rs: the files of a level for Jak and Daxter or Jak II (the same layout,
+//! under their game's folders, for their own builders), its game LevelExportOptions::game.
 
 mod builder;
 mod collision;
+mod other_games;
 mod readme;
 #[cfg(test)]
 mod tests;
@@ -51,7 +53,8 @@ use serde_json::{Map, Value, json};
 use crate::editor::arrange::{K_CHECKPOINT, K_SPAWN, K_START};
 use crate::i18n::{tr, tr_en};
 use crate::io::behaviors::{
-  Condition, ConditionKind, behavior_code, behavior_type_name, condition_of,
+  BehaviorKind, Condition, ConditionKind, behavior_code, behavior_kind, behavior_type_name,
+  condition_of,
 };
 use crate::io::decor_behaviors::{
   DecorCollision, bounce_code, checkpoint_code, collision_extras, decor_behavior_of, launch_code,
@@ -59,6 +62,10 @@ use crate::io::decor_behaviors::{
 use crate::io::game_data::{GameData, LevelInfo};
 use crate::io::gltf::{ExportMode, ExportOptions, ImportOptions, export_glb, import_gltf};
 use crate::io::nav_export::{NavExportEntry, navmesh_blob, write_navmesh_blob};
+use crate::io::zones::{
+  K_OCEAN_LOOK, Zone, ZoneBox, water_look, water_surface, water_surface_of, zone_choices, zone_of,
+  ocean_fill_code, zone_regions,
+};
 use crate::math::{
   AABB, Mat4, Quat, Ray, Transform, Vec3, cross, dot, length, length2, normalize, radians,
   ray_aabb, transform_ray,
@@ -74,6 +81,7 @@ pub use builder::{builder_lump_value, builder_surface};
 use collision::*;
 pub(crate) use collision::{TriGrid, collision_group_level, collision_hot_spots, piece_level};
 pub use collision::{collision_levels, default_decor_collision, own_level_node};
+pub use other_games::game_name;
 use readme::*;
 pub use write::export_level;
 
@@ -103,6 +111,15 @@ pub struct LevelExportOptions {
   /// continue points, music and missions; only the document's own level is written (not the
   /// levels added next to it), and its DGO has that level's code
   pub replaces: String,
+  /// how much of the game's level memory it takes (level-info's :memory-mode): "large" (12 of the
+  /// 18 chunks: alone with a small level), "medium", "small-edge" (beside the city's levels: a
+  /// level loaded from the city by a door), "tiny"; "" is "large"
+  pub memory: String,
+  /// the heights (meters) the game's collision is cut to (LevelSettings::collision_heights)
+  pub collision_heights: Option<[f32; 2]>,
+  /// the sea the level draws (level-info's :ocean): "city", Haven's (Jak 3's only map), or "" none.
+  /// A level out at sea draws it while the city's districts that draw it are let go
+  pub ocean: String,
   /// the levels of the game as extracted, by name: the pieces of their decor that the document
   /// deleted, moved or hid lose the game's collision there (game_collision); a level without one
   /// keeps all of its collision. `collision_levels` names them, `read_original` reads one.
@@ -118,6 +135,25 @@ pub struct LevelExportOptions {
   pub navmeshes: Vec<NavMeshData>,
   #[serde(skip)]
   pub navmesh_names: Vec<String>,
+  /// the model files of the props the game moves or breaks (Jak 1's), by the node's name: the
+  /// library's (io/prop_actors.rs)
+  #[serde(skip)]
+  pub prop_models: BTreeMap<String, String>,
+  /// the game the level is for (LevelSettings::game): "jak1", "jak2", "" or "jak3". Jak 1 and Jak
+  /// II get their builder's files (other_games.rs) and what it takes: decor, collision, continue
+  /// points; what only Jak 3's export makes is left out, with a note each
+  #[serde(skip)]
+  pub game: String,
+}
+
+impl LevelExportOptions {
+  /// the game the level is for: "jak1", "jak2" or "jak3"
+  pub fn game(&self) -> &str {
+    match self.game.as_str() {
+      "jak1" | "jak2" => &self.game,
+      _ => "jak3",
+    }
+  }
 }
 
 impl Default for LevelExportOptions {
@@ -132,10 +168,15 @@ impl Default for LevelExportOptions {
       game_collision: true,
       start: Vec3::new(0.0, 0.0, 0.0),
       replaces: String::new(),
+      memory: String::new(),
+      collision_heights: None,
+      ocean: String::new(),
       originals: BTreeMap::new(),
       region_trees: Value::Null,
       navmeshes: Vec::new(),
       navmesh_names: Vec::new(),
+      prop_models: BTreeMap::new(),
+      game: String::new(),
     }
   }
 }
@@ -172,8 +213,12 @@ pub struct LevelExportReport {
   pub dense_places: usize,
   /// the 100 densest of them: triangles, where
   pub densest: Vec<(usize, Vec3)>,
+  /// the level's memory the builder's grid of its collision takes (collision_grid_bytes)
+  pub collision_grid_bytes: usize,
   /// of the level replaced (region_trees)
   pub regions: usize,
+  /// the zones placed in the editor (io/zones), each one or two regions
+  pub zones: usize,
   /// that code, <name>-obs.gc ("" when none)
   pub code_file: String,
   pub notes: Vec<ExportNote>,
@@ -507,6 +552,9 @@ pub fn default_export_options(
 ) -> LevelExportOptions {
   let mut o = LevelExportOptions {
     replaces: scene.settings.replaces.clone(),
+    collision_heights: scene.settings.collision_heights,
+    ocean: scene.settings.ocean.clone(),
+    game: scene.settings.game.clone(),
     ..Default::default()
   };
   let mut base = if o.replaces.is_empty() {
@@ -550,7 +598,8 @@ pub fn default_export_options(
 }
 
 /// A level as extracted (its LevelEntry::background), for LevelExportOptions::originals. A level
-/// of Jak II is then made decor of Jak 3 as the document has it (make_jak2_level) by the caller.
+/// of Jak II or Jak 1 is then made decor of Jak 3 as the document has it (make_game_level) by the
+/// caller.
 pub fn read_original(background: &Path) -> Result<Scene, String> {
   let mut scene = Scene::new();
   import_gltf(&mut scene, background, &ImportOptions::default())?;

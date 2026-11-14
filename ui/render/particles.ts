@@ -129,6 +129,7 @@ export interface SpGroup {
   flags: number; // sp-group-flag: bit 4, the effect turned with its actor
   radius: number; // meters: its bounds
   items: SpItem[];
+  rotate: Vec3; // the group's own turn (game angles): its 3D sprites laid along it
 }
 
 // a curve of the game (curve2d-fast; curve-color-fast: ys 4 colors), its keys at -xs: odx the
@@ -311,9 +312,12 @@ export class ParticleData {
         flags: spBits(g?.flags),
         radius: 0,
         items: [],
+        rotate: [0, 0, 0],
       };
       if (Array.isArray(g?.bounds) && g.bounds.length === 4)
         group.radius = num(g.bounds[3]);
+      if (Array.isArray(g?.rotate) && g.rotate.length === 3)
+        group.rotate = [num(g.rotate[0]), num(g.rotate[1]), num(g.rotate[2])];
       for (const p of Array.isArray(g?.parts) ? g.parts : []) {
         if (!Array.isArray(p) || p.length !== 9 || typeof p[0] !== "number")
           continue;
@@ -374,6 +378,9 @@ export interface ParticleSprite {
   texture: number; // ParticleData.textures, -1 none
   blend: number; // BlendMode: Alpha, AddAlpha or Subtract
   from_left: boolean; // the sprite starts at its position (the game's flag 4: streaks), else centered
+  // a 3D sprite (the game's is-3d: a sign, a decal): its width and its height in the world, laid
+  // along its own axes, not facing the camera
+  axes?: [Vec3, Vec3];
 }
 
 interface Particle {
@@ -388,6 +395,8 @@ interface Particle {
   curve: CurveSettings | null; // drawn by curves: their random picks, its life (ticks)
   rnd: number[];
   life: number;
+  // a 3D sprite: its own axes in the world (its x, its z: the quad's sides)
+  axes?: [Vec3, Vec3];
 }
 
 interface Emitter {
@@ -401,6 +410,15 @@ interface Emitter {
 
 // an angle of the game (65536 a turn) as radians
 const angle = (units: number) => units * ((2 * Math.PI) / 65536);
+
+// a 3D sprite's turn (sp-launch-particles-var: quaternion-zxy! of its rot-x, rot-y, rot-z): about
+// z, then x, then y
+function zxy(rx: number, ry: number, rz: number): Mat4 {
+  const x = rotate(axisAngle([1, 0, 0], angle(rx)));
+  const y = rotate(axisAngle([0, 1, 0], angle(ry)));
+  const z = rotate(axisAngle([0, 0, 1], angle(rz)));
+  return matMul(y, matMul(x, z));
+}
 
 function rotation(rx: number, ry: number, rz: number, cone: boolean): Mat4 {
   const x = rotate(axisAngle([1, 0, 0], angle(rx)));
@@ -559,6 +577,14 @@ export class ParticleSystem {
       let pos = dir(r, [f[SP.X], f[SP.Y], f[SP.Z] + f[SP.ConeRotRadius]]);
       let vel = dir(r, [f[SP.VelX], f[SP.VelY], f[SP.VelZ]]);
       let acc: Vec3 = [f[SP.AccelX], f[SP.AccelY], f[SP.AccelZ]];
+      // the group's own turn (a sign's two faces: in front of its panel and behind it)
+      const g = e.group.rotate;
+      if (g[0] || g[1] || g[2]) {
+        const gr = zxy(g[0], g[1], g[2]);
+        pos = dir(gr, pos);
+        vel = dir(gr, vel);
+        if (!(p.flags & kSpGlobalAcc)) acc = dir(gr, acc);
+      }
       if (turned) {
         pos = turn(pos);
         vel = turn(vel);
@@ -567,6 +593,21 @@ export class ParticleSystem {
       p.pos = [origin[0] + pos[0], origin[1] + pos[1], origin[2] + pos[2]];
       p.vel = vel;
       p.acc = acc;
+      if (e.group.items[i].flags & 1) {
+        // is-3d: its quad in its own plane (x and z, sprite-3d), turned by its angles, the
+        // group's turn and its actor's
+        const g = e.group.rotate;
+        const m = matMul(
+          zxy(g[0], g[1], g[2]),
+          zxy(f[SP.RotX], f[15], f[SP.RotZ]),
+        );
+        const side = (v: Vec3): Vec3 => {
+          let d = dir(m, v);
+          if (turned) d = normalize(dir(w, d));
+          return d;
+        };
+        p.axes = [side([1, 0, 0]), side([0, 0, 1])];
+      }
       p.next_time = f[SP.NextLauncher] !== 0 ? Math.trunc(f[SP.NextTime]) : -1;
       this.particles.push(p);
     }
@@ -668,7 +709,8 @@ export class ParticleSystem {
       const p = list[i],
         f = p.f;
       // freed once its timer ran out the frame before (a particle of one frame is drawn once)
-      if (f[SP.Timer] !== -1) {
+      // a negative timer: forever (a sign's picture, -1 or -2: (seconds -0.005))
+      if (f[SP.Timer] >= 0) {
         if (f[SP.Timer] <= 0) continue;
         f[SP.Timer] = Math.max(0, f[SP.Timer] - kTicks);
       }
@@ -735,8 +777,15 @@ export class ParticleSystem {
         ],
         texture: p.texture,
         blend: blendOf(p.flags),
-        from_left: (Math.trunc(f[SP.RotX]) & 15) === 4,
+        from_left: !p.axes && (Math.trunc(f[SP.RotX]) & 15) === 4,
       };
+      if (p.axes) {
+        const [u, v] = p.axes;
+        s.axes = [
+          [u[0] * s.sx, u[1] * s.sx, u[2] * s.sx],
+          [v[0] * s.sy, v[1] * s.sy, v[2] * s.sy],
+        ];
+      }
       if (s.sx <= 0 || s.sy <= 0 || s.color[3] <= 0.002) continue;
       out.push(s);
     }
@@ -953,8 +1002,8 @@ export class SpriteRenderer {
       const c = Math.cos(s.rot),
         sn = Math.sin(s.rot);
       for (let k = 0; k < 3; k++) {
-        ax[k] = (right[k] * c + up[k] * sn) * s.sx;
-        ay[k] = (up[k] * c - right[k] * sn) * s.sy;
+        ax[k] = s.axes ? s.axes[0][k] : (right[k] * c + up[k] * sn) * s.sx;
+        ay[k] = s.axes ? s.axes[1][k] : (up[k] * c - right[k] * sn) * s.sy;
       }
       xs[0] = xs[3] = s.from_left ? 0 : -0.5;
       xs[1] = xs[2] = xs[0] + 1;

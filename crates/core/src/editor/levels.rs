@@ -65,6 +65,377 @@ pub(crate) fn style_water_mesh(scene: &mut Scene, mesh: &Mesh, model: &str) {
   }
 }
 
+/// Jak 1's water looks (water-anim.gc's water-look), by number: the model each draws
+const JAK1_WATER_LOOKS: [&str; 48] = [
+  "water-anim-sunken-big-room",
+  "water-anim-sunken-first-room-from-entrance",
+  "water-anim-sunken-qbert-room",
+  "water-anim-sunken-first-right-branch",
+  "water-anim-sunken-circular-with-bullys",
+  "water-anim-sunken-hall-with-one-whirlpool",
+  "water-anim-sunken-hall-with-three-whirlpools",
+  "water-anim-sunken-start-of-helix-slide",
+  "water-anim-sunken-room-above-exit-chamber",
+  "water-anim-sunken-hall-before-big-room",
+  "water-anim-sunken-dark-eco-qbert",
+  "water-anim-sunken-short-piece",
+  "water-anim-sunken-big-room-upper-water",
+  "water-anim-sunken-dark-eco-platform-room",
+  "water-anim-maincave-water-with-crystal",
+  "water-anim-maincave-center-pool",
+  "water-anim-maincave-lower-right-pool",
+  "water-anim-maincave-mid-right-pool",
+  "water-anim-maincave-lower-left-pool",
+  "water-anim-maincave-mid-left-pool",
+  "water-anim-robocave-main-pool",
+  "water-anim-misty-mud-by-arena",
+  "water-anim-misty-mud-above-skeleton",
+  "water-anim-misty-mud-behind-skeleton",
+  "water-anim-misty-mud-above-skull-back",
+  "water-anim-misty-mud-above-skull-front",
+  "water-anim-misty-mud-other-near-skull",
+  "water-anim-misty-mud-near-skull",
+  "water-anim-misty-mud-under-spine",
+  "water-anim-misty-mud-by-dock",
+  "water-anim-misty-mud-island-near-dock",
+  "water-anim-misty-mud-lonely-island",
+  "water-anim-misty-dark-eco-pool",
+  "water-anim-ogre-lava",
+  "water-anim-jungle-river",
+  "water-anim-village3-lava",
+  "water-anim-training-lake",
+  "water-anim-darkcave-water-with-crystal",
+  "water-anim-rolling-water-back",
+  "water-anim-rolling-water-front",
+  "water-anim-sunken-dark-eco-helix-room",
+  "water-anim-finalboss-dark-eco-pool",
+  "water-anim-lavatube-energy-lava",
+  "water-anim-village1-rice-paddy",
+  "water-anim-village1-fountain",
+  "water-anim-village1-rice-paddy-mid",
+  "water-anim-village1-rice-paddy-top",
+  "water-anim-village2-bucket",
+];
+
+/// Jak 1's actors left out when its levels become decor: what Jak picks up (power cells, scout
+/// flies, orbs and their caches, eco), what lives (creatures, villagers, animals, plants that
+/// bite), and what draws nothing of its own (cameras, particles, volumes, the far views of the
+/// levels around). Its crates are kept: the game breaks them (io/prop_actors.rs)
+const JAK1_NOT_DECOR: [&str; 51] = [
+  "money",
+  "fuel-cell",
+  "buzzer",
+  "eco",
+  "eco-yellow",
+  "eco-red",
+  "eco-blue",
+  "eco-green",
+  "orb-cache-top",
+  "camera-start",
+  "target-start",
+  "village-cam",
+  "beachcam",
+  "junglecam",
+  "med-res-level",
+  "water-vol",
+  "explorer",
+  "farmer",
+  "yakow",
+  "sage",
+  "assistant",
+  "mayor",
+  "sculptor",
+  "bird-lady",
+  "bird-lady-beach",
+  "sharkey",
+  "evilplant",
+  "babak",
+  "babak-with-cannon",
+  "lurkerworm",
+  "lurkerpuppy",
+  "lurkercrab",
+  "pelican",
+  "seagullflock",
+  "seagull",
+  "junglesnake",
+  "hopper",
+  "junglefish",
+  "fisher",
+  "darkvine",
+  "plant-boss",
+  "villa-starfish",
+  "aphid-lurker",
+  "flutflut",
+  "muse",
+  "sculptor-muse",
+  "oracle-eyes",
+  "kermit",
+  "puffer",
+  "bully",
+  "spider",
+];
+
+/// How a prop of Jak 1 collides as decor: by its shape where Jak walks on it (bridges, platforms,
+/// pads, the elevator), by its box where it stands solid (barrels, rocks, cannons), not at all
+/// otherwise (windmills, sails, lamps, gears, boats, doors Jak 1 opens): the game's own collision of
+/// an actor is no shape of its model, and theirs would fill the 461 triangles Jak gathers
+fn jak1_prop_collision(etype: &str) -> &'static str {
+  const WALKED: [&str; 10] = [
+    "ropebridge",
+    "precurbridge",
+    "plat-eco",
+    "plat",
+    "plat-flip",
+    "jungle-elevator",
+    "lurkerm-piston",
+    "launcher",
+    "accordian",
+    "logtrap",
+  ];
+  const SOLID: [&str; 13] = [
+    "crate",
+    "bucket",
+    "springbox",
+    "barrel",
+    "periscope",
+    "harvester",
+    "lrocklrg",
+    "ecoventrock",
+    "mistycannon",
+    "grottopole",
+    "eggtop",
+    "ecovent",
+    "ventblue",
+  ];
+  if WALKED.contains(&etype) {
+    "shape"
+  } else if SOLID.contains(&etype) {
+    "box"
+  } else {
+    "none"
+  }
+}
+
+/// What the game does with a prop of Jak 1 kept as decor (`lump`: its actor's data): how it
+/// collides; the jungle's spring pads throw Jak up 11 m as Jak 1's do (bouncer.gc: spring-height
+/// 45056 units); a crate breaks as its crate-type allows, holding what its eco-info says
+/// (io/prop_actors.rs); the motions of the others are their types' (prop_actors::jak1_motion)
+fn jak1_prop_decor(etype: &str, lump: &Value) -> Value {
+  let mut d = json!({"collision": {"kind": jak1_prop_collision(etype)}});
+  if etype == "springbox" {
+    d["bounce"] = json!({"height": 11.0});
+  }
+  if etype == "crate" {
+    let b = crate::io::prop_actors::jak1_crate_break(lump);
+    d["break"] = json!({"strength": b.strength, "contents": b.contents, "count": b.count});
+  }
+  d
+}
+
+/// The models of Jak 1's types not named after them (their skeleton group's, levels/*/*.gc): the
+/// beach's buckets, the jungle's spring pads, the tower's elevator, the periscopes (a base and its
+/// mirror)
+const JAK1_PROP_MODELS: [(&str, &[&str]); 4] = [
+  ("bucket", &["crate-bucket"]),
+  ("springbox", &["bounceytarp"]),
+  ("jungle-elevator", &["plat-button"]),
+  ("periscope", &["periscope-base", "periscope-mirror"]),
+];
+
+/// The props of a level of Jak 1 drawn by its actors (windmills, rope bridges, boats, doors, the
+/// sage's machines, the jungle's tower and mirrors...), each the model its type draws (its
+/// `art-name`, else JAK1_PROP_MODELS', else the level's model of its type) at the actor's place and
+/// scale, as decor: the editor keeps no actor of another game's, and its levels would lack them.
+/// Answers how many.
+fn props_as_decor(scene: &mut Scene, library: &AssetLibrary, first: usize, group: &str) -> usize {
+  let props: Vec<(u32, crate::math::Transform, String, String, Value)> = scene.nodes[first..]
+    .iter()
+    .filter(|n| n.kind == NodeKind::Actor)
+    .filter_map(|n| {
+      let etype = etype_of(n);
+      if etype.is_empty()
+        || etype.ends_with("-part")
+        || JAK1_NOT_DECOR.contains(&etype.as_str())
+        || etype.contains("water")
+      {
+        return None;
+      }
+      let lump = &n.extras["lump"];
+      let art = lump["art-name"].as_str().unwrap_or_default().to_string();
+      let mut t = n.local;
+      if let Some(sc) = lump["scale"].as_array().filter(|a| a.len() >= 3) {
+        let f = |k: usize| sc[k].as_f64().unwrap_or(1.0) as f32;
+        t.s = Vec3::new(t.s.x * f(0), t.s.y * f(1), t.s.z * f(2));
+      }
+      Some((n.parent, t, etype, art, lump.clone()))
+    })
+    .collect();
+  let mut done = 0;
+  let mut meshes: HashMap<String, Option<(String, Arc<Mesh>)>> = HashMap::new();
+  for (parent, local, etype, art, lump) in props {
+    let parts: Vec<String> = match JAK1_PROP_MODELS.iter().find(|(t, _)| *t == etype) {
+      Some((_, models)) if art.is_empty() => models.iter().map(|m| m.to_string()).collect(),
+      // a crate wears its look's model (crates.gc: crate-wood, -iron, -steel, -darkeco)
+      _ if etype == "crate" => vec![format!(
+        "crate-{}",
+        crate::io::prop_actors::jak1_crate_look(&lump)
+      )],
+      _ => vec![format!("{etype}/{art}")],
+    };
+    let mut placed = false;
+    for key in parts {
+      let found = meshes
+        .entry(key.clone())
+        .or_insert_with(|| {
+          let model = match key.split_once('/') {
+            Some((etype, art)) => (!art.is_empty())
+              .then(|| library.model_named(art, group))
+              .flatten()
+              .or_else(|| library.model_for_etype(etype, group)),
+            None => library.model_for_etype(&key, group),
+          }?;
+          let lm = load_model_asset(&model.path, false).ok()?;
+          let m = merge_mesh(scene, &lm.mesh, &lm.textures, &lm.materials);
+          Some((model.name.clone(), m))
+        })
+        .clone();
+      let Some((name, mesh)) = found else { continue };
+      scene.add(Node {
+        parent,
+        name,
+        kind: NodeKind::Render,
+        local,
+        mesh: Some(mesh),
+        extras: json!({
+          "og_prop_of": etype,
+          "og_decor": jak1_prop_decor(&etype, &lump),
+        }),
+        ..Default::default()
+      });
+      placed = true;
+    }
+    done += placed as usize;
+  }
+  done
+}
+
+/// The crates of the document's levels of Jak 1 that their conversion left out before they were
+/// kept (2026-11-12): read from the library's level, converted as props_as_decor does, added under
+/// the document's group of the level's actors (jak1-<level>-actors, where the level is now). A
+/// level whose group holds a crate already is left as it is. Answers how many.
+pub fn add_jak1_crates(scene: &mut Scene, library: &AssetLibrary) -> usize {
+  let groups: Vec<(u32, String)> = scene
+    .nodes
+    .iter()
+    .filter_map(|n| {
+      let level = n.name.strip_prefix("jak1-")?.strip_suffix("-actors")?;
+      Some((n.id, level.to_string()))
+    })
+    .collect();
+  let mut added = 0;
+  for (group, level) in groups {
+    if scene
+      .nodes
+      .iter()
+      .any(|n| n.parent == group && n.extras["og_prop_of"] == "crate")
+    {
+      continue;
+    }
+    let Some(entry) = library.level(&level) else {
+      continue;
+    };
+    let mut src = match crate::io::game_export::read_original(std::path::Path::new(&entry.background)) {
+      Ok(s) => s,
+      Err(e) => {
+        log_warn!("%s: %s", &entry.background, e);
+        continue;
+      }
+    };
+    // its crates alone, made props as a conversion makes them
+    let doomed = src
+      .nodes
+      .iter()
+      .filter(|n| n.kind == NodeKind::Actor && etype_of(n) != "crate")
+      .map(|n| n.id)
+      .collect();
+    remove_subtrees(&mut src, doomed);
+    props_as_decor(&mut src, library, 0, &level);
+    for t in &mut src.textures {
+      t.name = format!("jak1-{}", t.name);
+    }
+    for m in &mut src.materials {
+      m.name = format!("jak1-{}", m.name);
+    }
+    let crates: Vec<Node> = src
+      .nodes
+      .iter()
+      .filter(|n| n.kind == NodeKind::Render && n.extras["og_prop_of"] == "crate")
+      .cloned()
+      .collect();
+    for c in crates {
+      let Some(mesh) = &c.mesh else { continue };
+      let mesh = merge_mesh(scene, mesh, &src.textures, &src.materials);
+      let mut extras = c.extras.clone();
+      extras["og_import"] = json!({"game": "jak1", "level": level});
+      scene.add(Node {
+        parent: group,
+        name: c.name.clone(),
+        kind: NodeKind::Render,
+        local: c.local,
+        mesh: Some(mesh),
+        extras,
+        ..Default::default()
+      });
+      added += 1;
+    }
+  }
+  added
+}
+
+/// The waters of a level of Jak 1 (its actors of the water-anim kind: the jungle's river, the
+/// village's fountain, the sunken city's pools), the model each draws (its `look`) kept as decor
+/// where the actor is, see-through as the editor draws water (style_water_mesh): the editor keeps no
+/// actor of another game's. Answers how many.
+fn waters_as_decor(scene: &mut Scene, library: &AssetLibrary, first: usize, group: &str) -> usize {
+  let waters: Vec<(u32, crate::math::Transform, &'static str)> = scene.nodes[first..]
+    .iter()
+    .filter(|n| n.kind == NodeKind::Actor && etype_of(n).contains("water"))
+    .filter_map(|n| {
+      let look = n.extras["lump"]["look"].as_f64()?;
+      let name = *JAK1_WATER_LOOKS.get(look as usize)?;
+      Some((n.parent, n.local, name))
+    })
+    .collect();
+  let mut done = 0;
+  let mut meshes: HashMap<&str, Option<Arc<Mesh>>> = HashMap::new();
+  for (parent, local, name) in waters {
+    let mesh = meshes
+      .entry(name)
+      .or_insert_with(|| {
+        let model = library
+          .model_named(&format!("{name}-lod0"), group)
+          .or_else(|| library.model_named(name, group))?;
+        let lm = load_model_asset(&model.path, false).ok()?;
+        let m = merge_mesh(scene, &lm.mesh, &lm.textures, &lm.materials);
+        style_water_mesh(scene, &m, name);
+        Some(m)
+      })
+      .clone();
+    let Some(mesh) = mesh else { continue };
+    scene.add(Node {
+      parent,
+      name: name.to_string(),
+      kind: NodeKind::Render,
+      local,
+      mesh: Some(mesh),
+      extras: json!({ "og_water_of": name }),
+      ..Default::default()
+    });
+    done += 1;
+  }
+  done
+}
+
 // Draws under each actor of scene.nodes[first..] the model the library has for it (from the
 // folder `group` first). Returns the number of actors with one.
 fn attach_actor_models(
@@ -176,6 +547,14 @@ fn prepare_level_nodes(
   group: &str,
   actors: bool,
 ) {
+  // another game's level (no game data for it): its waters, actors drawing a model of the level,
+  // kept as decor before its actors go
+  if data.is_none() {
+    waters_as_decor(scene, library, first, group);
+    if library.root().replace('\\', "/").ends_with("/jak1") {
+      props_as_decor(scene, library, first, group);
+    }
+  }
   if data.is_some() || !actors {
     let doomed = scene.nodes[first..]
       .iter()
@@ -298,27 +677,72 @@ fn add_extra_level(
   id
 }
 
-/// A level of Jak II made decor of Jak 3 (its nodes from `first`): without its actors (their code
-/// is Jak II's), with its collision (the surfaces of Jak II are written as Jak 3's: the same bits,
-/// the same materials and events, Jak 3 has more), its textures and materials renamed apart from
-/// Jak 3's (jak2-...), its pieces marked as Jak II's, and its groups named jak2-<level>-...: nothing
-/// takes it for a level of Jak 3 of the same name (Jak II has a ctyport, a stadium...).
-pub fn make_jak2_level(scene: &mut Scene, first: usize, level: &str) {
+/// The game an engine call names: "game": "jak1" | "jak2" | "jak3", or the older "jak2": true; ""
+/// for Jak 3
+pub fn game_of(a: &Value) -> &'static str {
+  match a.get("game").and_then(Value::as_str) {
+    Some("jak1") => "jak1",
+    Some("jak2") => "jak2",
+    Some(_) => "",
+    None if a.get("jak2").and_then(Value::as_bool) == Some(true) => "jak2",
+    None => "",
+  }
+}
+
+/// A level of `game` as the document names it: "jak1-<name>", "jak2-<name>", Jak 3's as it is
+pub fn document_level_name(game: &str, name: &str) -> String {
+  match game {
+    "jak1" | "jak2" => format!("{game}-{name}"),
+    _ => name.to_string(),
+  }
+}
+
+/// A level the document names (document_level_name): its game ("" Jak 3) and its name in it
+pub fn split_document_level(level: &str) -> (&'static str, &str) {
+  for game in ["jak1", "jak2"] {
+    if let Some(name) = level.strip_prefix(game).and_then(|l| l.strip_prefix('-')) {
+      return (game, name);
+    }
+  }
+  ("", level)
+}
+
+/// A surface of Jak 1 (pat-surface: goal_src/jak1/engine/collide/pat-h.gc) as Jak 3 has it
+/// (goal_src/jak3/...): noentity, nocamera, noedge stay at bits 0-2, the mode moves from bit 3 to
+/// 7, the material from 6 to 10 (the same numbers but stone: 0 in Jak 1, 23 in Jak 3; Jak 3's 0 is
+/// unknown), nolineofsight from 12 to 16, the event from 14 to 18 (the same numbers). Jak 1's
+/// second camera bit (13) has no place in Jak 3.
+pub fn jak1_pat_to_jak3(pat: u32) -> u32 {
+  let bits = |at: u32, size: u32| (pat >> at) & ((1 << size) - 1);
+  let material = match bits(6, 6) {
+    0 => 23,
+    m => m,
+  };
+  bits(0, 3) | bits(3, 3) << 7 | material << 10 | bits(12, 1) << 16 | bits(14, 6) << 18
+}
+
+/// A level of Jak II or Jak 1 (`game`) made decor of Jak 3 (its nodes from `first`): without its
+/// actors (their code is their game's), with its collision (Jak II's surfaces are written as Jak
+/// 3's: the same bits, the same materials and events, Jak 3 has more; Jak 1's are converted,
+/// jak1_pat_to_jak3), its textures and materials renamed apart from Jak 3's (<game>-...), its
+/// pieces marked as its game's, and its groups named <game>-<level>-...: nothing takes it for a
+/// level of Jak 3 of the same name (Jak II has a ctyport, a stadium...).
+pub fn make_game_level(scene: &mut Scene, first: usize, level: &str, game: &str) {
   let doomed = scene.nodes[first..]
     .iter()
     .filter(|n| n.kind == NodeKind::Actor)
     .map(|n| n.id)
     .collect();
   remove_subtrees(scene, doomed);
-  let prefixed = |s: &str| s.starts_with("jak2-");
+  let prefix = format!("{game}-");
   for t in &mut scene.textures {
-    if !prefixed(&t.name) {
-      t.name = format!("jak2-{}", t.name);
+    if !t.name.starts_with(&prefix) {
+      t.name = format!("{prefix}{}", t.name);
     }
   }
   for m in &mut scene.materials {
-    if !prefixed(&m.name) {
-      m.name = format!("jak2-{}", m.name);
+    if !m.name.starts_with(&prefix) {
+      m.name = format!("{prefix}{}", m.name);
     }
   }
   let group = format!("{level}-");
@@ -329,11 +753,25 @@ pub fn make_jak2_level(scene: &mut Scene, first: usize, level: &str) {
         || n.name == format!("{group}collision")
         || n.name == format!("{group}actors"))
     {
-      n.name = format!("jak2-{}", n.name);
+      n.name = format!("{prefix}{}", n.name);
     }
     if n.kind == NodeKind::Render && n.mesh.is_some() {
-      n.extras["og_import"] = json!({"game": "jak2", "level": level});
+      n.extras["og_import"] = json!({"game": game, "level": level});
     }
+    if game == "jak1"
+      && n.kind == NodeKind::Collision
+      && let Some(mesh) = n.mesh.as_mut()
+    {
+      for p in &mut Arc::make_mut(mesh).prims {
+        p.tri_pat
+          .iter_mut()
+          .for_each(|pat| *pat = jak1_pat_to_jak3(*pat));
+      }
+    }
+  }
+  // its lighting made again for Jak 3's moods (the game view, the export)
+  if game == "jak1" {
+    crate::scene::jak1_light::convert_jak1_lighting(scene);
   }
 }
 
@@ -453,13 +891,17 @@ pub fn open_project(scene: &mut Scene, path: &str) -> Result<(), String> {
     g.locked = g.mesh.as_ref().is_some_and(|m| ground_piece(m));
   }
   free_raised_strips(scene, 0);
+  // projects saved before Jak 1's lighting was made again for Jak 3's moods
+  crate::scene::jak1_light::convert_jak1_lighting(scene);
   Ok(())
 }
 
-/// Writes the document as a project .glb.
-pub fn save_project(scene: &Scene, path: &str) -> Result<(), String> {
+/// Writes the document as a project .glb; `bare`: groups written without what they hold (the
+/// levels linked into it, saved in their own projects: editor/assembly.rs)
+pub fn save_project(scene: &Scene, path: &str, bare: &[u32]) -> Result<(), String> {
   let o = ExportOptions {
     mode: ExportMode::Project,
+    bare: bare.to_vec(),
     ..Default::default()
   };
   // write to a temporary file first: a crash while saving must not destroy the project
@@ -682,6 +1124,12 @@ pub struct DocumentLevel {
   pub host: u32,
   /// Added: shown to compare with (the game's level a new one replaces)
   pub reference: bool,
+  /// shown in the view (the level opened: one of its elements at least)
+  pub shown: bool,
+  /// a level of the user's (a project): its name, "" for a level of the game
+  pub project: String,
+  /// the level of the game it replaces (ctyrenew in place of ctysluma), ""
+  pub replaces: String,
 }
 
 /// The levels read on a worker thread, and what the document's levels were last found to be.
@@ -699,32 +1147,39 @@ pub(crate) struct LevelJobs {
 }
 
 impl Editor {
-  /// Opens a level of the library (of Jak II's: its decor made Jak 3's) on a worker thread; the
-  /// document is replaced when it is read.
-  pub fn load_level(&mut self, name: &str, jak2: bool) -> Result<(), String> {
+  /// `add_jak1_crates`: the crates of the document's levels of Jak 1 that their conversion left out
+  /// (add_jak1_crates), one undo step. Answers how many.
+  pub fn add_missing_jak1_crates(&mut self) -> usize {
+    let c = NodeChange::new(&self.scene);
+    let library = self.game_library("jak1").clone();
+    let n = add_jak1_crates(&mut self.scene, &library);
+    if n > 0 {
+      self
+        .history
+        .push(c.commit(&self.scene, strf!(tr("undo.jak1_crates"), n), None));
+    }
+    n
+  }
+
+  /// Opens a level of the library of `game` ("" Jak 3; "jak1", "jak2": its decor made Jak 3's) on
+  /// a worker thread; the document is replaced when it is read.
+  pub fn load_level(&mut self, name: &str, game: &str) -> Result<(), String> {
     if self.levels.opening.is_some() {
       log_warn!("%s", tr("log.level_busy"));
       return Err(tr("log.level_busy").to_string());
     }
-    let lib = if jak2 {
-      self.library_jak2.clone()
-    } else {
-      self.library.clone()
-    };
+    let lib = self.game_library(game).clone();
     let Some(entry) = lib.level(name).cloned() else {
       return Err(format!("no level '{name}' in the library"));
     };
+    let (game, other) = (game.to_string(), matches!(game, "jak1" | "jak2"));
     self.stop_placement();
-    let shown = if jak2 {
-      format!("jak2-{name}")
-    } else {
-      name.to_string()
-    };
+    let shown = document_level_name(&game, name);
     self.levels.opening = Some(shown.clone());
     // a level of the game: seen as the game draws it
     self.view.game_view = self.view.game_view_ready;
-    let data = if jak2 { None } else { self.game_data() };
-    let actors = self.load_actors && !jak2;
+    let data = if other { None } else { self.game_data() };
+    let actors = self.load_actors && !other;
     log_info!(tr("log.level_opening"), name);
     let label = strf!(tr("log.level_opening"), name);
     self.run_job(
@@ -736,10 +1191,10 @@ impl Editor {
           log_error!("%s: %s", &entry.background, e);
           return None;
         }
-        if jak2 {
-          // Jak II's: its decor, made Jak 3's, a level of its own
-          make_jak2_level(&mut s, 0, &entry.name);
-          s.settings.level = format!("jak2-{}", entry.name);
+        if other {
+          // Jak II's, Jak 1's: its decor, made Jak 3's, a level of its own
+          make_game_level(&mut s, 0, &entry.name, &game);
+          s.settings.level = document_level_name(&game, &entry.name);
           s.settings.source_group = s.settings.level.clone();
         }
         Some(s)
@@ -758,6 +1213,8 @@ impl Editor {
     };
     self.new_document();
     self.scene = loaded;
+    // a level made from it is for the game chosen last (Prefs::game)
+    self.scene.settings.game = crate::scene::level_game(&crate::prefs::Prefs::get().game);
     self.history.clear();
     self.saved_revision = self.history.revision();
     self.story_document_changed();
@@ -796,6 +1253,15 @@ impl Editor {
     }
     out.push(DocumentLevel {
       name: self.scene.settings.level.clone(),
+      shown: self.level_shown(0),
+      project: if !self.scene.settings.project.is_empty() {
+        self.scene.settings.project.clone()
+      } else if self.project_path.is_empty() {
+        String::new()
+      } else {
+        self.project_name()
+      },
+      replaces: self.scene.settings.replaces.clone(),
       ..Default::default()
     });
     let by_id: HashMap<u32, &Node> = self.scene.nodes.iter().map(|n| (n.id, n)).collect();
@@ -826,14 +1292,25 @@ impl Editor {
         let Some(name) = n.extras.get(key).and_then(Value::as_str) else {
           continue;
         };
+        let host = host_of(n);
+        // the levels a linked level holds: a part of it
+        if role == LevelRole::Added && host != 0 {
+          continue;
+        }
         out.push(DocumentLevel {
           name: name.to_string(),
           role,
           group: n.id,
-          host: if role == LevelRole::Added {
-            0
+          host: if role == LevelRole::Added { 0 } else { host },
+          project: if n.extras[super::assembly::K_LINK].is_string() {
+            name.to_string()
           } else {
-            host_of(n)
+            String::new()
+          },
+          replaces: if role == LevelRole::Added {
+            self.level_replaces(n.id)
+          } else {
+            String::new()
           },
           reference: role == LevelRole::Added
             && n
@@ -841,6 +1318,7 @@ impl Editor {
               .get("og_reference")
               .and_then(Value::as_bool)
               .unwrap_or(false),
+          shown: n.visible,
         });
       }
     }
@@ -861,7 +1339,7 @@ impl Editor {
     &mut self,
     level: &str,
     reference: bool,
-    jak2: bool,
+    game: &str,
   ) -> Result<(), String> {
     let fail = |key: &str| Err(tr_err(key, level));
     if !self.document_open() {
@@ -870,21 +1348,14 @@ impl Editor {
     if self.levels.adding.is_some() || self.levels.opening.is_some() {
       return fail("levels.add.busy");
     }
-    let lib = if jak2 {
-      self.library_jak2.clone()
-    } else {
-      self.library.clone()
-    };
+    let lib = self.game_library(game).clone();
     let Some(entry) = lib.level(level).cloned() else {
       return Err(format!("no level '{level}' in the library"));
     };
+    let (game, other) = (game.to_string(), matches!(game, "jak1" | "jak2"));
     // a level is in the document once; the reference of the level replaced may join a document
     // made from that very level
-    let name = if jak2 {
-      format!("jak2-{level}")
-    } else {
-      level.to_string()
-    };
+    let name = document_level_name(&game, level);
     let taken = self.document_levels().iter().any(|l| {
       l.name == name
         && l.role != LevelRole::Layer
@@ -895,8 +1366,8 @@ impl Editor {
     }
     self.stop_placement();
     self.levels.adding = Some((name.clone(), reference));
-    let data = if jak2 { None } else { self.game_data() };
-    let actors = self.load_actors && !jak2;
+    let data = if other { None } else { self.game_data() };
+    let actors = self.load_actors && !other;
     log_info!(tr("log.level_adding"), level);
     let label = strf!(tr("log.level_adding"), level);
     self.run_job(
@@ -911,14 +1382,119 @@ impl Editor {
             return None;
           }
         };
-        if jak2 {
-          make_jak2_level(&mut s, 0, &entry.name);
+        if other {
+          make_game_level(&mut s, 0, &entry.name, &game);
           let g = s.find_mut(group).unwrap();
           g.name = name.clone();
           g.extras["og_level"] = json!(name);
         }
         if reference {
           s.find_mut(group).unwrap().extras["og_reference"] = json!(true);
+        }
+        Some(s)
+      },
+      |ed, s| ed.level_added(s),
+    );
+    Ok(())
+  }
+
+  /// `list_projects`: the projects of <library>/projects as the Levels tab lists the game's
+  /// levels: `{levels: [{name, dgo, background, mtime, listed, in_document, project}]}`, `dgo` the
+  /// folder grouping some of them (projects/<group>/<name>/<name>.glb), `background` the project's
+  /// file, `project` the name of a project of levels (the Projects menu), "" for a level
+  pub fn list_projects(&self) -> Value {
+    let root = std::path::PathBuf::from(self.projects_root());
+    let mut found = Vec::new();
+    let dirs = |d: &std::path::Path| -> Vec<std::path::PathBuf> {
+      let mut v: Vec<_> = std::fs::read_dir(d)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .collect();
+      v.sort();
+      v
+    };
+    let name_of = |p: &std::path::Path| p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    for d in dirs(&root) {
+      // a project; a folder of projects (the levels of one world), the project linking them too
+      let glb = d.join(format!("{}.glb", name_of(&d)));
+      if glb.is_file() {
+        found.push((String::new(), glb));
+      }
+      for sub in dirs(&d) {
+        let glb = sub.join(format!("{}.glb", name_of(&sub)));
+        if glb.is_file() {
+          found.push((name_of(&d), glb));
+        }
+      }
+    }
+    let doc = self.document_levels();
+    let open = std::fs::canonicalize(&self.project_path).ok();
+    let levels: Vec<Value> = found
+      .into_iter()
+      .map(|(group, glb)| {
+        let name = glb.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        let state = if open.as_ref() == std::fs::canonicalize(&glb).ok().as_ref() {
+          "open"
+        } else if doc.iter().any(|d| d.name == name && d.role == LevelRole::Added) {
+          "added"
+        } else {
+          ""
+        };
+        json!({
+          "name": name, "dgo": group, "listed": true, "in_document": state,
+          "project": super::assembly::project_title(&glb),
+          "background": glb.to_string_lossy().replace('\\', "/"),
+          "mtime": crate::io::asset_library::file_mtime(&glb),
+        })
+      })
+      .collect();
+    json!({ "levels": levels })
+  }
+
+  /// A project of the library linked into the document (`add_project {path}`), as a level of the
+  /// game is added: under a group of its name (og_level, og_project: editor/assembly.rs), never
+  /// exported with the document; saving the document writes it back into its own project. On a
+  /// worker thread, undoable.
+  pub fn add_project_to_document(&mut self, path: &str) -> Result<(), String> {
+    let name = std::path::Path::new(path)
+      .file_stem()
+      .unwrap_or_default()
+      .to_string_lossy()
+      .into_owned();
+    let fail = |key: &str| Err(tr_err(key, &name));
+    if !self.document_open() {
+      return fail("levels.add.no_document");
+    }
+    if self.levels.adding.is_some() || self.levels.opening.is_some() {
+      return fail("levels.add.busy");
+    }
+    let same = |a: &str| std::fs::canonicalize(a).ok() == std::fs::canonicalize(path).ok();
+    if same(&self.project_path) || self.level_in_document(&name) {
+      return fail("levels.add.already");
+    }
+    self.stop_placement();
+    self.levels.adding = Some((name.clone(), false));
+    log_info!(tr("log.level_adding"), &name);
+    let label = strf!(tr("log.level_adding"), &name);
+    let library = self.library_dir();
+    let link = super::assembly::link_to(&library, path);
+    self.run_job(
+      "add_level",
+      label,
+      move || {
+        let mut s = Scene::new();
+        let group = s.add(Node {
+          name: name.clone(),
+          kind: NodeKind::Group,
+          extras: json!({ "og_level": name, "og_project": link }),
+          ..Default::default()
+        });
+        if let Err(e) = super::assembly::read_linked_level(&mut s, group, &library) {
+          log_error!("%s: %s", &link, &e);
+          return None;
         }
         Some(s)
       },
@@ -1031,6 +1607,36 @@ impl Editor {
       })
       .map(|n| n.id)
       .collect()
+  }
+
+  /// A level of the document shown in the view or not (`group` 0: the level opened, all its
+  pub fn level_shown(&self, group: u32) -> bool {
+    self
+      .document_level_roots(group)
+      .iter()
+      .any(|&id| self.scene.find(id).is_some_and(|n| n.visible))
+  }
+
+  /// `set_level_shown {group, visible}`: a level of the document shown or hidden in the view, the
+  /// level opened too (`group` 0: its elements), one undo step (undo.visibility)
+  pub fn set_level_shown(&mut self, group: u32, visible: bool) {
+    let roots = self.document_level_roots(group);
+    if roots.is_empty() {
+      return;
+    }
+    let mut c = NodeChange::new(&self.scene);
+    for &id in &roots {
+      c.save(&self.scene, id);
+    }
+    for &id in &roots {
+      if let Some(n) = self.scene.find_mut(id) {
+        n.visible = visible;
+      }
+    }
+    self.scene.begin_frame();
+    self
+      .history
+      .push(c.commit(&self.scene, tr("undo.visibility"), None));
   }
 
   /// the root elements of the document's own level
@@ -1588,4 +2194,282 @@ pub(crate) fn story_view_from(base: &StoryView, args: &Value) -> StoryView {
     }
   }
   v
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use crate::scene::{Material, Primitive, Texture};
+
+  #[test]
+  fn jak1_surfaces_become_jak3s() {
+    // stone, Jak 1's material 0, is Jak 3's 23; ground
+    assert_eq!(jak1_pat_to_jak3(0), 23 << 10);
+    // a wooden wall, noedge, no line of sight, deadly
+    let jak1 = 1 << 2 | 1 << 3 | 6 << 6 | 1 << 12 | 1 << 14;
+    assert_eq!(
+      jak1_pat_to_jak3(jak1),
+      1 << 2 | 1 << 7 | 6 << 10 | 1 << 16 | 1 << 18
+    );
+  }
+
+  #[test]
+  fn jak1_props_as_their_game_draws_them() {
+    // the spring pads: solid, throwing Jak 11 m up; the elevator walked on
+    let pad = jak1_prop_decor("springbox", &Value::Null);
+    assert_eq!(pad["collision"]["kind"], "box");
+    assert_eq!(pad["bounce"]["height"], 11.0);
+    assert_eq!(
+      jak1_prop_decor("jungle-elevator", &Value::Null)["collision"]["kind"],
+      "shape"
+    );
+    // the beach's buckets (a crate of Jak 1's code): kept, solid
+    assert!(!JAK1_NOT_DECOR.contains(&"bucket"));
+    assert_eq!(jak1_prop_decor("bucket", &Value::Null)["collision"]["kind"], "box");
+    // the crates kept, breaking as their crate-type allows, a scout fly an orb
+    assert!(!JAK1_NOT_DECOR.contains(&"crate"));
+    let iron = jak1_prop_decor("crate", &json!({"crate-type": "'iron", "eco-info": [8, 65611]}));
+    assert_eq!(iron["collision"]["kind"], "box");
+    assert_eq!(iron["break"]["strength"], "iron");
+    assert_eq!(iron["break"]["contents"], "orbs");
+    // a periscope is its base and its mirror
+    let parts = JAK1_PROP_MODELS
+      .iter()
+      .find(|(t, _)| *t == "periscope")
+      .unwrap()
+      .1;
+    assert_eq!(parts, ["periscope-base", "periscope-mirror"]);
+  }
+
+  #[test]
+  fn games_named_in_calls_and_documents() {
+    assert_eq!(game_of(&json!({"game": "jak1"})), "jak1");
+    assert_eq!(game_of(&json!({"jak2": true})), "jak2");
+    assert_eq!(game_of(&json!({"game": "jak3", "jak2": true})), "");
+    assert_eq!(document_level_name("jak1", "jungle"), "jak1-jungle");
+    assert_eq!(document_level_name("", "ctyport"), "ctyport");
+    assert_eq!(split_document_level("jak1-jungle"), ("jak1", "jungle"));
+    assert_eq!(split_document_level("jak2-ctyport"), ("jak2", "ctyport"));
+    assert_eq!(split_document_level("ctyport"), ("", "ctyport"));
+  }
+
+  #[test]
+  fn a_jak1_level_is_made_jak3_decor() {
+    let mut s = Scene::new();
+    s.textures.push(Texture {
+      name: "jng-grass".into(),
+      ..Default::default()
+    });
+    s.materials.push(Material {
+      name: "jng-grass".into(),
+      ..Default::default()
+    });
+    let group = |s: &mut Scene, name: &str| {
+      s.add(Node {
+        name: name.into(),
+        kind: NodeKind::Group,
+        ..Default::default()
+      })
+    };
+    let tfrag = group(&mut s, "jungle-tfrag-0");
+    let piece = s.add(Node {
+      name: "piece".into(),
+      kind: NodeKind::Render,
+      parent: tfrag,
+      mesh: Some(Arc::new(Mesh::new())),
+      ..Default::default()
+    });
+    let collision = group(&mut s, "jungle-collision");
+    let mut m = Mesh::new();
+    m.prims.push(Primitive {
+      pos: vec![Vec3::new(0.0, 0.0, 0.0); 3],
+      idx: vec![0, 1, 2],
+      tri_pat: vec![7 << 6], // grass ground
+      ..Default::default()
+    });
+    let surface = s.add(Node {
+      name: "jungle-collision-000001c0".into(),
+      kind: NodeKind::Collision,
+      parent: collision,
+      mesh: Some(Arc::new(m)),
+      ..Default::default()
+    });
+    let actors = group(&mut s, "jungle-actors");
+    let babak = s.add(Node {
+      name: "babak-1".into(),
+      kind: NodeKind::Actor,
+      parent: actors,
+      ..Default::default()
+    });
+
+    make_game_level(&mut s, 0, "jungle", "jak1");
+    assert_eq!(s.textures[0].name, "jak1-jng-grass");
+    assert_eq!(s.materials[0].name, "jak1-jng-grass");
+    assert!(s.find(babak).is_none());
+    let name = |id: u32, s: &Scene| s.find(id).unwrap().name.clone();
+    assert_eq!(name(tfrag, &s), "jak1-jungle-tfrag-0");
+    assert_eq!(name(collision, &s), "jak1-jungle-collision");
+    assert_eq!(name(actors, &s), "jak1-jungle-actors");
+    assert_eq!(
+      s.find(piece).unwrap().extras["og_import"],
+      json!({"game": "jak1", "level": "jungle"})
+    );
+    let pats = &s.find(surface).unwrap().mesh.as_ref().unwrap().prims[0].tri_pat;
+    assert_eq!(pats, &vec![7 << 10]);
+  }
+
+  /// Jak 1's jungle from the user's library (library/jak1, extracted), opened as open_level with
+  /// game "jak1" does, then exported for Jak 3 with its collision
+  #[test]
+  #[ignore]
+  fn real_jak1_jungle() {
+    use crate::io::game_export::{LevelExportOptions, read_original};
+    use crate::math::{cross, normalize};
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../library/jak1");
+    let mut lib = AssetLibrary::default();
+    if lib.scan(root.to_str().unwrap()).is_err() {
+      eprintln!("skipped: no library/jak1");
+      return;
+    }
+    let mut ed = Editor::new();
+    ed.write_prefs = false;
+    ed.library_jak1 = Arc::new(lib);
+    eprintln!("jak 1: {} levels", ed.library_jak1.levels().len());
+    assert_eq!(
+      ed.list_levels("jak1")["levels"].as_array().unwrap().len(),
+      ed.library_jak1.levels().len()
+    );
+    ed.call("open_level", &json!({"name": "jungle", "game": "jak1"}))
+      .unwrap();
+    let s = &ed.scene;
+    assert_eq!(s.settings.level, "jak1-jungle");
+    let count = |k: NodeKind| s.nodes.iter().filter(|n| n.kind == k).count();
+    let collision: Vec<&Node> = s
+      .nodes
+      .iter()
+      .filter(|n| n.kind == NodeKind::Collision)
+      .collect();
+    let mut pats: BTreeMap<u32, usize> = BTreeMap::new();
+    for n in &collision {
+      for p in &n.mesh.as_ref().unwrap().prims {
+        for &pat in &p.tri_pat {
+          *pats.entry(pat).or_default() += 1;
+        }
+      }
+    }
+    eprintln!(
+      "jak1-jungle: {} nodes ({} render, {} collision, {} actors), {} textures, {} materials, \
+       {} collision triangles in {} surfaces",
+      s.nodes.len(),
+      count(NodeKind::Render),
+      collision.len(),
+      count(NodeKind::Actor),
+      s.textures.len(),
+      s.materials.len(),
+      pats.values().sum::<usize>(),
+      pats.len()
+    );
+    assert_eq!(count(NodeKind::Actor), 0);
+    assert!(s.textures.iter().all(|t| t.name.starts_with("jak1-")));
+    assert!(s.materials.iter().all(|m| m.name.starts_with("jak1-")));
+    assert!(s.nodes.iter().any(|n| n.name == "jak1-jungle-collision"));
+    // the surfaces as the extraction has them (Jak 1's bits), as the document has them (Jak 3's)
+    let original = read_original(std::path::Path::new(
+      &ed.library_jak1.level("jungle").unwrap().background,
+    ))
+    .unwrap();
+    let mut raw = BTreeSet::new();
+    for n in original
+      .nodes
+      .iter()
+      .filter(|n| n.kind == NodeKind::Collision)
+    {
+      raw.extend(
+        n.mesh
+          .as_ref()
+          .unwrap()
+          .prims
+          .iter()
+          .flat_map(|p| p.tri_pat.clone()),
+      );
+    }
+    let converted: BTreeSet<u32> = raw.iter().map(|&p| jak1_pat_to_jak3(p)).collect();
+    assert_eq!(converted, pats.keys().copied().collect());
+    for &p in raw.iter().take(12) {
+      let q = jak1_pat_to_jak3(p);
+      eprintln!(
+        "  jak1 {p:#07x} (mode {} material {} event {}) -> jak3 {q:#08x} (mode {} material {} \
+         event {}): {} triangles",
+        (p >> 3) & 7,
+        (p >> 6) & 63,
+        (p >> 14) & 63,
+        (q >> 7) & 7,
+        (q >> 10) & 63,
+        (q >> 18) & 63,
+        pats[&q]
+      );
+    }
+    let ground = pats
+      .iter()
+      .filter(|(p, _)| (*p >> 7) & 7 == 0)
+      .map(|(_, n)| n)
+      .sum::<usize>();
+    eprintln!("  ground triangles: {ground}");
+    assert!(ground > 0);
+    // by mode: how many of its triangles face up (normal y > 0.7, a floor Jak stands on)
+    let mut by_mode = [(0usize, 0usize); 8];
+    for n in &collision {
+      for p in &n.mesh.as_ref().unwrap().prims {
+        for (t, tri) in p.idx.chunks_exact(3).enumerate() {
+          let [a, b, c] = [0, 1, 2].map(|k| p.pos[tri[k] as usize]);
+          let up = normalize(cross(b - a, c - a)).y.abs() > 0.7;
+          let m = &mut by_mode[((p.tri_pat[t] >> 7) & 7) as usize];
+          m.0 += 1;
+          m.1 += up as usize;
+        }
+      }
+    }
+    for (mode, (all, up)) in by_mode.iter().enumerate().filter(|(_, m)| m.0 > 0) {
+      eprintln!("  mode {mode}: {all} triangles, {up} facing up");
+    }
+
+    // exported for Jak 3: its collision kept, the original read from Jak 1's library
+    let out = crate::io::test_library::temp_dir("jak1-jungle-export");
+    let o = LevelExportOptions {
+      name: "my-jungle".into(),
+      nickname: "myj".into(),
+      iso_name: "MYJUNGLE".into(),
+      folder: out.to_string_lossy().replace('\\', "/"),
+      ..Default::default()
+    };
+    let work = ed.export_work(o).unwrap();
+    let (r, _, read) = work();
+    assert!(read.iter().any(|(l, _)| l == "jak1-jungle"));
+    let r = r.unwrap();
+    eprintln!(
+      "  exported: {} meshes, {} triangles, {} collision triangles, {} notes",
+      r.meshes,
+      r.triangles,
+      r.collision_triangles,
+      r.notes.len()
+    );
+    for n in r.notes.iter().take(10) {
+      eprintln!("    {n:?}");
+    }
+    assert!(r.collision_triangles > 0);
+
+    // added to a new level of Jak 3, under its group named as the document has it
+    ed.new_level();
+    ed.call("add_level", &json!({"name": "jungle", "game": "jak1"}))
+      .unwrap();
+    assert!(ed.level_in_document("jak1-jungle"));
+    let listed = ed.list_levels("jak1");
+    let jungle = listed["levels"]
+      .as_array()
+      .unwrap()
+      .iter()
+      .find(|l| l["name"] == "jungle")
+      .unwrap();
+    assert_eq!(jungle["in_document"], "added");
+  }
 }

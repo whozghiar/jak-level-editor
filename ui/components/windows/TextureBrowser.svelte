@@ -4,44 +4,6 @@
   let texGame = $state("");
   let texLevel = $state("");
   let texFilter = $state("");
-
-  // the pictures of the textures, read once (a few at a time: the palette reads a level's file
-  // for all its textures)
-  const images = new Map<string, Promise<string | null>>();
-  let running = 0;
-  const waiting: (() => void)[] = [];
-  async function slot<T>(work: () => Promise<T>): Promise<T> {
-    if (running >= 6) await new Promise<void>((r) => waiting.push(r));
-    running++;
-    try {
-      return await work();
-    } finally {
-      running--;
-      waiting.shift()?.();
-    }
-  }
-  function image(path: string, key: string): Promise<string | null> {
-    let p = images.get(key);
-    if (!p) {
-      p = slot(async () => {
-        try {
-          const t = parseTexture(await fetchBytes(path));
-          const c = document.createElement("canvas");
-          [c.width, c.height] = [t.width, t.height];
-          const ctx = c.getContext("2d")!;
-          const img = ctx.createImageData(t.width, t.height);
-          img.data.set(t.rgba);
-          ctx.putImageData(img, 0, 0);
-          return c.toDataURL();
-        } catch {
-          images.delete(key); // asked again later
-          return null;
-        }
-      });
-      images.set(key, p);
-    }
-    return p;
-  }
 </script>
 
 <script lang="ts">
@@ -53,8 +15,7 @@
   import { engine } from "../../lib/engine.svelte";
   import { t } from "../../lib/i18n";
   import { call } from "../../lib/rpc";
-  import { fetchBytes } from "../../render/engine";
-  import { parseTexture } from "../../render/protocol";
+  import { textureImage as image } from "../../lib/texture_images";
   import { check, input, muted } from "../common/classes";
   import Dropdown from "../common/Dropdown.svelte";
   import Tip from "../common/Tip.svelte";

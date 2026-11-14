@@ -59,7 +59,8 @@ struct Layout {
 
 fn layout(game: &str) -> Layout {
   match game {
-    "jak2" => Layout {
+    // Jak 1's art-element is Jak II's (art-h.gc): 32 bytes, the skeleton's joints after it
+    "jak1" | "jak2" => Layout {
       master: 32,
       blend: 40,
       frames: 44,

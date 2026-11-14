@@ -48,7 +48,7 @@ fn placing_and_prefabs() {
   assert!(write_library(&root));
   let mut ed = editor(&root);
   ed.placing.prefab_dir_override = tmp.join("prefabs").to_string_lossy().into();
-  ed.load_level("lev", false).unwrap();
+  ed.load_level("lev", "").unwrap();
 
   // where it goes: the surface, else the ground plane, else 15 m along the ray; snapped, turned
   ed.call("start_shape_placement", &json!({"preset": "box"}))
@@ -153,14 +153,15 @@ fn placing_and_prefabs() {
   let listed = ed.call("prefabs", &Value::Null).unwrap();
   assert_eq!(listed["mine"][0]["name"], "Rocks_crate");
 
-  // placed twice: its own group each time, named after it, the meshes shared
+  // placed twice, far from any decor (more than 64 m: their own light kept): its own group each
+  // time, named after it, the meshes shared
   ed.call(
     "start_prefab_placement",
     &json!({"path": path, "name": "Rocks_crate"}),
   )
   .unwrap();
-  let a = ed.place_at(&Mat4::translate(Vec3::new(100.0, 5.0, 0.0)));
-  let b = ed.place_at(&Mat4::translate(Vec3::new(200.0, 5.0, 0.0)));
+  let a = ed.place_at(&Mat4::translate(Vec3::new(500.0, 5.0, 0.0)));
+  let b = ed.place_at(&Mat4::translate(Vec3::new(700.0, 5.0, 0.0)));
   assert_eq!((a.len(), b.len()), (2, 2));
   let (ga, gb) = (ed.group_of(a[0]), ed.group_of(b[0]));
   let info = ed.group_info(gb).unwrap();
@@ -277,11 +278,24 @@ fn catalog_of_the_real_library() {
     .map(|t| list(&mut ed, json!({"tab": t}))["total"].as_u64().unwrap())
     .sum();
   let models = list(&mut ed, json!({"tab": "models"}));
+  // the game's: the user's own models (library/models/, listed first) left out
+  let mine = models["levels"]
+    .as_array()
+    .is_some_and(|l| l.iter().any(|v| v == crate::io::user_models::MY_MODELS))
+    .then(|| {
+      list(
+        &mut ed,
+        json!({"tab": "models", "level": crate::io::user_models::MY_MODELS}),
+      )["count"]
+        .as_u64()
+    })
+    .flatten()
+    .unwrap_or(0);
   let decor = list(&mut ed, json!({"tab": "decor", "limit": 10}));
   assert_eq!(
     (
       objects,
-      models["total"].as_u64(),
+      models["total"].as_u64().map(|t| t - mine),
       decor["total"].as_u64(),
       decor["items"].as_array().map(Vec::len)
     ),
@@ -324,41 +338,103 @@ fn catalog_of_the_real_library() {
   }
 }
 
+/// a .glb with only a header and its JSON (enough to be listed)
+fn glb_with(path: &std::path::Path, json: &Value) {
+  let mut j = serde_json::to_vec(json).unwrap();
+  while j.len() % 4 != 0 {
+    j.push(b' ');
+  }
+  let mut out = b"glTF".to_vec();
+  out.extend(2u32.to_le_bytes());
+  out.extend(((20 + j.len()) as u32).to_le_bytes());
+  out.extend((j.len() as u32).to_le_bytes());
+  out.extend(b"JSON");
+  out.extend(j);
+  std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+  std::fs::write(path, out).unwrap();
+}
+
 #[test]
-fn game_prefabs_of_the_real_library() {
-  let Some(root) = real_library() else {
-    eprintln!("skipped: no library/jak3/library.json");
-    return;
-  };
-  let tmp = temp_dir("editor-game-prefabs");
-  let mut ed = editor(&root);
+fn the_three_kinds_of_prefabs() {
+  let tmp = temp_dir("editor-prefab-kinds");
+  let mut ed = Editor::new();
   ed.placing.prefab_dir_override = tmp.to_string_lossy().into();
+  let asset = |meta: Value| json!({"asset": {"version": "2.0", "extras": {"jle_prefab": meta}}});
+  // the user's own, a game's (it says what it is), a custom one, one of each without a word
+  glb_with(
+    &tmp.join("My_stall.glb"),
+    &json!({"asset": {"version": "2.0"}}),
+  );
+  glb_with(
+    &tmp.join("game/jak2/ctyslumc/slums-stilt-house-1.glb"),
+    &asset(
+      json!({"kind": "game", "name": "Slums stilt house 1", "game": "jak2", "level": "ctyslumc",
+      "type": "house", "description": "A house on stilts"}),
+    ),
+  );
+  glb_with(
+    &tmp.join("game/jak3/ctyinda/vent.glb"),
+    &json!({"asset": {"version": "2.0"}}),
+  );
+  glb_with(
+    &tmp.join("custom/prefab-j3-ctyind-wall.glb"),
+    &asset(
+      json!({"kind": "custom", "name": "prefab-j3-ctyind-wall", "game": "jak3", "level": "ctyinda",
+      "zone": "j3-ctyind", "description": "A wall"}),
+    ),
+  );
+  glb_with(
+    &tmp.join("custom/prefab-j2-ctyslum-hut.glb"),
+    &json!({"asset": {"version": "2.0"}}),
+  );
   ed.refresh_prefabs();
-  let listed = ed.call("prefabs", &Value::Null).unwrap();
-  let game = listed["game"].as_array().unwrap().clone();
-  assert!(game.len() >= 143 && game.iter().all(|p| p["made"] == false));
-  // clicked before it is made: made with its level's (each level read once), then placed
-  let p = game.iter().find(|p| p["level"] == "onintent").unwrap();
-  let r = ed
-    .call(
-      "start_prefab_placement",
-      &json!({"path": p["path"], "name": p["name"]}),
-    )
-    .unwrap();
-  assert_eq!(r["waiting"], true);
-  poll_until(&mut ed, |ed| ed.catalog.game_prefab_runs > 0);
-  let after = ed.call("prefabs", &Value::Null).unwrap();
-  let made: Vec<&Value> = after["game"]
+  let l = ed.call("prefabs", &Value::Null).unwrap();
+  let names = |k: &str| -> Vec<String> {
+    l[k]
+      .as_array()
+      .unwrap()
+      .iter()
+      .map(|p| p["name"].as_str().unwrap().to_string())
+      .collect()
+  };
+  assert_eq!(names("mine"), ["My_stall"]);
+  assert_eq!(names("game"), ["vent", "Slums stilt house 1"]);
+  let house = &l["game"][1];
+  assert_eq!(
+    (
+      house["game"].as_str(),
+      house["level"].as_str(),
+      house["category"].as_str()
+    ),
+    (Some("jak2"), Some("ctyslumc"), Some("house"))
+  );
+  // without a word: its game and level from its folders, its type "misc"; Jak 3 is ""
+  let vent = &l["game"][0];
+  assert_eq!(
+    (
+      vent["game"].as_str(),
+      vent["level"].as_str(),
+      vent["category"].as_str()
+    ),
+    (Some(""), Some("ctyinda"), Some("misc"))
+  );
+  assert_eq!(l["jak2"], true);
+  // custom ones by zone: from their extras, else from their name
+  let zones: Vec<&str> = l["custom"]
     .as_array()
     .unwrap()
     .iter()
-    .filter(|p| p["made"] == true)
+    .map(|p| p["category"].as_str().unwrap())
     .collect();
+  assert_eq!(zones, ["j3-ctyind", "j2-ctyslum"]);
+  // placed by name from any of the three
   assert!(
-    !made.is_empty()
-      && made.iter().all(|p| p["level"] == "onintent")
-      && ed.tool == ToolMode::Place
-      && ed.placement().path == p["path"].as_str().unwrap()
+    ed.call(
+      "start_prefab_placement",
+      &json!({"path": house["path"], "name": house["name"]})
+    )
+    .is_ok()
   );
+  assert_eq!(ed.tool, ToolMode::Place);
   let _ = std::fs::remove_dir_all(&tmp);
 }

@@ -1,7 +1,7 @@
 <script lang="ts" generics="T">
   // A grid of pictures with their names (thumbnail_grid in panels.cpp): the rows out of the view are
   // not made (the catalog has thousands of cells). It takes the room left, else `height`; back to
-  // its top when `reset` changes (another list).
+  // its top when `reset` changes value (another list).
   import type { Snippet } from "svelte";
 
   let {
@@ -35,9 +35,15 @@
   );
   const shown = $derived(items.slice(first * perRow, last * perRow));
 
+  // compared by value: the callers give a new array at each of their changes (a placement started,
+  // an element selected), the list being the same; only another list goes back to the top
+  let lastReset: string | null = null;
   $effect(() => {
-    void reset;
-    if (box) box.scrollTop = top = 0;
+    const k = JSON.stringify(reset ?? null);
+    if (k === lastReset) return;
+    const first = lastReset === null;
+    lastReset = k;
+    if (box && !first) box.scrollTop = top = 0;
   });
 </script>
 

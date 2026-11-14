@@ -91,16 +91,26 @@ export function handleShortcut(e: KeyboardEvent): void {
     call(tool === "topology" ? "stop_topology" : "start_topology");
   else if (!ctrl && k === "c")
     call(tool === "collision" ? "stop_collision_tool" : "start_collision_tool");
+  else if (!ctrl && k === "x")
+    call(tool === "erase" ? "stop_eraser" : "start_eraser");
   else if (tool === "place" && !ctrl && k === "r")
     call("turn_placement", { degrees: shift ? -45 : 45 });
-  else if (k === "delete")
+  else if (tool === "build" && !ctrl && k === "r")
+    call("build_turn", { degrees: shift ? -90 : 90 });
+  else if (
+    tool === "place" &&
+    !ctrl &&
+    k === "v" &&
+    s.placement?.kind === "prefab"
+  )
     call(
-      tool === "topology"
-        ? "topology_delete"
-        : tool === "collision"
-          ? "collision_delete"
-          : "delete_selection",
+      "vary_placement",
+      shift
+        ? { mirror: !s.placement?.mirror }
+        : { variant: ((s.placement?.variant as number) ?? 0) + 1 },
     );
+  else if (k === "delete" && tool !== "topology")
+    call(tool === "collision" ? "collision_delete" : "delete_selection");
   else if (!ctrl && k === "f") frameView("selection");
   else if (k === "home") frameView("all");
   else if (!ctrl && k === "w") call("set_gizmo", { mode: "translate" });

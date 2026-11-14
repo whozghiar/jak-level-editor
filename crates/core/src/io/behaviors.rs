@@ -4,11 +4,16 @@
 //! level deriving the object's own type, whose methods or states hold the choice, since OpenGOAL's
 //! level builder cannot write the game's scripts (pair res lumps).
 //!
-//!   og_behavior.open      a door (com-airlock and its subtypes): "approach" (the default),
+//!   og_behavior.open      a door (com-airlock and its subtypes, and the fortress's gate: the gun
+//!                         course's gungame-door, the fort-entry-gate of Jak II): "approach" (the default),
 //!                         "locked", "always", "when" (once `when` holds); "distance": meters
 //!                         Jak opens it from (0: the game's); "loads": a level (the rooms of a
 //!                         house, a level of their own) loaded and shown when Jak comes to the
-//!                         door, kept with the levels wanted already: the door opens once it is
+//!                         door, in place of the levels Jak is not in (its own and the aliases kept): the door opens once it is
+//!   og_behavior.partner   a door of an airlock (set by the export: the doors of its other end, 12
+//!                         to 50 m away, by name, space separated): it opens only once they are
+//!                         shut, the levels behind loading meanwhile (Jak never runs out of the
+//!                         airlock before they are there)
 //!   og_behavior.active    a bouncer (board vents, jump pads, awnings): when it throws Jak up
 //!   og_behavior.leave     an elevator: when it leaves once ridden
 //!   og_behavior.present   any object: whether it is there, checked when the level loads
@@ -36,7 +41,7 @@ pub fn behavior_kind(data: Option<&GameData>, etype: &str) -> BehaviorKind {
   let Some(data) = data else {
     return BehaviorKind::Other;
   };
-  if data.derives_from(etype, "com-airlock") {
+  if data.derives_from(etype, "com-airlock") || data.derives_from(etype, "gungame-door") {
     BehaviorKind::Door
   } else if data.derives_from(etype, "bouncer") {
     BehaviorKind::Bouncer
@@ -86,6 +91,9 @@ fn level_symbol(s: &str) -> String {
 
 // what the game's own doors test before opening (airlock.gc): no cutscene, Jak not grabbed
 const K_DOOR_FREE: &str = "(not (or (scene-player?) (focus-test? *target* grabbed)))";
+
+/// meters from the fortress's gate Jak opens it from (the game's airlocks open from about as far)
+const K_GATE_DISTANCE: f64 = 14.0;
 
 /// "always", "never", "task", "pressed", "gone"
 pub fn condition_name(k: ConditionKind) -> &'static str {
@@ -210,7 +218,46 @@ pub fn behavior_code(
     );
   }
 
-  if kind == BehaviorKind::Door {
+  // the fortress's gate (gungame-door): the gun course's train opens it; elsewhere Jak coming does,
+  // and it stays open (its own close test waits for the train)
+  let gate =
+    kind == BehaviorKind::Door && data.is_some_and(|d| d.derives_from(etype, "gungame-door"));
+  if gate {
+    let open = field("open").as_str().unwrap_or("approach");
+    let when = condition_of(field("when"), Condition::default());
+    let locked = open == "locked" || (open == "when" && when.kind == ConditionKind::Never);
+    if !locked {
+      let d = match field("distance").as_f64() {
+        _ if open == "always" => 1000.0,
+        Some(v) if v > 0.0 => v,
+        _ => K_GATE_DISTANCE,
+      };
+      let test = if open == "when" && when.kind != ConditionKind::Always {
+        format!("(and {K_DOOR_FREE} {})", condition_script(&when))
+      } else {
+        K_DOOR_FREE.to_string()
+      };
+      let _ = write!(
+        body,
+        "(defstate idle ({ty})
+  :virtual #t
+  :trans (behavior ()
+    ;; Jak near it: it opens, and stays open
+    (when (and *target*
+               (< (vector-vector-xz-distance (target-pos 0) (-> self root trans)) (meters {d:.2}))
+               (script-eval '{test})
+               )
+      (go-virtual open)
+      )
+    )
+  )
+
+"
+      );
+    }
+  }
+
+  if kind == BehaviorKind::Door && !gate {
     let open = field("open").as_str().unwrap_or("approach");
     let when = condition_of(field("when"), Condition::default());
     let distance = field("distance").as_f64().unwrap_or(0.0);
@@ -220,12 +267,28 @@ pub fn behavior_code(
     // every door that opens says that the levels behind it are there, or loads the one behind it
     // (the rooms of a house, a level of their own) as the game's own doors do (the gun course's in
     // the port: want-load when Jak comes, opened once it is loaded, shown on entering)
+    // a door of an airlock asks for them while Jak waits in front of it too (the doors of the
+    // other end closing first: he stands still by then); another door when he walks to it
+    let toward = if field("partner").is_string() { 1 } else { -1 };
     if !locked && !loads.is_empty() {
       let _ = write!(
         body,
         "(defmethod destination-loaded? ((this {ty}) (arg0 symbol))
-  ;; Jak at the door (asked without a status): {loads} wanted with the levels wanted already, and shown
-  (when (not arg0)
+  ;; Jak coming to the door (asked without a status): {loads} wanted in place of the levels he is
+  ;; not in (the game's memory holds the city's center and two districts), the door's own level and
+  ;; the layers of a level (alias: ctywide-ff...) kept; then shown. Jak walking away from it (back
+  ;; from {loads}, a zone loading his way) or standing (pushing a wall) leaves the levels as they are
+  (when (and (not arg0)
+             *target*
+             (< (vector-dot (-> *target* control transv)
+                            (vector-normalize!
+                              (vector-! (new 'stack-no-clear 'vector) (target-pos 0) (-> this root trans))
+                              1.0
+                              )
+                            )
+                (meters {toward})
+                )
+             )
     (let ((have #f))
       (dotimes (i 10)
         (if (= (-> *load-state* want i name) '{loads})
@@ -235,14 +298,24 @@ pub fn behavior_code(
       (when (not have)
         (let ((names (new 'static 'boxed-array :type symbol :length 10 :allocated-length 10))
               (n 0)
+              (inside (level-get-target-inside *level*))
               )
           (dotimes (i 10)
             (set! (-> names i) #f)
             )
           (dotimes (i 10)
-            (when (-> *load-state* want i name)
-              (set! (-> names n) (-> *load-state* want i name))
-              (+! n 1)
+            (let* ((lev (-> *load-state* want i name))
+                   (info (if lev (lookup-level-info lev)))
+                   )
+              (when (and lev
+                         (or (= lev (-> this level name))
+                             (and inside (= lev (-> inside name)))
+                             (and info (= (-> info memory-mode) (level-memory-mode alias)))
+                             )
+                         )
+                (set! (-> names n) lev)
+                (+! n 1)
+                )
               )
             )
           (when (< n 10)
@@ -254,7 +327,8 @@ pub fn behavior_code(
       )
     (dotimes (i 10)
       (if (and (= (-> *load-state* want i name) '{loads}) (not (-> *load-state* want i display?)))
-          (want-display-level *load-state* '{loads} 'display)
+          ;; shown once loaded, Jak never kept waiting for it (the door waits, closed)
+          (want-display-level *load-state* '{loads} 'display-no-wait)
           )
       )
     )
@@ -267,6 +341,42 @@ pub fn behavior_code(
       let _ = write!(
         body,
         "(defmethod destination-loaded? ((this {ty}) (arg0 symbol))\n  #t\n  )\n\n"
+      );
+    }
+    // an airlock: open only while Jak is nearer its end than the other one, and the doors of the
+    // other end are shut (open? turns false once fully closed)
+    if !locked && let Some(others) = field("partner").as_str() {
+      let tests: Vec<String> = others
+        .split_whitespace()
+        .map(|o| {
+          format!(
+            "(let ((p (the-as process-drawable (process-by-ename \"{o}\"))))
+         (or (not p)
+             (and (not (send-event p 'open?))
+                  (or (not *target*)
+                      (< (vector-vector-xz-distance (target-pos 0) (-> this root trans))
+                         (vector-vector-xz-distance (target-pos 0) (-> p root trans))
+                         )
+                      )
+                  )
+             )
+         )"
+          )
+        })
+        .collect();
+      let _ = write!(
+        body,
+        "(defmethod want-cross-airlock? ((this {ty}))
+  ;; Jak nearer this end of the airlock than the other ({others}), whose doors are shut: one end
+  ;; open at a time, the levels behind loading meanwhile
+  (and (call-parent-method this)
+       {}
+       )
+  )
+
+",
+        tests.join("
+       ")
       );
     }
     if !locked {
@@ -401,8 +511,26 @@ mod tests {
       "lv-crate",
     );
     let plain = code("crate", json!({}), "lv-crate");
-    // a door loading the rooms behind it (a level of their own): wanted with the others, shown,
-    // the door waiting for it (no "#t")
+    // the outer door of an airlock: shut while the inner one is not
+    let outer = code(
+      "com-airlock-outer",
+      json!({"open": "approach", "partner": "com-airlock-inner-1"}),
+      "lv-outer",
+    );
+    assert!(
+      has(
+        &outer,
+        &[
+          "(defmethod want-cross-airlock? ((this lv-outer))",
+          "(process-by-ename \"com-airlock-inner-1\")",
+          "(send-event p 'open?)",
+          "(vector-vector-xz-distance (target-pos 0) (-> p root trans))",
+        ]
+      ),
+      "{outer}"
+    );
+    // a door loading the rooms behind it (a level of their own): wanted with the others while Jak
+    // comes towards it, shown, the door waiting for it (no "#t")
     let rooms = code(
       "hip-door-a",
       json!({"open": "approach", "loads": "My Rooms!"}),
@@ -412,8 +540,10 @@ mod tests {
       &rooms,
       &[
         "(set! (-> this level-name) '(quote (myrooms)))",
+        "(vector-dot (-> *target* control transv)",
+        "(meters -1)",
         "(want-levels *load-state* (-> names data))",
-        "(want-display-level *load-state* 'myrooms 'display)",
+        "(want-display-level *load-state* 'myrooms 'display-no-wait)",
         "(call-parent-method this arg0)",
       ],
     ) && !rooms.contains("  #t\n");
@@ -477,6 +607,19 @@ mod tests {
       ]
     ));
     assert!(plain.is_empty());
+    // the fortress's gate opens when Jak comes (the gun course's train opened it), and not locked
+    let gate = code("gungame-door", json!({}), "lv-gate");
+    assert!(has(
+      &gate,
+      &[
+        "(deftype lv-gate (gungame-door) ())",
+        "(defstate idle (lv-gate)",
+        "(meters 14.00)",
+        "(go-virtual open)"
+      ]
+    ));
+    assert!(code("gungame-door", json!({"open": "locked"}), "lv-gate").is_empty());
+    assert_eq!(behavior_kind(d, "gungame-door"), BehaviorKind::Door);
     assert_eq!(
       behavior_type_name("my-level", "Cty Door_1"),
       "my-level-cty-door-1"

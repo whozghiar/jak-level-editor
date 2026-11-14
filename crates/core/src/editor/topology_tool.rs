@@ -1,9 +1,9 @@
 //! The topology tool: the points or the faces of one element's mesh, picked with the mouse (a click,
-//! Shift to add, a box), moved, turned or scaled with the gizmo, deleted, pulled out (extruded),
-//! cut in four, turned over (scene/topology.rs). Every change is undone with Ctrl+Z
-//! (src/app/topology_tool.cpp).
+//! Shift to add, a box), moved, turned or scaled with the gizmo to fit the piece to the level
+//! (scene/topology.rs). Making new faces (extruding, cutting, deleting) is modeling: Blender's job.
+//! Every change is undone with Ctrl+Z.
 //!
-//! The viewport (ui/render/topology_tool.ts) draws the points and the faces picked
+//! The viewport (ui/render/topology_tool.svelte.ts) draws the points and the faces picked
 //! (`topology_view`), sends its clicks and boxes with its camera's view-projection (as box_nodes)
 //! and the gizmo's drag on what is picked (`topology_drag` while it goes on, `topology_drag_end`:
 //! one undo step).
@@ -16,8 +16,7 @@ use serde_json::{Value, json};
 use super::{Editor, ToolMode};
 use crate::math::{Mat4, Ray, Vec3, Vec4, dot, length, normalize, ray_triangle};
 use crate::scene::topology::{
-  MeshPoints, MeshRef, delete_faces, extrude_faces, face_vertices, faces_of_vertices, flip_faces,
-  mesh_points, mesh_ref, ref_index, ref_prim, subdivide_faces,
+  MeshPoints, MeshRef, face_vertices, faces_of_vertices, mesh_points, mesh_ref, ref_index, ref_prim,
 };
 use crate::scene::{Mesh, Node, NodeKind};
 
@@ -42,8 +41,6 @@ pub struct TopologyState {
   pivot: Vec3,
   axes: Mat4,
   revision: u64,
-  /// the inspector's distance of an extrusion (meters)
-  pub extrude: f32,
 }
 
 impl Default for TopologyState {
@@ -60,7 +57,6 @@ impl Default for TopologyState {
       pivot: Vec3::default(),
       axes: Mat4::identity(),
       revision: 0,
-      extrude: 1.0,
     }
   }
 }
@@ -81,12 +77,14 @@ fn get<T: serde::de::DeserializeOwned>(a: &Value, k: &str) -> Option<T> {
 }
 
 impl Editor {
-  /// Whether the topology tool can edit the element's mesh (a mesh of its own, not an actor's)
+  /// Whether the topology tool can edit the element's mesh (a mesh of its own, not an actor's nor
+  /// a zone's: a zone is a box the export reads)
   pub(crate) fn topology_editable(&self, id: u32) -> bool {
     self.scene.find(id).is_some_and(|n| {
       n.kind == NodeKind::Render
         && n.mesh.as_ref().is_some_and(|m| !m.prims.is_empty())
         && self.scene.actor_of(n) == 0
+        && n.extras.get("og_zone").is_none()
     })
   }
 
@@ -188,23 +186,6 @@ impl Editor {
       Some((mesh, _)) => faces_of_vertices(&mesh, &self.topology_vertices()),
       None => BTreeSet::new(),
     }
-  }
-
-  /// An edit of the mesh, one undo step (its shape no longer made from its size)
-  fn topology_edit<R>(&mut self, undo_key: &str, edit: impl FnOnce(&mut Mesh) -> R) -> Option<R> {
-    let n = self.scene.find_mut(self.topology.node)?;
-    let before = n.clone();
-    // its own, the one before kept for undo
-    let mesh = Arc::make_mut(n.mesh.as_mut()?);
-    let r = edit(mesh);
-    mesh.touch();
-    if let Some(o) = n.extras.as_object_mut() {
-      o.remove("og_shape");
-    }
-    self.commit_node_edit(before, undo_key);
-    self.topology.revision = self.history.revision();
-    self.topology_cache();
-    Some(r)
   }
 
   /// the middle of what is picked (world), where the gizmo stands
@@ -415,6 +396,19 @@ impl Editor {
     let Some(before) = self.topology.before.take() else {
       return;
     };
+    let label = match op {
+      "rotate" => "undo.topology.rotate",
+      "scale" => "undo.topology.scale",
+      _ => "undo.topology.move",
+    };
+    // a terrain's ground: its heights moved, the terrain made again from them (its brush and its
+    // details keep to them)
+    if crate::scene::terrain::node_terrain(&before).is_some() {
+      self.terrain_points_moved(before, label);
+      self.topology.revision = self.history.revision();
+      self.topology.start.clear();
+      return;
+    }
     let prims: BTreeSet<usize> = self
       .topology
       .start
@@ -435,27 +429,67 @@ impl Editor {
         o.remove("og_shape");
       }
     }
-    let label = match op {
-      "rotate" => "undo.topology.rotate",
-      "scale" => "undo.topology.scale",
-      _ => "undo.topology.move",
-    };
     self.commit_node_edit(before, label);
     self.topology.revision = self.history.revision();
     self.topology.start.clear();
   }
 
-  pub(crate) fn topology_delete(&mut self) {
-    if !self.topology_sync() {
+  /// The points of a terrain's ground moved (its mesh as the drag left it, `before` the terrain as it
+  /// was): each point of its top on a corner of its grid gives that corner its new height (sideways
+  /// moves are dropped: a terrain is a height field), the terrain made again from its grid, its
+  /// details set on the ground again; one undo step
+  fn terrain_points_moved(&mut self, before: Node, label: &str) {
+    use crate::scene::terrain::{make_terrain_mesh, node_terrain};
+    let id = before.id;
+    let Some(mut g) = node_terrain(&before) else {
       return;
+    };
+    let world = self.scene.world_of(id);
+    let inv = world.inverse();
+    let moved: Vec<(Vec3, Vec3)> = {
+      let Some(mesh) = self.scene.find(id).and_then(|n| n.mesh.clone()) else {
+        return;
+      };
+      self
+        .topology
+        .start
+        .iter()
+        .filter_map(|&(r, start)| {
+          let p = mesh.prims.get(crate::scene::topology::ref_prim(r))?;
+          let now = *p.pos.get(crate::scene::topology::ref_index(r) as usize)?;
+          Some((inv.point(start), now))
+        })
+        .collect()
+    };
+    for (from, to) in moved {
+      let (i, k) = (
+        (from.x / g.cell).round() as i32,
+        (from.z / g.cell).round() as i32,
+      );
+      let on_corner = (from.x - i as f32 * g.cell).abs() < 1e-3 * g.cell.max(1.0)
+        && (from.z - k as f32 * g.cell).abs() < 1e-3 * g.cell.max(1.0);
+      if !on_corner || !g.corner_on_ground(i, k) || (from.y - g.corner(i, k)).abs() > 0.02 {
+        continue; // a side's or a wall's point, not the ground's
+      }
+      let at = g.corner_index(i, k);
+      g.height[at] = to.y;
     }
-    let faces = self.topology_faces();
-    if faces.is_empty() {
-      return;
+    // the terrain as it was, then made again from its new heights in one undo step
+    if let Some(n) = self.scene.find_mut(id) {
+      *n = before;
     }
-    self.topology_edit("undo.topology.delete", |m| delete_faces(m, &faces));
-    self.topology.points.clear();
-    self.topology.faces_sel.clear();
+    let mut change = crate::history::NodeChange::new(&self.scene);
+    change.save(&self.scene, id);
+    if let Some(n) = self.scene.find_mut(id) {
+      n.extras["og_terrain_grid"] = g.to_json();
+      n.mesh = Some(make_terrain_mesh(&g));
+    }
+    self.details_follow(id, &mut change);
+    self.light_terrain(id);
+    self
+      .history
+      .push(change.commit(&self.scene, crate::i18n::tr(label), None));
+    self.scene.begin_frame();
   }
 
   /// What the viewport draws (draw_topology_overlay, the points of topology_tool): the element,
@@ -518,7 +552,6 @@ impl Editor {
       "triangles": tris,
       "picked": if t.faces { t.faces_sel.len() } else { t.points.len() },
       "editable_faces": faces,
-      "extrude": t.extrude,
     })
   }
 
@@ -530,14 +563,7 @@ impl Editor {
       .find(t.node)
       .and_then(|n| n.mesh.as_ref())
       .map(|m| (m.uid, m.version));
-    json!([
-      t.node,
-      t.faces,
-      t.points.len(),
-      t.faces_sel.len(),
-      t.extrude,
-      mesh
-    ])
+    json!([t.node, t.faces, t.points.len(), t.faces_sel.len(), mesh])
   }
 
   /// The tool's calls (api.rs)
@@ -554,7 +580,6 @@ impl Editor {
         self.stop_topology();
         return Ok(Value::Null);
       }
-      "topology_delete" => self.topology_delete(),
       "topology_view" => {}
       // {origin, dir, view_proj, width, height, mouse: [x, y], add}
       "topology_pick" => {
@@ -579,7 +604,7 @@ impl Editor {
           self.topology_box(&vp, size, ca, cb, add);
         }
       }
-      // {faces?: bool, all?: bool (false: none), extrude?: meters}
+      // {faces?: bool, all?: bool (false: none)}
       "topology_select" => {
         if self.topology_sync() {
           if let Some(f) = a.get("faces").and_then(Value::as_bool) {
@@ -588,9 +613,6 @@ impl Editor {
           if let Some(all) = a.get("all").and_then(Value::as_bool) {
             self.topology_select_all(all);
           }
-        }
-        if let Some(d) = get::<f32>(a, "extrude") {
-          self.topology.extrude = d.clamp(-100.0, 100.0);
         }
       }
       // {frame: [16], delta?: [16] | scale?: [x, y, z]}
@@ -604,42 +626,6 @@ impl Editor {
       "topology_drag_end" => {
         let op = a.get("op").and_then(Value::as_str).unwrap_or("translate");
         self.topology_drag_end(op);
-      }
-      // {distance?}: pulled out along their normal; the new faces picked
-      "topology_extrude" => {
-        if let Some(d) = get::<f32>(a, "distance") {
-          self.topology.extrude = d.clamp(-100.0, 100.0);
-        }
-        if self.topology_sync() {
-          let (faces, d) = (self.topology_faces(), self.topology.extrude);
-          if !faces.is_empty()
-            && let Some(made) =
-              self.topology_edit("undo.topology.extrude", |m| extrude_faces(m, &faces, d))
-          {
-            self.topology.faces = true;
-            self.topology.faces_sel = made;
-          }
-        }
-      }
-      "topology_subdivide" => {
-        if self.topology_sync() {
-          let faces = self.topology_faces();
-          if !faces.is_empty()
-            && let Some(made) =
-              self.topology_edit("undo.topology.subdivide", |m| subdivide_faces(m, &faces))
-          {
-            self.topology.faces = true;
-            self.topology.faces_sel = made;
-          }
-        }
-      }
-      "topology_flip" => {
-        if self.topology_sync() {
-          let faces = self.topology_faces();
-          if !faces.is_empty() {
-            self.topology_edit("undo.topology.flip", |m| flip_faces(m, &faces));
-          }
-        }
       }
       _ => return Err(format!("unknown call: {name}")),
     }
@@ -681,18 +667,8 @@ mod tests {
     ed.scene.find(id).unwrap().mesh.as_ref().unwrap().bounds()
   }
 
-  fn tris(ed: &Editor, id: u32) -> usize {
-    ed.scene
-      .find(id)
-      .unwrap()
-      .mesh
-      .as_ref()
-      .unwrap()
-      .tri_count()
-  }
-
   #[test]
-  fn points_moved_faces_extruded_undone_redone() {
+  fn points_and_faces_moved_undone_redone() {
     let (mut ed, id) = editor_with_box();
     assert!(
       ed.get_state()["selection"]["topology_editable"]
@@ -764,10 +740,7 @@ mod tests {
       ed.history.undo_label(),
       crate::i18n::tr("undo.topology.scale")
     );
-    // faces: the top's pulled out (walls join it to the rest; the test box's faces look inward:
-    // along their normal is down), then subdivided, flipped,
-    // deleted; each undone
-    let before = tris(&ed, id);
+    // faces: the top's two triangles picked and moved up half a meter
     call(
       &mut ed,
       "topology_select",
@@ -784,22 +757,74 @@ mod tests {
       4,
       "the top's two triangles"
     );
-    let v = call(&mut ed, "topology_extrude", json!({"distance": -0.5}));
-    assert!(tris(&ed, id) == before + 8 && v["faces"].as_bool().unwrap());
-    assert!((bounds(&ed, id).hi.y - 2.5).abs() < 1e-4);
-    call(&mut ed, "topology_subdivide", json!({}));
-    call(&mut ed, "topology_flip", json!({}));
-    call(&mut ed, "topology_delete", json!({}));
-    assert!(tris(&ed, id) < before + 8);
-    assert_eq!(ed.history.labels().len(), 6);
-    for _ in 0..4 {
-      call(&mut ed, "undo", json!({}));
-    }
-    assert_eq!(tris(&ed, id), before);
+    let top = bounds(&ed, id).hi.y;
+    call(
+      &mut ed,
+      "topology_drag",
+      json!({"frame": Mat4::identity(), "delta": Mat4::translate(Vec3::new(0.0, 0.5, 0.0))}),
+    );
+    call(&mut ed, "topology_drag_end", json!({"op": "translate"}));
+    assert!((bounds(&ed, id).hi.y - top - 0.5).abs() < 1e-4);
     // the element gone: the tool ends
     ed.scene.remove(&[id]);
     assert!(call(&mut ed, "topology_view", json!({})).is_null());
     assert_eq!(ed.tool, ToolMode::Select);
+  }
+
+  /// a terrain's ground moved up with the topology tool: its grid takes the new heights, so the
+  /// brush keeps them
+  #[test]
+  fn a_terrains_points_moved_change_its_heights() {
+    let mut ed = Editor::new();
+    ed.write_prefs = false;
+    ed.new_level();
+    call(&mut ed, "start_terrain_brush", json!({}));
+    call(
+      &mut ed,
+      "set_brush",
+      json!({"gen_size": [8, 8], "hills": 0, "details": 0}),
+    );
+    call(&mut ed, "terrain_generate", json!({"at": [0, 0, 0]}));
+    let id = ed.terrain.node;
+    ed.select_only(id);
+    assert_eq!(call(&mut ed, "start_topology", json!({})), json!(true));
+    call(&mut ed, "topology_select", json!({"all": true}));
+    call(
+      &mut ed,
+      "topology_drag",
+      json!({"frame": Mat4::identity(), "delta": Mat4::translate(Vec3::new(0.0, 2.0, 0.0))}),
+    );
+    call(&mut ed, "topology_drag_end", json!({"op": "translate"}));
+    let g = crate::scene::terrain::node_terrain(ed.scene.find(id).unwrap()).unwrap();
+    // every corner of the ground 2 m up, in its grid
+    let ground: Vec<f32> = (g.z0..=g.z0 + g.d)
+      .flat_map(|k| (g.x0..=g.x0 + g.w).map(move |i| (i, k)))
+      .filter(|&(i, k)| g.corner_on_ground(i, k))
+      .map(|(i, k)| g.corner(i, k))
+      .collect();
+    assert!(
+      !ground.is_empty() && ground.iter().all(|&h| (h - 2.0).abs() < 1e-3),
+      "{ground:?}"
+    );
+    // a brush stroke afterwards keeps them (a smooth of flat ground changes nothing)
+    call(&mut ed, "start_terrain_brush", json!({}));
+    call(&mut ed, "set_brush", json!({"mode": "smooth", "size": 4}));
+    call(
+      &mut ed,
+      "brush_press",
+      json!({"origin": [0.0, 20.0, 0.0], "dir": [0.0, -1.0, 0.0], "dt": 0.1}),
+    );
+    call(
+      &mut ed,
+      "brush_release",
+      json!({"origin": [0.0, 20.0, 0.0], "dir": [0.0, -1.0, 0.0]}),
+    );
+    let g = crate::scene::terrain::node_terrain(ed.scene.find(id).unwrap()).unwrap();
+    assert!((g.corner(0, 0) - 2.0).abs() < 1e-3);
+    // one undo step back to the ground at 0 (the smooth of flat ground made none)
+    ed.undo_redo(true);
+    let g = crate::scene::terrain::node_terrain(ed.scene.find(id).unwrap()).unwrap();
+    assert!(g.corner(0, 0).abs() < 1e-3, "{}", g.corner(0, 0));
   }
 
   #[test]

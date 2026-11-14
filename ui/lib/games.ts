@@ -1,13 +1,19 @@
-// The games of the series. The editor edits Jak 3's levels and exports them for Jak 3; the other
-// games are planned: the interface shows them marked "Work in progress" (the class `wip`), and
-// they cannot be chosen. One becomes `ready` once the engine reads, shows and exports its levels.
-// `extractable`: its disc is extracted into <library>/<id>/ (Jak II's for its decor in Jak 3's
-// levels today; the same files its own editing will read).
+// The games of the series. A level is made for one of them (the window at the start, File > New
+// level, the menu bar's Game menu: the engine's LevelSettings::game), and its export follows it:
+// Jak 3 gets everything the editor makes; Jak and Daxter and Jak II get the decor, its collision,
+// the start and the checkpoints, for their own level builders (io/game_export/other_games.rs).
+// `ready`: a level can be made and exported for it (the Game menu lets it be chosen; a game not
+// ready shows "Work in progress"). Jak II's levels were played in the game; Jak 1's were built by
+// its builder and their definition compiled, not played (no Jak 1 installed). `extractable`: its
+// disc is extracted into <library>/<id>/ (its levels' decor placeable in any level).
 export const games = [
-  { id: "jak1", name: "Jak and Daxter", ready: false, extractable: false },
-  { id: "jak2", name: "Jak II", ready: false, extractable: true },
+  { id: "jak1", name: "Jak and Daxter", ready: true, extractable: true },
+  { id: "jak2", name: "Jak II", ready: true, extractable: true },
   { id: "jak3", name: "Jak 3", ready: true, extractable: true },
 ] as const;
 
-// the game whose levels the editor edits and exports
-export const editedGame = games[2];
+export type GameId = (typeof games)[number]["id"];
+
+/** The name of a game ("jak2": "Jak II"), Jak 3's for anything else. */
+export const gameName = (id: string): string =>
+  (games.find((g) => g.id === id) ?? games[2]).name;

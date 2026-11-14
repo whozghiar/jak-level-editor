@@ -13,6 +13,13 @@ pub struct PickFilter {
   /// the nav meshes drawn over the level
   pub navmesh: bool,
   pub include_locked: bool,
+  /// the zones (`og_zone`): only the select tool's clicks (as the view shows them); never the
+  /// ground a ray or a placement looks for
+  pub zones: bool,
+  /// what View shows of the gameplay elements and the zones: the hidden ones are not hit
+  pub shown: crate::io::zones::Shown,
+  /// a tab's selection: "gameplay" its gameplay elements alone, "zones" its zones alone, "" all
+  pub only: &'static str,
   /// these nodes and their descendants
   pub exclude_list: Vec<u32>,
 }
@@ -25,6 +32,9 @@ impl Default for PickFilter {
       collision: false,
       navmesh: false,
       include_locked: false,
+      zones: false,
+      shown: Default::default(),
+      only: "",
       exclude_list: Vec::new(),
     }
   }
@@ -94,6 +104,25 @@ fn cast(
     }
     if n.locked && !f.include_locked {
       continue;
+    }
+    if !f.zones && n.extras.get("og_zone").is_some() {
+      continue;
+    }
+    if !crate::io::zones::view_shows(n.kind, &n.extras, f.shown) {
+      continue;
+    }
+    if !f.only.is_empty() {
+      // what a click selects: the actor rather than its model
+      let target = match cache.actor[i] {
+        0 => n,
+        a => match scene.find(a) {
+          Some(a) => a,
+          None => continue,
+        },
+      };
+      if !crate::io::zones::selectable_in(f.only, target.kind, &target.extras) {
+        continue;
+      }
     }
     let allowed = (n.kind == NodeKind::Render && f.render)
       || (n.kind == NodeKind::Collision && f.collision)

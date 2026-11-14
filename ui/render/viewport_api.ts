@@ -68,6 +68,10 @@ class ViewportApi {
   // the rest of the hovered element's group
   outlineHover: number[] | null = null;
   outlineGroup: number[] = [];
+  // what the eraser would take away: outlined red
+  outlineErase: number[] = [];
+  // a stretch handle pointed at or dragged (stretch_tool): nothing else is pointed at meanwhile
+  stretching = false;
   // the ocean's look as drawn: the game view gives it the hour's (game_view.ts oceanLook)
   waterLook: ((look: WaterLook, rs: RenderSettings) => WaterLook) | null = null;
   // a capture is being drawn (its passes may draw it otherwise: the game view at its hour)
@@ -290,6 +294,7 @@ class ViewportApi {
     }
     r.outlineSelection = this.outlineSelection;
     r.outlineGroup = this.outlineGroup;
+    r.outlineErase = this.outlineErase;
     if (this.outlineHover) {
       r.outlineHover = this.outlineHover;
     } else {
@@ -325,6 +330,7 @@ class ViewportApi {
       // what the cursor points at is not in the picture
       r.outlineHover = [];
       r.outlineGroup = [];
+      r.outlineErase = [];
     }
     // nothing is pointed at while the camera moves
     r.drawScene(store, rs, capture || this.controls?.busy ? 0 : this.hovered);

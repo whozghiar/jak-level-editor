@@ -3,12 +3,13 @@
 //! as they happen, undoable). Positions are in meters, Y up, like the editor's view. The answers'
 //! shapes and texts are the C++ editor's: the MCP guide and the user's scripts rely on them.
 //!
-//! The tools by what they do: levels.rs, find.rs, change.rs, view.rs, catalog.rs.
+//! The tools by what they do: levels.rs, find.rs, change.rs, view.rs, catalog.rs, picture.rs.
 
 mod catalog;
 mod change;
 mod find;
 mod levels;
+mod picture;
 #[cfg(test)]
 mod tests;
 mod view;
@@ -20,7 +21,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Map, Value, json};
 
 use super::arrange::RepeatOptions;
-use super::levels::{LevelRole, copy_nodes, paste_nodes};
+use super::levels::{LevelRole, copy_nodes, document_level_name, game_of, paste_nodes};
 use super::placement::PlacementKind;
 use super::structures::{K_STRUCTURE_KINDS, StructureParams};
 
@@ -62,6 +63,7 @@ const K_INTERFACE_WAIT: Duration = Duration::from_secs(15);
 const UNSAVED: &str =
   "the document has unsaved changes: save_project first, or discard_changes: true";
 const NO_JAK2: &str = "Jak II was not extracted (File > Extract game assets with a Jak II disc)";
+const NO_JAK1: &str = "Jak 1 was not extracted (File > Extract game assets with a Jak 1 disc)";
 
 fn round3(v: f32) -> f32 {
   (v * 1000.0).round() / 1000.0
@@ -199,10 +201,32 @@ impl Editor {
       "arrange" => self.tool_arrange(a).into(),
       "repeat" => self.tool_repeat(a).into(),
       "building_kit" => self.tool_building_kit(a),
+      "reference_image" => self.tool_reference_image(a),
       "generate_navmesh" => self.tool_generate_navmesh(a),
       "export_navmesh" => self.tool_export_navmesh(a).into(),
       "match_lighting" => self.tool_match_lighting(a).into(),
       "set_decor" => self.tool_set_decor(a).into(),
+      "set_level" => {
+        if let Some(h) = a.get("haze").and_then(Value::as_f64) {
+          self.set_haze(h as f32);
+        }
+        Ok(json!({"haze": self.scene.settings.haze})).into()
+      }
+      "set_zone" => self
+        .set_zone(a)
+        .map(|_| self.zone_info(uint(a, "id")).unwrap_or_default())
+        .into(),
+      "zone_choices" => {
+        // those with a word of their name, speaker, hint or level
+        let f = str_arg(a, "filter").to_lowercase();
+        let mut j = self.zone_choices_json();
+        for k in ["musics", "voices", "sounds", "looks", "tasks"] {
+          if let Some(list) = j[k].as_array_mut() {
+            list.retain(|v| f.is_empty() || v.to_string().to_lowercase().contains(&f));
+          }
+        }
+        Ok(j).into()
+      }
       "replace_level" => self.tool_replace_level(a),
       "export_level" => self.tool_export_level(a),
       "find_nodes" => self.tool_find_nodes(a).into(),
@@ -365,6 +389,8 @@ impl Editor {
       "document": {
         "open": open,
         "level": self.scene.settings.level,
+        // the game it is made for, which export_level follows
+        "game": self.scene.settings.game(),
         "project": self.project_path,
         "elements": self.scene.nodes.len(),
         "actors": actors,

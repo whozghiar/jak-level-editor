@@ -52,6 +52,19 @@ export function textBox(
   lines.forEach((l, i) => ctx.fillText(l, at[0], at[1] + i * LINE_HEIGHT + 1));
 }
 
+/** Where a text goes by the cursor: below right of it, left of it near the view's right side. */
+export function byCursor(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  mouse: Vec2,
+): Vec2 {
+  ctx.font = FONT;
+  const w = Math.max(...text.split("\n").map((l) => ctx.measureText(l).width));
+  const right = ctx.canvas.width / (window.devicePixelRatio || 1);
+  const x = mouse[0] + 18 + w + 12 > right ? mouse[0] - 18 - w : mouse[0] + 18;
+  return [Math.max(6, x), mouse[1] + 14];
+}
+
 // the names (an actor's with its etype), asked again when the document changes
 let names = new Map<number, string>();
 let stale = true;

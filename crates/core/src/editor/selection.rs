@@ -38,6 +38,32 @@ impl SelectMode {
 }
 
 impl Editor {
+  /// What a click and a box select (the left tab open): "gameplay", "zones", "" anything; the
+  /// selection keeps only what can be selected now
+  pub fn set_selectable_only(&mut self, what: &str) {
+    self.selectable_only = what.to_string();
+    if what.is_empty() {
+      return;
+    }
+    let keep: Vec<u32> = self
+      .selection
+      .iter()
+      .copied()
+      .filter(|&id| {
+        self
+          .scene
+          .find(id)
+          .is_some_and(|n| crate::io::zones::selectable_in(what, n.kind, &n.extras))
+      })
+      .collect();
+    if keep.len() != self.selection.len() {
+      self.selection = keep.iter().copied().collect();
+      if !self.selection.contains(&self.primary) {
+        self.primary = keep.first().copied().unwrap_or(0);
+      }
+    }
+  }
+
   pub fn select_only(&mut self, id: u32) {
     self.selection.clear();
     if id != 0 && self.scene.find(id).is_some() {
@@ -270,7 +296,10 @@ impl Editor {
       if cache.actor[i] != 0 {
         continue; // an actor's model: the actor is selected instead
       }
-      if n.kind == NodeKind::Actor && !self.view.actors {
+      if n.kind == NodeKind::Actor && !self.view.actors
+        || !crate::io::zones::view_shows(n.kind, &n.extras, self.shown())
+        || !crate::io::zones::selectable_in(&self.selectable_only, n.kind, &n.extras)
+      {
         continue;
       }
       let center = if cache.bounds[i].valid() {

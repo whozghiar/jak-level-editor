@@ -1,23 +1,17 @@
 <script lang="ts">
-  // The toolbar (ui_toolbar in panels.cpp): the gizmo's modes, the tools, Local, Snap and its steps,
-  // copy / paste / delete, a prefab, undo / redo.
+  // The toolbar (ui_toolbar in panels.cpp): the gizmo's modes, the eraser, Snap and its steps, the
+  // try in the game, undo / redo. The rest is in the menus (Edit: Local, the collision tool, the topology), the
+  // inspector (duplicate, delete, a prefab) and the keys.
   import { onMount, type Component } from "svelte";
-  import IconAxis from "~icons/mdi/axis-arrow";
-  import IconCollision from "~icons/mdi/cube-scan";
   import IconChevronDown from "~icons/mdi/chevron-down";
-  import IconCopy from "~icons/mdi/content-copy";
-  import IconPaste from "~icons/mdi/content-paste";
+  import IconEraser from "~icons/mdi/eraser";
   import IconPlay from "~icons/mdi/play";
   import IconMove from "~icons/mdi/cursor-move";
-  import IconDelete from "~icons/mdi/delete";
   import IconMagnet from "~icons/mdi/magnet";
-  import IconPrefab from "~icons/mdi/package-variant-plus";
   import IconRedo from "~icons/mdi/redo";
   import IconScale from "~icons/mdi/resize";
   import IconRotate from "~icons/mdi/rotate-3d-variant";
-  import IconTerrain from "~icons/mdi/terrain";
   import IconUndo from "~icons/mdi/undo";
-  import IconTopology from "~icons/mdi/vector-polyline";
   import { engine, type GizmoMode } from "../../lib/engine.svelte";
   import {
     gameTest,
@@ -28,11 +22,9 @@
   } from "../../lib/game_test.svelte";
   import { t } from "../../lib/i18n";
   import { call } from "../../lib/rpc";
-  import { windows } from "../../lib/windows.svelte";
   import Tip from "../common/Tip.svelte";
 
   const s = $derived(engine.state);
-  const sel = $derived(s.selection.count > 0);
   const gt = $derived(gameTest.state);
 
   onMount(watchGameTest);
@@ -118,60 +110,25 @@
   class="relative z-[35] flex h-11 shrink-0 items-center gap-1.5 border-b border-white/5 bg-[#101010] px-2"
 >
   {@render button(IconMove, t("toolbar.move"), () => gizmo("translate"), {
-    on: s.gizmo.mode === "translate",
+    on: s.tool !== "erase" && s.gizmo.mode === "translate",
     guide: "move",
   })}
   {@render button(IconRotate, t("toolbar.rotate"), () => gizmo("rotate"), {
-    on: s.gizmo.mode === "rotate",
+    on: s.tool !== "erase" && s.gizmo.mode === "rotate",
     guide: "rotate",
   })}
   {@render button(IconScale, t("toolbar.scale"), () => gizmo("scale"), {
-    on: s.gizmo.mode === "scale",
+    on: s.tool !== "erase" && s.gizmo.mode === "scale",
     guide: "scale",
   })}
   {@render button(
-    IconTopology,
-    t("toolbar.topology"),
-    () => call(s.tool === "topology" ? "stop_topology" : "start_topology"),
-    {
-      on: s.tool === "topology",
-      enabled: s.tool === "topology" || s.selection.topology_editable,
-      guide: "topology",
-    },
-  )}
-  {@render button(
-    IconTerrain,
-    t("toolbar.terrain"),
-    () =>
-      call(s.tool === "terrain" ? "stop_terrain_brush" : "start_terrain_brush"),
-    {
-      on: s.tool === "terrain",
-      enabled: s.document.open,
-      guide: "terrain",
-    },
-  )}
-  {@render button(
-    IconCollision,
-    t("toolbar.collision"),
-    () =>
-      call(
-        s.tool === "collision" ? "stop_collision_tool" : "start_collision_tool",
-      ),
-    {
-      on: s.tool === "collision",
-      enabled: s.document.open,
-      guide: "collision_tool",
-    },
+    IconEraser,
+    t("toolbar.eraser"),
+    () => call(s.tool === "erase" ? "stop_eraser" : "start_eraser"),
+    { on: s.tool === "erase", enabled: s.document.open, guide: "eraser" },
   )}
 
   <div class="mx-1 h-6 border-l border-neutral-800"></div>
-  {@render toggle(
-    IconAxis,
-    t("toolbar.local"),
-    s.gizmo.local,
-    () => call("set_gizmo", { local: !s.gizmo.local }),
-    "local",
-  )}
   <div bind:this={steps} class="relative flex">
     {@render toggle(
       IconMagnet,
@@ -226,30 +183,6 @@
     {/if}
   </div>
 
-  <div class="mx-1 h-6 border-l border-neutral-800"></div>
-  {@render button(IconCopy, t("toolbar.copy"), () => call("copy_selection"), {
-    enabled: sel,
-    tip: t("toolbar.copy.tip"),
-    short: true,
-  })}
-  {@render button(IconPaste, t("toolbar.paste"), () => call("paste"), {
-    enabled: !s.clipboard_empty,
-    tip: t("toolbar.paste.tip"),
-    short: true,
-  })}
-  {@render button(
-    IconDelete,
-    t("toolbar.delete"),
-    () => call("delete_selection"),
-    { enabled: sel, tip: t("toolbar.delete.tip"), short: true },
-  )}
-  <div class="mx-1 h-6 border-l border-neutral-800"></div>
-  {@render button(
-    IconPrefab,
-    t("toolbar.prefab"),
-    () => windows.open("new_prefab"),
-    { enabled: sel, guide: "prefab", short: true },
-  )}
   <div class="mx-1 h-6 border-l border-neutral-800"></div>
   {@render button(IconPlay, t("toolbar.test"), testInGame, {
     enabled: !!gt?.available && !gt.busy,

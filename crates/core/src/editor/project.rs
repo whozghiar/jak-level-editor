@@ -31,6 +31,7 @@ impl Editor {
     self.level_story_steps.clear();
     self.story_level.clear();
     self.project_path.clear();
+    self.target_level = 0;
     self.saved_revision = self.history.revision();
     self.camera = CameraState::default();
     self.document_epoch += 1;
@@ -42,6 +43,8 @@ impl Editor {
     self.new_document();
     // a document without a level of the game: no story, no ocean
     self.scene.settings.level = "custom-level".into();
+    // for the game chosen last (Prefs::game)
+    self.scene.settings.game = crate::scene::level_game(&crate::prefs::Prefs::get().game);
     // nothing of the game's to light it: the editor's own view (the game rendering would show it
     // all blue, under the sky)
     self.view.game_view = false;
@@ -55,6 +58,8 @@ impl Editor {
       log_error!("%s: %s", path, &e);
       return Err(format!("{path}: {e}"));
     }
+    // the levels linked into it, each from its own project
+    super::assembly::read_linked_levels(&mut loaded, &self.library_dir());
     self.new_document();
     self.scene = loaded;
     self.history.clear();
@@ -71,17 +76,30 @@ impl Editor {
     Ok(())
   }
 
-  /// <library>/projects (the library's default before one is chosen)
-  pub fn projects_root(&self) -> String {
-    let root = if self.library_root.is_empty() {
+  /// the library (its default before one is chosen)
+  pub(crate) fn library_dir(&self) -> String {
+    if self.library_root.is_empty() {
       self.default_library()
     } else {
       self.library_root.clone()
-    };
-    Path::new(&root)
+    }
+  }
+
+  /// <library>/projects
+  pub fn projects_root(&self) -> String {
+    Path::new(&self.library_dir())
       .join("projects")
       .to_string_lossy()
       .into_owned()
+  }
+
+  /// The folder of projects holding the project (projects/<group>/<name>/<name>.glb: the levels
+  /// of one world), its export going to exports/<group>/<name>/
+  pub fn project_group(&self) -> Option<String> {
+    let group = Path::new(&self.project_path).parent()?.parent()?;
+    let root = std::fs::canonicalize(self.projects_root()).ok()?;
+    (std::fs::canonicalize(group.parent()?).ok()? == root)
+      .then(|| group.file_name().map(|g| g.to_string_lossy().into_owned()))?
   }
 
   /// its folder's name, or the level's
@@ -142,10 +160,12 @@ impl Editor {
   }
 
   /// The project's .glb and its nav meshes for the game next to it (none: the file of an earlier
-  /// save goes).
+  /// save goes); the levels linked into it written back into their own projects.
   pub fn save_project_files(&mut self, glb_path: &str) -> Result<(), String> {
     self.stop_preview(); // the model as it is, not as the preview draws it
-    save_project(&self.scene, glb_path)?;
+    let linked = self.linked_groups();
+    self.save_linked_levels()?;
+    save_project(&self.scene, glb_path, &linked)?;
     let p = Path::new(glb_path);
     let stem = p.file_stem().unwrap_or_default().to_string_lossy();
     let nav = p.with_file_name(format!("{stem}-nav.json"));

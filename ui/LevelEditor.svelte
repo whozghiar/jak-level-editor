@@ -9,11 +9,13 @@
   import { fly } from "svelte/transition";
   import IconAlert from "~icons/mdi/alert-circle";
   import IconCheck from "~icons/mdi/check";
-  import IconGroup from "~icons/mdi/group";
-  import IconHammer from "~icons/mdi/hammer";
+  import IconGame from "~icons/mdi/run-fast";
+  import IconNavmesh from "~icons/mdi/foot-print";
+  import IconZones from "~icons/mdi/cube-scan";
   import IconMap from "~icons/mdi/map";
   import IconPackage from "~icons/mdi/package-variant";
   import IconError from "~icons/mdi/stop-alert";
+  import IconTerrain from "~icons/mdi/terrain";
   import IconGrid from "~icons/mdi/view-grid";
   import IconMinimize from "~icons/mdi/window-minimize";
   import IconMaximize from "~icons/mdi/window-maximize";
@@ -25,11 +27,13 @@
   import StoryBar from "./components/frame/StoryBar.svelte";
   import Toolbar from "./components/frame/Toolbar.svelte";
   import Inspector from "./components/inspector/Inspector.svelte";
-  import BuildPanel from "./components/panels/BuildPanel.svelte";
   import CatalogPanel from "./components/panels/CatalogPanel.svelte";
-  import GroupsPanel from "./components/panels/GroupsPanel.svelte";
+  import GamePanel from "./components/panels/GamePanel.svelte";
+  import ZonesPanel from "./components/panels/ZonesPanel.svelte";
+  import NavmeshPanel from "./components/panels/NavmeshPanel.svelte";
   import LevelsPanel from "./components/panels/LevelsPanel.svelte";
   import PrefabsPanel from "./components/panels/PrefabsPanel.svelte";
+  import TerrainPanel from "./components/panels/TerrainPanel.svelte";
   import {
     confirmDiscard,
     openProjectFile,
@@ -121,14 +125,10 @@
     if (tauri && !embedded) getCurrentWindow().setTitle(text);
   });
 
-  // the terrain brush's window, the collision tool's: open while the tool is
+  // the terrain brush started (its key, the guide): its tab shows its settings; the collision
+  // tool's window: open while the tool is
   $effect(() => {
-    const on = s.tool === "terrain";
-    untrack(() =>
-      on
-        ? !windows.isOpen("terrain") && windows.open("terrain")
-        : windows.close("terrain"),
-    );
+    if (s.tool === "terrain") untrack(() => (ui.leftTab = "terrain"));
   });
   $effect(() => {
     const on = s.tool === "collision";
@@ -139,7 +139,7 @@
     );
   });
 
-  // the left panel's tabs, in the C++ editor's order
+  // the left panel's tabs: the levels, their ground, what is placed on it, what makes them games
   const tabs: {
     id: LeftTab;
     key: string;
@@ -155,18 +155,11 @@
       panel: LevelsPanel,
     },
     {
-      id: "build",
-      key: "tab.build",
-      guide: "build",
-      icon: IconHammer,
-      panel: BuildPanel,
-    },
-    {
-      id: "catalog",
-      key: "tab.catalog",
-      guide: "catalog",
-      icon: IconGrid,
-      panel: CatalogPanel,
+      id: "terrain",
+      key: "tab.terrain",
+      guide: "terrain",
+      icon: IconTerrain,
+      panel: TerrainPanel,
     },
     {
       id: "prefabs",
@@ -176,13 +169,40 @@
       panel: PrefabsPanel,
     },
     {
-      id: "groups",
-      key: "tab.groups",
-      guide: "groups",
-      icon: IconGroup,
-      panel: GroupsPanel,
+      id: "catalog",
+      key: "tab.catalog",
+      guide: "catalog",
+      icon: IconGrid,
+      panel: CatalogPanel,
+    },
+    {
+      id: "gameplay",
+      key: "tab.gameplay",
+      guide: "gameplay",
+      icon: IconGame,
+      panel: GamePanel,
+    },
+    {
+      id: "zones",
+      key: "tab.zones",
+      guide: "zones",
+      icon: IconZones,
+      panel: ZonesPanel,
+    },
+    {
+      id: "navmesh",
+      key: "tab.navmesh",
+      guide: "walk",
+      icon: IconNavmesh,
+      panel: NavmeshPanel,
     },
   ];
+  // what a click selects follows the tab: its gameplay elements, its zones, else anything
+  $effect(() => {
+    const tab = ui.leftTab;
+    const what = tab === "gameplay" || tab === "zones" ? tab : "";
+    untrack(() => call("set_selectable_only", { what }).catch(() => {}));
+  });
   const Panel = $derived(tabs.find((x) => x.id === ui.leftTab)!.panel);
 
   // the panels' widths, as the C++ clamps them
@@ -191,6 +211,12 @@
   let right = $state(320);
   const leftW = $derived(Math.max(260, Math.min(left, width * 0.45)));
   const rightW = $derived(Math.max(260, Math.min(right, width * 0.4)));
+
+  // the inspector: only while something is selected or a tool shows its settings in it
+  const inspecting = $derived(
+    s.selection.count > 0 ||
+      ["place", "build", "topology"].includes(s.tool as string),
+  );
 
   const statusKey = $derived(
     `status.${s.tool === "select" ? "select" : s.tool}`,
@@ -306,17 +332,19 @@
       {/if}
     </main>
 
-    <div
-      class="w-1 shrink-0 cursor-col-resize bg-white/5 hover:bg-orange-500/60"
-      role="separator"
-      onpointerdown={(e) => dragPointer(e, (dx) => (right = rightW - dx))}
-    ></div>
-    <aside
-      class="min-w-0 shrink-0 overflow-y-auto bg-[#141414]"
-      style:width="{rightW}px"
-    >
-      <Inspector />
-    </aside>
+    {#if inspecting}
+      <div
+        class="w-1 shrink-0 cursor-col-resize bg-white/5 hover:bg-orange-500/60"
+        role="separator"
+        onpointerdown={(e) => dragPointer(e, (dx) => (right = rightW - dx))}
+      ></div>
+      <aside
+        class="min-w-0 shrink-0 overflow-y-auto bg-[#141414]"
+        style:width="{rightW}px"
+      >
+        <Inspector />
+      </aside>
+    {/if}
   </div>
 
   <!-- the status bar (ui_statusbar) -->

@@ -281,8 +281,13 @@ class SelectTool {
   private syncGizmo() {
     const c = viewport.gizmo;
     const active = this.active();
+    // the Scale mode: the stretch handles instead (stretch_tool.svelte.ts)
     if (c && (active || this.was_active))
-      c.enabled = active && !this.moving && !this.free_rotating;
+      c.enabled =
+        active &&
+        !this.moving &&
+        !this.free_rotating &&
+        engine.state.gizmo.mode !== "scale";
     // the topology tool's, on its points: not while the element turns
     else if (c && this.topology()) c.enabled = !this.free_rotating;
     this.was_active = active;
@@ -325,6 +330,7 @@ class SelectTool {
       !viewport.controls?.busy &&
       !this.free_rotating &&
       !viewport.gizmo?.gizmo.active() &&
+      !viewport.stretching &&
       !this.box_selecting &&
       !this.moving
     );
@@ -457,7 +463,7 @@ class SelectTool {
       this.run(() => this.drag(m, delta, shiftKey, ctrlKey));
     }
     if (this.canHover()) this.hover(m);
-    else if (!this.over) this.setHovered(0);
+    else if (!this.over || viewport.stretching) this.setHovered(0);
     // the words next to the cursor follow it
     if (this.hovered || this.lmb || viewport.gizmo?.gizmo.active())
       viewport.requestRedraw();

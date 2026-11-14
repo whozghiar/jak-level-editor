@@ -1,0 +1,920 @@
+{
+ "beach": [
+  {
+   "name": "beach-start",
+   "position": [
+    -123.281,
+    2.314,
+    -54.569
+   ],
+   "shows": [
+    "beach",
+    "village1"
+   ]
+  }
+ ],
+ "citadel": [
+  {
+   "name": "citadel-start",
+   "position": [
+    2793.629,
+    -34.852,
+    -4606.7
+   ],
+   "shows": [
+    "citadel"
+   ]
+  },
+  {
+   "name": "citadel-entrance",
+   "position": [
+    2793.938,
+    -37.65,
+    -4509.957
+   ],
+   "shows": [
+    "citadel",
+    "lavatube"
+   ]
+  },
+  {
+   "name": "citadel-warp",
+   "position": [
+    2796.605,
+    -39.5,
+    -4444.504
+   ],
+   "shows": [
+    "citadel",
+    "lavatube"
+   ]
+  },
+  {
+   "name": "citadel-launch-start",
+   "position": [
+    2643.445,
+    -22.961,
+    -4625.664
+   ],
+   "shows": [
+    "citadel"
+   ]
+  },
+  {
+   "name": "citadel-launch-end",
+   "position": [
+    2697.145,
+    -19.901,
+    -4759.756
+   ],
+   "shows": [
+    "citadel"
+   ]
+  },
+  {
+   "name": "citadel-plat-start",
+   "position": [
+    2793.816,
+    -29.344,
+    -4845.124
+   ],
+   "shows": [
+    "citadel"
+   ]
+  },
+  {
+   "name": "citadel-plat-end",
+   "position": [
+    2751.398,
+    -2.962,
+    -4788.748
+   ],
+   "shows": [
+    "citadel"
+   ]
+  },
+  {
+   "name": "citadel-generator-start",
+   "position": [
+    2963.386,
+    -9.009,
+    -4622.389
+   ],
+   "shows": [
+    "citadel"
+   ]
+  },
+  {
+   "name": "citadel-generator-end",
+   "position": [
+    2890.01,
+    -4.926,
+    -4762.414
+   ],
+   "shows": [
+    "citadel"
+   ]
+  },
+  {
+   "name": "citadel-elevator",
+   "position": [
+    2794.912,
+    57.142,
+    -4679.932
+   ],
+   "shows": [
+    "citadel"
+   ]
+  }
+ ],
+ "darkcave": [
+  {
+   "name": "darkcave-start",
+   "position": [
+    930.968,
+    31.613,
+    -2957.594
+   ],
+   "shows": [
+    "maincave",
+    "darkcave"
+   ]
+  }
+ ],
+ "demo": [
+  {
+   "name": "demo-start",
+   "position": [
+    16.21,
+    7.271,
+    -224.603
+   ],
+   "shows": [
+    "demo"
+   ]
+  }
+ ],
+ "finalboss": [
+  {
+   "name": "finalboss-start",
+   "position": [
+    2819.447,
+    540.984,
+    -4738.647
+   ],
+   "shows": [
+    "finalboss",
+    "citadel"
+   ]
+  },
+  {
+   "name": "finalboss-fight",
+   "position": [
+    3000.082,
+    481.07,
+    -4845.831
+   ],
+   "shows": [
+    "finalboss",
+    "citadel"
+   ]
+  }
+ ],
+ "firecanyon": [
+  {
+   "name": "firecanyon-start",
+   "position": [
+    -21.332,
+    30.87,
+    -166.43
+   ],
+   "shows": [
+    "firecanyon",
+    "village1"
+   ]
+  },
+  {
+   "name": "firecanyon-end",
+   "position": [
+    332.172,
+    31.0,
+    -1425.667
+   ],
+   "shows": [
+    "village2",
+    "firecanyon"
+   ]
+  }
+ ],
+ "halfpipe": [
+  {
+   "name": "halfpipe",
+   "position": [
+    -0.256,
+    -42.004,
+    -51.894
+   ],
+   "shows": [
+    "halfpipe"
+   ]
+  }
+ ],
+ "jungle": [
+  {
+   "name": "jungle-start",
+   "position": [
+    258.211,
+    21.095,
+    -157.993
+   ],
+   "shows": [
+    "jungle",
+    "village1"
+   ]
+  }
+ ],
+ "jungleb": [
+  {
+   "name": "jungle-tower",
+   "position": [
+    358.767,
+    -49.987,
+    -234.145
+   ],
+   "shows": [
+    "jungle",
+    "jungleb"
+   ]
+  }
+ ],
+ "lavatube": [
+  {
+   "name": "lavatube-start",
+   "position": [
+    1345.536,
+    39.031,
+    -3569.638
+   ],
+   "shows": [
+    "lavatube",
+    "village3"
+   ]
+  },
+  {
+   "name": "lavatube-middle",
+   "position": [
+    2217.149,
+    -0.961,
+    -3431.71
+   ],
+   "shows": [
+    "lavatube"
+   ]
+  },
+  {
+   "name": "lavatube-after-ribbon",
+   "position": [
+    2430.394,
+    95.34,
+    -4040.189
+   ],
+   "shows": [
+    "lavatube"
+   ]
+  },
+  {
+   "name": "lavatube-end",
+   "position": [
+    2802.708,
+    -39.955,
+    -4459.592
+   ],
+   "shows": [
+    "lavatube",
+    "citadel"
+   ]
+  }
+ ],
+ "maincave": [
+  {
+   "name": "maincave-start",
+   "position": [
+    1079.338,
+    8.058,
+    -3211.482
+   ],
+   "shows": [
+    "maincave",
+    "village3"
+   ]
+  },
+  {
+   "name": "maincave-to-darkcave",
+   "position": [
+    1018.598,
+    37.652,
+    -3038.37
+   ],
+   "shows": [
+    "maincave"
+   ]
+  },
+  {
+   "name": "maincave-to-robocave",
+   "position": [
+    1162.328,
+    10.796,
+    -3029.756
+   ],
+   "shows": [
+    "maincave"
+   ]
+  }
+ ],
+ "misty": [
+  {
+   "name": "misty-start",
+   "position": [
+    40.116,
+    3.693,
+    827.78
+   ],
+   "shows": [
+    "misty",
+    "village1"
+   ]
+  },
+  {
+   "name": "misty-silo",
+   "position": [
+    -164.185,
+    20.052,
+    891.471
+   ],
+   "shows": [
+    "misty",
+    "village1"
+   ]
+  },
+  {
+   "name": "misty-bike",
+   "position": [
+    73.861,
+    8.765,
+    1010.49
+   ],
+   "shows": [
+    "misty",
+    "village1"
+   ]
+  },
+  {
+   "name": "misty-backside",
+   "position": [
+    -74.266,
+    8.123,
+    1134.406
+   ],
+   "shows": [
+    "misty",
+    "village1"
+   ]
+  },
+  {
+   "name": "misty-silo2",
+   "position": [
+    -219.238,
+    23.935,
+    1016.135
+   ],
+   "shows": [
+    "misty",
+    "village1"
+   ]
+  }
+ ],
+ "ogre": [
+  {
+   "name": "ogre-start",
+   "position": [
+    207.465,
+    40.03,
+    -1782.511
+   ],
+   "shows": [
+    "ogre",
+    "village2"
+   ]
+  },
+  {
+   "name": "ogre-race",
+   "position": [
+    205.426,
+    39.991,
+    -2003.276
+   ],
+   "shows": [
+    "ogre"
+   ]
+  },
+  {
+   "name": "ogre-end",
+   "position": [
+    969.539,
+    34.479,
+    -3402.279
+   ],
+   "shows": [
+    "village3",
+    "ogre"
+   ]
+  }
+ ],
+ "robocave": [
+  {
+   "name": "robocave-start",
+   "position": [
+    1271.539,
+    17.016,
+    -2876.342
+   ],
+   "shows": [
+    "maincave",
+    "robocave"
+   ]
+  },
+  {
+   "name": "robocave-bottom",
+   "position": [
+    1327.017,
+    -23.709,
+    -2829.194
+   ],
+   "shows": [
+    "maincave",
+    "robocave"
+   ]
+  }
+ ],
+ "rolling": [
+  {
+   "name": "rolling-start",
+   "position": [
+    105.535,
+    10.455,
+    -1644.905
+   ],
+   "shows": [
+    "rolling",
+    "village2"
+   ]
+  }
+ ],
+ "snow": [
+  {
+   "name": "snow-start",
+   "position": [
+    1039.126,
+    240.165,
+    -3462.586
+   ],
+   "shows": [
+    "snow",
+    "village3"
+   ]
+  },
+  {
+   "name": "snow-fort",
+   "position": [
+    837.616,
+    219.031,
+    -3270.894
+   ],
+   "shows": [
+    "snow",
+    "village3"
+   ]
+  },
+  {
+   "name": "snow-flut-flut",
+   "position": [
+    605.92,
+    257.497,
+    -3399.033
+   ],
+   "shows": [
+    "snow",
+    "village3"
+   ]
+  },
+  {
+   "name": "snow-pass-to-fort",
+   "position": [
+    915.782,
+    224.026,
+    -3376.146
+   ],
+   "shows": [
+    "snow",
+    "village3"
+   ]
+  },
+  {
+   "name": "snow-by-ice-lake",
+   "position": [
+    769.327,
+    256.259,
+    -3478.141
+   ],
+   "shows": [
+    "snow",
+    "village3"
+   ]
+  },
+  {
+   "name": "snow-by-ice-lake-alt",
+   "position": [
+    745.443,
+    256.086,
+    -3432.36
+   ],
+   "shows": [
+    "snow",
+    "village3"
+   ]
+  },
+  {
+   "name": "snow-outside-fort",
+   "position": [
+    837.65,
+    220.087,
+    -3320.358
+   ],
+   "shows": [
+    "snow",
+    "village3"
+   ]
+  },
+  {
+   "name": "snow-outside-cave",
+   "position": [
+    781.461,
+    221.533,
+    -3339.028
+   ],
+   "shows": [
+    "snow",
+    "village3"
+   ]
+  },
+  {
+   "name": "snow-across-from-flut",
+   "position": [
+    664.526,
+    256.31,
+    -3355.329
+   ],
+   "shows": [
+    "snow",
+    "village3"
+   ]
+  }
+ ],
+ "sunken": [
+  {
+   "name": "sunken-start",
+   "position": [
+    530.297,
+    -144.47,
+    -1641.004
+   ],
+   "shows": [
+    "sunken",
+    "village2"
+   ]
+  },
+  {
+   "name": "sunken1",
+   "position": [
+    747.8,
+    -131.0,
+    -1593.624
+   ],
+   "shows": [
+    "sunken"
+   ]
+  },
+  {
+   "name": "sunken2",
+   "position": [
+    765.045,
+    -139.0,
+    -1686.911
+   ],
+   "shows": [
+    "sunken"
+   ]
+  },
+  {
+   "name": "sunken-tube1",
+   "position": [
+    646.875,
+    -139.0,
+    -1741.448
+   ],
+   "shows": [
+    "sunken"
+   ]
+  }
+ ],
+ "sunkenb": [
+  {
+   "name": "sunkenb-start",
+   "position": [
+    544.246,
+    -249.002,
+    -1657.409
+   ],
+   "shows": [
+    "sunken",
+    "sunkenb"
+   ]
+  },
+  {
+   "name": "sunkenb-helix",
+   "position": [
+    602.191,
+    -448.972,
+    -1782.125
+   ],
+   "shows": [
+    "sunken",
+    "sunkenb"
+   ]
+  }
+ ],
+ "swamp": [
+  {
+   "name": "swamp-start",
+   "position": [
+    449.838,
+    5.134,
+    -1790.356
+   ],
+   "shows": [
+    "swamp",
+    "village2"
+   ]
+  },
+  {
+   "name": "swamp-dock1",
+   "position": [
+    332.126,
+    1.422,
+    -2006.565
+   ],
+   "shows": [
+    "swamp",
+    "village2"
+   ]
+  },
+  {
+   "name": "swamp-cave1",
+   "position": [
+    379.321,
+    0.448,
+    -2016.218
+   ],
+   "shows": [
+    "swamp",
+    "village2"
+   ]
+  },
+  {
+   "name": "swamp-dock2",
+   "position": [
+    401.824,
+    8.91,
+    -2057.452
+   ],
+   "shows": [
+    "swamp",
+    "village2"
+   ]
+  },
+  {
+   "name": "swamp-cave2",
+   "position": [
+    497.446,
+    0.27,
+    -2089.847
+   ],
+   "shows": [
+    "swamp",
+    "village2"
+   ]
+  },
+  {
+   "name": "swamp-game",
+   "position": [
+    637.766,
+    -0.5,
+    -2030.251
+   ],
+   "shows": [
+    "swamp",
+    "village2"
+   ]
+  },
+  {
+   "name": "swamp-cave3",
+   "position": [
+    491.165,
+    0.906,
+    -1934.333
+   ],
+   "shows": [
+    "swamp",
+    "village2"
+   ]
+  }
+ ],
+ "title": [
+  {
+   "name": "title-start",
+   "position": [
+    -155.176,
+    54.334,
+    173.461
+   ],
+   "shows": [
+    "title"
+   ]
+  }
+ ],
+ "training": [
+  {
+   "name": "training-start",
+   "position": [
+    -1316.803,
+    6.854,
+    1057.733
+   ],
+   "shows": [
+    "training",
+    "village1"
+   ]
+  },
+  {
+   "name": "training-warp",
+   "position": [
+    -1314.337,
+    6.841,
+    1064.527
+   ],
+   "shows": [
+    "training",
+    "village1"
+   ]
+  },
+  {
+   "name": "game-start",
+   "position": [
+    -1316.831,
+    6.899,
+    1064.684
+   ],
+   "shows": [
+    "training",
+    "village1"
+   ]
+  }
+ ],
+ "village1": [
+  {
+   "name": "village1-hut",
+   "position": [
+    -155.972,
+    34.014,
+    187.986
+   ],
+   "shows": [
+    "village1"
+   ]
+  },
+  {
+   "name": "village1-intro",
+   "position": [
+    -126.579,
+    46.246,
+    212.053
+   ],
+   "shows": [
+    "village1"
+   ]
+  },
+  {
+   "name": "village1-warp",
+   "position": [
+    -126.579,
+    46.246,
+    212.053
+   ],
+   "shows": [
+    "village1"
+   ]
+  },
+  {
+   "name": "village1-demo-convo",
+   "position": [
+    -132.453,
+    46.246,
+    206.812
+   ],
+   "shows": [
+    "village1"
+   ]
+  },
+  {
+   "name": "intro-start",
+   "position": [
+    40.116,
+    3.693,
+    827.78
+   ],
+   "shows": [
+    "village1"
+   ]
+  }
+ ],
+ "village2": [
+  {
+   "name": "village2-start",
+   "position": [
+    356.68,
+    26.504,
+    -1504.246
+   ],
+   "shows": [
+    "village2"
+   ]
+  },
+  {
+   "name": "village2-warp",
+   "position": [
+    388.792,
+    22.375,
+    -1545.087
+   ],
+   "shows": [
+    "village2"
+   ]
+  },
+  {
+   "name": "village2-dock",
+   "position": [
+    308.678,
+    4.749,
+    -1668.35
+   ],
+   "shows": [
+    "village2"
+   ]
+  }
+ ],
+ "village3": [
+  {
+   "name": "village3-start",
+   "position": [
+    1090.826,
+    45.559,
+    -3431.218
+   ],
+   "shows": [
+    "village3"
+   ]
+  },
+  {
+   "name": "village3-warp",
+   "position": [
+    1110.785,
+    52.582,
+    -3487.774
+   ],
+   "shows": [
+    "village3"
+   ]
+  },
+  {
+   "name": "village3-farside",
+   "position": [
+    1080.016,
+    48.516,
+    -3547.52
+   ],
+   "shows": [
+    "village3"
+   ]
+  }
+ ]
+}

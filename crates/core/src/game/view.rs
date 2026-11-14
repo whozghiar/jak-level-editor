@@ -192,6 +192,8 @@ pub struct GameViewChunks {
   // nodes left out for a while (set_filter): (only, ids)
   filter: Option<(bool, HashSet<u32>)>,
   filter_serial: u64,
+  // what View shows of the gameplay elements and the zones (the rest drawn whatever)
+  shown: crate::io::zones::Shown,
   pub stats: Stats,
 }
 
@@ -378,6 +380,15 @@ impl GameViewChunks {
     }
   }
 
+  /// The gameplay elements and the zones drawn or not (View > Gameplay, Zones, Ocean)
+  pub fn set_shown(&mut self, shown: crate::io::zones::Shown) {
+    if shown != self.shown {
+      self.shown = shown;
+      self.filter_serial += 1;
+      self.seen = None;
+    }
+  }
+
   /// changes with each new filter (the interface reads the chunks again)
   pub fn filter_serial(&self) -> u64 {
     self.filter_serial
@@ -435,7 +446,10 @@ impl GameViewChunks {
       if n.kind != NodeKind::Render || !cache.visible[i] || cache.actor[i] != 0 {
         continue;
       }
-      if cache.reference.get(i) == Some(&true) || invisible(&n.extras) {
+      if cache.reference.get(i) == Some(&true)
+        || invisible(&n.extras)
+        || !crate::io::zones::view_shows(n.kind, &n.extras, self.shown)
+      {
         continue;
       }
       if let Some((only, ids)) = &self.filter
@@ -510,9 +524,14 @@ impl GameViewChunks {
         (synth, _) => {
           let k = serial();
           let rgba = synth.unwrap_or_default();
-          self
-            .palettes
-            .insert(k, Arc::new(TodPalette { rgba, local: true }));
+          self.palettes.insert(
+            k,
+            Arc::new(TodPalette {
+              rgba,
+              local: true,
+              ..Default::default()
+            }),
+          );
           k
         }
       };
@@ -710,7 +729,7 @@ mod tests {
     });
     let mut palette = TodPalette {
       rgba: vec![0; 64],
-      local: false,
+      ..Default::default()
     };
     palette.rgba[..4].copy_from_slice(&[128; 4]); // color 0: the ambient light alone, 1.0
     palette.rgba[32 + 20..32 + 24].copy_from_slice(&[255, 128, 0, 128]); // color 1: a lamp
@@ -826,6 +845,7 @@ mod tests {
     assert_ne!(gv.filter_serial(), serial);
     assert_eq!(gv.update(&doc).len(), 1);
     assert_eq!(gv.stats.triangles, 4);
+    let without_box = (gv.stats.chunks, gv.stats.triangles);
     // only the ground: the new geometry's chunk is gone
     gv.set_filter(Some((true, HashSet::from([ground]))));
     gv.update(&doc);
@@ -833,6 +853,16 @@ mod tests {
     gv.set_filter(None);
     gv.update(&doc);
     assert_eq!((gv.stats.chunks, gv.stats.triangles), (2, 6));
+    // View > Zones off: a zone's box left out
+    let mut doc = doc;
+    doc.find_mut(box_id).unwrap().extras = serde_json::json!({"og_zone": {}});
+    doc.begin_frame();
+    gv.set_shown(crate::io::zones::Shown {
+      zones: false,
+      ..Default::default()
+    });
+    gv.update(&doc);
+    assert_eq!((gv.stats.chunks, gv.stats.triangles), without_box);
   }
 
   #[test]

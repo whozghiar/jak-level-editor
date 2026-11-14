@@ -35,13 +35,15 @@ fn pow2(v: i32) -> bool {
   v > 0 && (v & (v - 1)) == 0
 }
 
-// the part of the document that does not come from Jak II
+// the part of the document that comes from Jak II or Jak 1 (not Jak 3's decor)
 fn from_jak2(n: &Node) -> bool {
-  n.extras
-    .get("og_import")
-    .and_then(|i| i.get("game"))
-    .and_then(Value::as_str)
-    == Some("jak2")
+  matches!(
+    n.extras
+      .get("og_import")
+      .and_then(|i| i.get("game"))
+      .and_then(Value::as_str),
+    Some("jak2" | "jak1")
+  )
 }
 
 /// Whether a decor part of Jak II is one of its structures, to offer: not the low-detail scenery a
@@ -65,7 +67,7 @@ pub fn mesh_lighting(mesh: &Mesh) -> f32 {
 }
 
 /// The mean brightness of the vertex colors of the document's decor that does not come from Jak II
-/// (0.5 is neutral), 0 when it has none.
+/// or Jak 1 (0.5 is neutral), 0 when it has none.
 pub fn document_lighting(doc: &Scene) -> f32 {
   let (mut sum, mut count) = (0.0f64, 0usize);
   let mut seen: HashSet<*const Mesh> = HashSet::new();

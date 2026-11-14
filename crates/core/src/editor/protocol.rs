@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 use super::Editor;
 use crate::io::game_data::data_dir;
+use crate::io::zones::view_shows;
 use crate::scene::{AlphaMode, Mesh, Scene, Texture, blend_mode_name};
 
 /// A node as the scene's answer gives it (84 bytes)
@@ -63,7 +64,7 @@ impl Editor {
     };
     for (i, n) in scene.nodes.iter().enumerate().take(cache.count) {
       let mut flags = 0;
-      if cache.visible[i] {
+      if cache.visible[i] && view_shows(n.kind, &n.extras, self.shown()) {
         flags |= FLAG_VISIBLE;
       }
       if n.locked {
@@ -115,6 +116,9 @@ impl Editor {
     }
     if let Some(p) = self.placement_preview_mesh() {
       snap.meshes.insert(p.uid as u32, p.clone());
+    }
+    for m in self.build_preview_meshes() {
+      snap.meshes.insert(m.uid as u32, m);
     }
     if let Some(i) = self.preview_icon_mesh() {
       snap.meshes.insert(i.uid as u32, i);

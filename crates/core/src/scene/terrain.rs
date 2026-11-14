@@ -834,24 +834,24 @@ pub fn make_terrain_mesh(g: &TerrainGrid) -> Arc<Mesh> {
   let mut mesh = Mesh::new();
   mesh.name = "terrain".into();
   let c = g.cell;
-  // per look: its flat ground, its slopes and walls
+  // per look: its flat ground, its slopes and walls; a look with no material at all takes the
+  // terrain's first one (never untextured: the game draws that as a checkerboard)
+  let any = g
+    .looks
+    .iter()
+    .flat_map(|l| [l.floor_material, l.wall_material])
+    .find(|&m| m >= 0)
+    .unwrap_or(-1);
+  let first = |a: i32, b: i32| [a, b, any].into_iter().find(|&m| m >= 0).unwrap_or(-1);
   let mut flats: Vec<Primitive> = Vec::with_capacity(g.looks.len());
   let mut steeps: Vec<Primitive> = Vec::with_capacity(g.looks.len());
   for lk in &g.looks {
     flats.push(Primitive {
-      material: if lk.floor_material >= 0 {
-        lk.floor_material
-      } else {
-        lk.wall_material
-      },
+      material: first(lk.floor_material, lk.wall_material),
       ..Default::default()
     });
     steeps.push(Primitive {
-      material: if lk.wall_material >= 0 {
-        lk.wall_material
-      } else {
-        lk.floor_material
-      },
+      material: first(lk.wall_material, lk.floor_material),
       ..Default::default()
     });
   }
@@ -1081,6 +1081,27 @@ mod tests {
       height,
       ..Default::default()
     }
+  }
+
+  #[test]
+  fn a_look_without_material_takes_the_terrains() {
+    // ground painted with a look of no material (a stroke with no level style): textured all the
+    // same, never drawn by the game as a checkerboard
+    let mut g = TerrainGrid::default();
+    g.looks[0].floor_material = 3;
+    g.looks[0].wall_material = 4;
+    g.looks.push(TerrainLook::default());
+    let st = stroke(BrushMode::Paint, Vec3::default(), 4.0, 0.0, 1.0);
+    apply_brush(&mut g, &st);
+    for c in g.look.iter_mut() {
+      *c = 1;
+    }
+    let mesh = make_terrain_mesh(&g);
+    assert!(
+      mesh.prims.iter().all(|p| p.material >= 0),
+      "{:?}",
+      mesh.prims.iter().map(|p| p.material).collect::<Vec<_>>()
+    );
   }
 
   #[test]

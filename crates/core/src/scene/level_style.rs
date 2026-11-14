@@ -1,8 +1,8 @@
 //! The look of a level's ground and walls, measured on its decor, to build in its style: the
 //! texture its floors draw most (and its walls), how many meters one repeat of it covers there, the
 //! light on it, and how uneven its ground is (the slums' worn cobbles, the desert's dunes, the
-//! industrial zone's flat slabs). The Build panel makes a floor (a "ground" shape, its bumps as the
-//! level's) and walls with them.
+//! industrial zone's flat slabs). A shape made in a level's style (the MCP's `place` with `style`)
+//! takes them: a floor (a "ground" shape, its bumps as the level's) and walls.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
@@ -43,10 +43,19 @@ impl Default for Surface {
 pub struct LevelStyle {
   pub floor: Surface,
   pub wall: Surface,
+  /// the next textures of its ground, the most drawn first (the slums' dirt beside their cobbles):
+  /// what a ground in its style is patched with
+  pub patches: Vec<Surface>,
   /// meters up and down of its ground
   pub bumps: f32,
   /// meters across a bump
   pub bump_size: f32,
+  /// square meters of its floors open to the sky: where it strews its ground details
+  pub open_area: f64,
+  /// how much of their brightest color each of the 8 palettes gives on its floors open to the sky,
+  /// channel by channel (scene::tod_ratios, measured where the sun shines, its tint kept: Spargus'
+  /// sun is orange): the light of ground made in its style
+  pub open_ratios: Option<[[f32; 3]; 8]>,
 }
 
 impl Default for LevelStyle {
@@ -54,8 +63,11 @@ impl Default for LevelStyle {
     Self {
       floor: Surface::default(),
       wall: Surface::default(),
+      patches: Vec::new(),
       bumps: 0.0,
       bump_size: 2.0,
+      open_area: 0.0,
+      open_ratios: None,
     }
   }
 }
@@ -72,8 +84,12 @@ struct Bin {
   /// area-weighted
   log_tile: f64,
   tile_area: f64,
-  /// area-weighted
-  color: Vec4,
+  /// its area and colors summed by brightness (k / 16, k = 0..=16)
+  light: [(f64, Vec4); 17],
+  /// the same of what lies open to the sky: a new place is built in the open, lit like the level's
+  /// open ground, not like its tunnels and covered streets (most of the industrial zone's pavement
+  /// by area)
+  open: [(f64, Vec4); 17],
 }
 
 type Bins = BTreeMap<i32, Bin>;
@@ -151,6 +167,34 @@ pub fn measure_style(level: &Scene) -> LevelStyle {
       .get(&cell_of(v))
       .is_some_and(|&h| v.y < h && v.y > h - 20.0)
   };
+  // the highest surface facing up on each cell: what lies under it is covered
+  let mut top: HashMap<u64, f32> = HashMap::new();
+  for (i, n) in level.nodes.iter().enumerate() {
+    let Some(mesh) = &n.mesh else { continue };
+    if n.kind != NodeKind::Render || cache.actor[i] != 0 {
+      continue;
+    }
+    let w = &cache.worlds[i];
+    for p in &mesh.prims {
+      if !material(p.material).is_some_and(|m| m.texture >= 0 && m.alpha != AlphaMode::Blend) {
+        continue;
+      }
+      for t in p.idx.chunks_exact(3) {
+        let pa = w.point(p.pos[t[0] as usize]);
+        let pb = w.point(p.pos[t[1] as usize]);
+        let pc = w.point(p.pos[t[2] as usize]);
+        let cr = cross(pb - pa, pc - pa);
+        let len = length(cr);
+        if len < 1e-4 || cr.y.abs() < 0.7 * len {
+          continue;
+        }
+        let c = (pa + pb + pc) * (1.0 / 3.0);
+        let h = top.entry(cell_of(c)).or_insert(c.y);
+        *h = h.max(c.y);
+      }
+    }
+  }
+  let open_sky = |c: Vec3| top.get(&cell_of(c)).is_none_or(|&h| c.y >= h - 1.0);
   // the floors: the level's ground (its terrain pieces) when it has some, not its roofs
   // by material; the walls of the level's shell (its pieces) apart from those of its instanced
   // decor (the trees' sides, the crates')
@@ -164,6 +208,9 @@ pub fn measure_style(level: &Scene) -> LevelStyle {
   let mut tilt_area = [0f64; 2];
   let mut tilt_sum = [0f64; 2];
   let mut edges: [Vec<f32>; 2] = [Vec::new(), Vec::new()];
+  // the palettes of the floors open to the sky, by texture, summed (each vertex's 8, channel by
+  // channel), and their brightest
+  let mut open_light: HashMap<i32, ([[f64; 3]; 8], [f64; 3])> = HashMap::new();
   for (i, n) in level.nodes.iter().enumerate() {
     let Some(mesh) = &n.mesh else { continue };
     if n.kind != NodeKind::Render || cache.actor[i] != 0 {
@@ -176,7 +223,8 @@ pub fn measure_style(level: &Scene) -> LevelStyle {
       .and_then(Value::as_bool)
       .unwrap_or(false) as usize;
     let shell = n.extras.get("og_terrain").is_some(); // a piece of the level's shell (tfrag)
-    for p in &mesh.prims {
+    let tod = n.tod.as_ref().filter(|t| t.fits(mesh));
+    for (pi, p) in mesh.prims.iter().enumerate() {
       let Some(m) = material(p.material) else {
         continue;
       };
@@ -242,12 +290,48 @@ pub fn measure_style(level: &Scene) -> LevelStyle {
         }
         if col {
           let cc = (p.col[a] + p.col[b] + p.col[c]) * (1.0 / 3.0);
-          bin.color = bin.color + cc * area;
+          let k =
+            ((0.299 * cc.x + 0.587 * cc.y + 0.114 * cc.z) * 16.0 + 0.5).clamp(0.0, 16.0) as usize;
+          bin.light[k].0 += area as f64;
+          bin.light[k].1 = bin.light[k].1 + cc * area;
+          if up > 0.85 && open_sky((pa + pb + pc) * (1.0 / 3.0)) {
+            bin.open[k].0 += area as f64;
+            bin.open[k].1 = bin.open[k].1 + cc * area;
+          }
+        }
+        if let Some(tod) = tod
+          && up > 0.85
+          && open_sky((pa + pb + pc) * (1.0 / 3.0))
+        {
+          let rgba = &tod.palette.as_ref().unwrap().rgba;
+          let (open_sum, open_brightest) = open_light.entry(m.texture).or_default();
+          for v in [a, b, c] {
+            let at = tod.index[pi][v] as usize * 32;
+            let Some(col) = rgba.get(at..at + 32) else {
+              continue;
+            };
+            for ch in 0..3 {
+              let mut best = 0f64;
+              for k in 0..8 {
+                let l = col[k * 4 + ch] as f64;
+                open_sum[k][ch] += l * area as f64;
+                best = best.max(l);
+              }
+              open_brightest[ch] += best * area as f64;
+            }
+          }
         }
       }
     }
   }
-  let mut s = LevelStyle::default();
+  let mut s = LevelStyle {
+    open_area: floors
+      .values()
+      .chain(ground.values())
+      .map(|b| b.open.iter().map(|o| o.0).sum::<f64>())
+      .sum(),
+    ..Default::default()
+  };
   let mat = |m: i32| &level.materials[m as usize];
   // by texture: a texture drawn by several materials (the forest's grass, split among four) counts
   // as one, its material the one drawing the most of it
@@ -264,7 +348,15 @@ pub fn measure_style(level: &Scene) -> LevelStyle {
       e.area += b.area;
       e.log_tile += b.log_tile;
       e.tile_area += b.tile_area;
-      e.color = e.color + b.color;
+      for (l, o) in e
+        .light
+        .iter_mut()
+        .zip(&b.light)
+        .chain(e.open.iter_mut().zip(&b.open))
+      {
+        l.0 += o.0;
+        l.1 = l.1 + o.1;
+      }
       let best = main.entry(t).or_insert((0.0, 0));
       if b.area > best.0 {
         *best = (b.area, m);
@@ -300,7 +392,12 @@ pub fn measure_style(level: &Scene) -> LevelStyle {
     if K_NEVER.iter().any(|w| name.contains(w)) {
       return true;
     }
-    floor && name.contains("wall")
+    // nor a floor the bed of a stream (its water is an actor, not in the decor: the forest's green
+    // stream rocks drawn over more of it than its orange grass)
+    floor
+      && ["wall", "stream", "river", "seabed"]
+        .iter()
+        .any(|w| name.contains(w))
   };
   // `strict`: only what is not unwanted; else anything not an overlay
   let pick = |all: &Bins, skip: i32, out: &mut Surface, strict: bool| {
@@ -328,8 +425,16 @@ pub fn measure_style(level: &Scene) -> LevelStyle {
       } else {
         2.0
       };
-      out.color = if b.color.w > 0.0 {
-        b.color * (1.0 / b.area) as f32
+      // the light most of it is drawn with, open to the sky (a tenth of it at least)
+      let open: f64 = b.open.iter().map(|l| l.0).sum();
+      let light = if open >= 0.1 * b.area {
+        &b.open
+      } else {
+        &b.light
+      };
+      let lit = light.iter().max_by(|x, y| x.0.total_cmp(&y.0)).unwrap();
+      out.color = if lit.0 > 0.0 {
+        lit.1 * (1.0 / lit.0) as f32
       } else {
         Vec4::new(0.5, 0.5, 0.5, 1.0)
       };
@@ -359,11 +464,41 @@ pub fn measure_style(level: &Scene) -> LevelStyle {
     }
   };
   // the ground, then the other floors; what is unwanted only when nothing else is
+  let mut floor_bins = &ground;
   for strict in [true, false] {
     for bins in [&ground, &floors] {
       if s.floor.material < 0 {
         pick(bins, -1, &mut s.floor, strict);
+        floor_bins = bins;
       }
+    }
+  }
+  // its other ground textures, two at most, each drawn on a twentieth of the floor's area at least
+  let mut skip: Vec<i32> = vec![mat(s.floor.material.max(0)).texture];
+  while s.floor.material >= 0 && s.patches.len() < 2 {
+    // of the same pieces as the floor (the level's ground, not its walkways' panels)
+    let mut out = Surface::default();
+    let rest: Bins = floor_bins
+      .iter()
+      .filter(|&(&m, _)| !skip.contains(&mat(m).texture))
+      .map(|(&m, &b)| (m, b))
+      .collect();
+    pick(&rest, -1, &mut out, true);
+    if out.material < 0 || out.area < s.floor.area * 0.05 {
+      break;
+    }
+    skip.push(mat(out.material).texture);
+    // the open ground's, lit like it, not a cave's floor or a tunnel's (a tenth of it open to the
+    // sky at least; the desert's cave floor is open in its canyons, drawn dark there)
+    let tex = mat(out.material).texture;
+    let open: f64 = floor_bins
+      .iter()
+      .filter(|&(&m, _)| mat(m).texture == tex)
+      .map(|(_, b)| b.open.iter().map(|l| l.0).sum::<f64>())
+      .sum();
+    let lum = |c: Vec4| 0.299 * c.x + 0.587 * c.y + 0.114 * c.z;
+    if open >= 0.1 * out.area && lum(out.color) >= 0.75 * lum(s.floor.color) {
+      s.patches.push(out);
     }
   }
   // the slopes and walls of a terrain: the level's ground's own banks and cliffs, else the walls
@@ -426,6 +561,30 @@ pub fn measure_style(level: &Scene) -> LevelStyle {
     s.bump_size = edge * 2.0;
     s.bumps = (tilt.tan() * edge * 0.5).clamp(0.0, 1.5);
   }
+  // the light of its floor's texture in the sun, else of all its floors there
+  let ratios = |(sum, brightest): &([[f64; 3]; 8], [f64; 3])| {
+    brightest.iter().all(|&b| b > 0.0).then(|| {
+      std::array::from_fn(|k| std::array::from_fn(|ch| (sum[k][ch] / brightest[ch]) as f32))
+    })
+  };
+  let floor_texture = usize::try_from(s.floor.material)
+    .ok()
+    .and_then(|m| level.materials.get(m))
+    .map_or(-1, |m| m.texture);
+  s.open_ratios = open_light.get(&floor_texture).and_then(ratios).or_else(|| {
+    let mut all = ([[0f64; 3]; 8], [0f64; 3]);
+    for (sum, brightest) in open_light.values() {
+      for k in 0..8 {
+        for ch in 0..3 {
+          all.0[k][ch] += sum[k][ch];
+        }
+      }
+      for ch in 0..3 {
+        all.1[ch] += brightest[ch];
+      }
+    }
+    ratios(&all)
+  });
   s
 }
 

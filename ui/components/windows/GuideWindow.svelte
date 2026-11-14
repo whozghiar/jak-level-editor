@@ -79,7 +79,7 @@
     ["help.layout", [1, 2, 3, 4, 5, 6]],
     ["help.camera", [1, 2, 3, 4]],
     ["help.story", [1, 2, 3]],
-    ["help.editing", [1, 2, 10, 3, 4, 5, 11, 12, 6, 7, 8, 9, 13]],
+    ["help.editing", [1, 2, 14, 10, 3, 4, 5, 11, 12, 6, 7, 8, 9, 13]],
   ];
 
   const ti = $derived(
@@ -112,9 +112,12 @@
     else if (a === "levels_tab") ui.leftTab = "levels";
     else if (a === "catalog_tab") ui.leftTab = "catalog";
     else if (a === "prefabs_tab") ui.leftTab = "prefabs";
-    else if (a === "build_tab") ui.leftTab = "build";
+    else if (a === "terrain_tab") ui.leftTab = "terrain";
+    else if (a === "game_tab") ui.leftTab = "gameplay";
+    else if (a === "zones_tab") ui.leftTab = "zones";
+    else if (a === "navmesh_tab") ui.leftTab = "navmesh";
     else if (a === "replace") {
-      call("select_only", { id: 0 });
+      ui.leftTab = "levels";
       ui.scrollToReplace = true;
     } else if (a === "export") windows.open("export");
     else if (a === "game_view")

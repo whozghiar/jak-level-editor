@@ -102,25 +102,6 @@ export interface ShapeParams {
   seed?: number; // ground (1)
 }
 
-/** What the Build panel and menu offer (shape_presets): walls of 4 m by 4 m, the grid of modular building. */
-export const shapePresets: { name: string; params: ShapeParams }[] = [
-  { name: "box", params: { kind: "box", size: [4, 4, 4] } },
-  { name: "floor", params: { kind: "box", size: [8, 0.5, 8] } },
-  { name: "wall", params: { kind: "box", size: [8, 4, 0.5] } },
-  { name: "doorway", params: { kind: "doorway", size: [4, 4, 0.5] } },
-  {
-    name: "window",
-    params: { kind: "window", size: [4, 4, 0.5], opening: [1.6, 1.4] },
-  },
-  { name: "pillar", params: { kind: "box", size: [1, 6, 1] } },
-  { name: "ramp", params: { kind: "ramp", size: [4, 2, 8] } },
-  { name: "stairs", params: { kind: "stairs", size: [4, 3, 6] } },
-  { name: "roof", params: { kind: "roof", size: [8, 3, 8] } },
-  { name: "roof-hip", params: { kind: "roof-hip", size: [8, 3, 10] } },
-  { name: "cylinder", params: { kind: "cylinder", size: [2, 6, 2] } },
-  { name: "ground", params: { kind: "ground", size: [16, 0.5, 16] } },
-];
-
 // a flat convex face, its corners in order facing `n`; `top`: the ground's top, its texture laid
 // from above
 interface Face {
@@ -320,7 +301,8 @@ type Overlay =
   | { kind: "cursor"; at: V2 }
   | { kind: "click"; at: V2; k: number } // k: its growth 0..1
   | { kind: "rect"; at: V2; to: V2; style: "" | "bar" | "knob" } // "": a selection box, "bar" a slider's track, "knob" its knob
-  | { kind: "label"; at: V2; text: string }; // a key of the translations (guide.*) or the text itself
+  | { kind: "label"; at: V2; text: string } // a key of the translations (guide.*) or the text itself
+  | { kind: "handle"; at: V2; hot: boolean }; // a stretch handle (stretch_tool): an orange disc, a double arrow across
 
 interface DrawnFace {
   depth: number;
@@ -335,7 +317,7 @@ class Picture {
   faces: DrawnFace[] = [];
   lines: { a: V2; b: V2; color: string }[] = []; // over the meshes: the selection's outline, the gizmo
   overlay: Overlay[] = [];
-  wall = WALL_COLOR; // the color of the walls' material (the build demo paints it)
+  wall = WALL_COLOR; // the color of the walls' material
   #f: V3;
   #r: V3;
   #u: V3;
@@ -584,6 +566,27 @@ class Picture {
         ctx.lineWidth = 1;
         ctx.stroke();
       }
+    } else if (o.kind === "handle") {
+      ctx.beginPath();
+      ctx.arc(x, y, o.hot ? 10 : 9, 0, 2 * Math.PI);
+      ctx.fillStyle = o.hot ? "rgb(255,214,90)" : "rgb(249,115,22)";
+      ctx.fill();
+      ctx.strokeStyle = "rgb(20,20,20)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x - 5, y);
+      ctx.lineTo(x + 5, y);
+      ctx.strokeStyle = "white";
+      ctx.stroke();
+      for (const s of [1, -1]) {
+        ctx.beginPath();
+        ctx.moveTo(x + 7 * s, y);
+        ctx.lineTo(x + 3 * s, y - 3.5);
+        ctx.lineTo(x + 3 * s, y + 3.5);
+        ctx.fillStyle = "white";
+        ctx.fill();
+      }
     } else if (o.kind === "click") {
       ctx.beginPath();
       ctx.arc(x, y, 6 + 16 * o.k, 0, 2 * Math.PI);
@@ -656,11 +659,8 @@ const GROUND = shape("box", [14, 0.2, 14], [0.8, 0.82, 0.85]);
 const BOX = shape("box", [1.6, 1.6, 1.6], CRATE);
 const PILLAR = shape("cylinder", [1.2, 3, 1.2], [0.55, 0.72, 1]);
 const WALL = shape("doorway", [4, 3, 0.4], null);
-const BACK = shape("box", [4, 3, 0.4], null);
-const SIDE = shape("window", [3.2, 3, 0.4], null);
 const PAD = shape("cylinder", [1.8, 0.3, 1.8], RED_PAD);
 const BALL = shape("cylinder", [0.6, 1, 0.6], [1, 0.9, 0.3]);
-const ROOF = shape("roof", [4.4, 1.6, 4.4], CRATE);
 const TOWER = shape("box", [2, 5, 2], WALL_COLOR);
 const CAP = shape("roof-hip", [2.6, 1.4, 2.6], RED_PAD);
 // what makes a level playable: flags on poles, a death zone, the walkable ground, a platform
@@ -685,7 +685,6 @@ export const demoNames = [
   "scale",
   "snap",
   "place",
-  "build",
   "prefab",
   "camera",
   "bounce",
@@ -732,7 +731,7 @@ export function drawDemo(
   cam.fov = 45;
   cam.pos = [7, 5.5, 9];
   cam.lookAt([0, 0.8, 0]);
-  if (name === "build" || name === "story") {
+  if (name === "story") {
     // taller
     cam.pos = [8, 7, 11];
     cam.lookAt([0, 2.2, 0]);
@@ -805,14 +804,19 @@ export function drawDemo(
     if (t > 1 && t < 3.2) readout(grip, "Y %+.0f°", 45 * k);
     label(corner, "guide.demo.rotate");
   } else if (name === "scale") {
+    // the Scale mode's orange arrow on a side (stretch_tool): pulled, that side goes out, the
+    // other stays where it is; its size by the cursor
     period(4);
     const k = 1 + ease(t, 1, 2.8);
-    const pivot: V3 = [0, 0.8, 0];
-    mesh(BOX, scale([k, 1, 1]), SELECTED);
-    pic.gizmoAxes(pivot, 1 + 0.8 * k, t > 0.8 && t < 3 ? 0 : -1);
-    const grip = screen(add(pivot, [1 + 0.8 * k, 0, 0]));
+    mesh(
+      BOX,
+      chain(translate([0.8 * (k - 1), 0, 0]), scale([k, 1, 1])),
+      SELECTED,
+    );
+    const grip = screen([0.8 * (2 * k - 1) + 0.3, 0.8, 0]);
+    pic.overlay.push({ kind: "handle", at: grip, hot: t > 0.8 && t < 3 });
     cursor(t < 0.9 ? mix2(start, grip, ease(t, 0, 0.9)) : grip);
-    if (t > 1 && t < 3.2) readout(grip, "X x%.2f", k);
+    if (t > 1 && t < 3.2) readout(grip, "%.1f m", 1.6 * k);
     label(corner, "guide.demo.scale");
   } else if (name === "local") {
     // a catwalk turned: in the world's axes the arrow goes across it, in its own along it
@@ -871,28 +875,6 @@ export function drawDemo(
     click(screen(add(along(2.7), [0, 0.8, 0])), (t - 2.7) / 0.4);
     cursor(screen(add(along(t), [0, 0.8, 0])));
     label(corner, "guide.demo.place");
-  } else if (name === "build") {
-    // walls rise one after the other, a roof on them, then the palette's materials on the selection
-    period(6);
-    const colors: V3[] = [
-      [0.7, 0.85, 1],
-      [1, 0.75, 0.55],
-      [0.7, 0.95, 0.7],
-    ];
-    const painting = t > 2.4;
-    if (painting) pic.wall = colors[Math.floor((t - 2.4) / 1.2) % 3];
-    const tint = painting ? SELECTED : NONE;
-    const rise = (s: Shape, at: M, from: number) => {
-      const k = ease(t, from, from + 0.4);
-      if (k > 0) mesh(s, chain(at, scale([1, k, 1])), tint);
-    };
-    const quarter = rotate(axisAngle([0, 1, 0], radians(90)));
-    rise(WALL, translate([0, 0, 1.8]), 0.1);
-    rise(BACK, translate([0, 0, -1.8]), 0.4);
-    rise(SIDE, chain(translate([-1.8, 0, 0]), quarter), 0.7);
-    rise(SIDE, chain(translate([1.8, 0, 0]), quarter), 1);
-    if (t > 1.5) mesh(ROOF, translate([0, 3 + 2 * (1 - ease(t, 1.5, 1.9)), 0]));
-    label(corner, painting ? "guide.demo.build_paint" : "guide.demo.build");
   } else if (name === "prefab") {
     // a group selected and saved, then placed again elsewhere
     period(5);
@@ -1098,56 +1080,28 @@ export function drawDemo(
           : "guide.demo.spawn_back",
     );
   } else if (name === "grow") {
-    // a wall stretched by its end: more bays and pillars, not a wider texture
+    // a wall pulled by the orange handle at its end: more bays and pillars, not a wider texture
     period(5);
+    // its left end stays where it is
+    const x0 = -5;
     const len = 4 + 6 * ease(t, 1, 3.4);
     const bays = Math.max(2, Math.round(len / 2));
     const b = len / bays;
     for (let i = 0; i < bays; i++)
       mesh(
         BAY,
-        chain(
-          translate([-len / 2 + b * (i + 0.5), 0, 0]),
-          scale([b / 2, 1, 1]),
-        ),
+        chain(translate([x0 + b * (i + 0.5), 0, 0]), scale([b / 2, 1, 1])),
         SELECTED,
       );
     for (let i = 0; i <= bays; i++)
-      mesh(PIER, translate([-len / 2 + b * i, 0, 0]), SELECTED);
-    const tip: V3 = [len / 2, 1.5, 0];
-    pic.gizmoAxes(tip, 0.8, t > 0.8 && t < 3.6 ? 0 : -1);
-    const grip = screen(add(tip, [0.6, 0, 0]));
+      mesh(PIER, translate([x0 + b * i, 0, 0]), SELECTED);
+    const tip: V3 = [x0 + len + 0.3, 1.5, 0];
+    const grip = screen(tip);
+    pic.overlay.push({ kind: "handle", at: grip, hot: t > 0.8 && t < 3.6 });
     cursor(t < 0.9 ? mix2(start, grip, ease(t, 0, 0.9)) : grip);
     if (t > 1 && t < 3.6) readout(grip, "%.1f m", len);
     label(corner, "guide.demo.grow");
   }
-  pic.draw(ctx);
-  return true;
-}
-
-/**
- * Draws a shape seen from above at three quarters, w x h pixels (the Build panel's buttons,
- * ToolDemo::icon): a preset's name (shapePresets) or its params. False for a preset that does not exist.
- */
-export function drawIcon(
-  ctx: CanvasRenderingContext2D,
-  shape: string | ShapeParams,
-  w: number,
-  h: number,
-): boolean {
-  const params =
-    typeof shape === "string"
-      ? shapePresets.find((p) => p.name === shape)?.params
-      : shape;
-  if (!params) return false;
-  const m = makeShape(params);
-  const cam = new Camera();
-  cam.fov = 35;
-  cam.yaw = 0.65;
-  cam.pitch = -0.5;
-  cam.frame(m.lo, m.hi);
-  const pic = new Picture(cam, w, h);
-  pic.mesh(m, IDENTITY, WALL_COLOR);
   pic.draw(ctx);
   return true;
 }

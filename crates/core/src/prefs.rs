@@ -45,6 +45,9 @@ pub struct Prefs {
   /// the games installed whose levels are extracted and tried, by game ("jak3": its folder),
   /// chosen in the settings (io/game_install.rs); a host's (the OpenGOAL Launcher's) comes first
   pub game_installs: std::collections::BTreeMap<String, String>,
+  /// the game new levels are made for, the user's last choice (the window at the start, File >
+  /// New level, the Game menu): "jak1", "jak2", "" for Jak 3 (LevelSettings::game)
+  pub game: String,
 }
 
 fn env(k: &str) -> Option<String> {

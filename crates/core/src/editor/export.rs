@@ -13,7 +13,8 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use super::Editor;
-use super::levels::make_jak2_level;
+use super::assembly::{ExportWork, export_all, export_record};
+use super::levels::{make_game_level, split_document_level};
 use super::project::project_folder_name;
 use crate::i18n::tr;
 use crate::io::game_export::{
@@ -100,9 +101,33 @@ impl Editor {
   // ----------------------------------------------------------------------------------------------
 
   /// The options of a first export of the document (App::default_export_options)
+  /// The model file of each prop of Jak 1 the game moves or breaks (io/prop_actors.rs), by its
+  /// name: the library's, of the level it came from
+  fn prop_models(&self) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    let lib = self.game_library("jak1");
+    for n in &self.scene.nodes {
+      let (motion, breaks) = crate::io::prop_actors::active(&n.extras);
+      if (motion.is_none() && breaks.is_none())
+        || n.extras["og_import"]["game"] != "jak1"
+        || out.contains_key(&n.name)
+      {
+        continue;
+      }
+      let level = n.extras["og_import"]["level"].as_str().unwrap_or_default();
+      if let Some(m) = lib.model_named(&n.name, level) {
+        out.insert(n.name.clone(), m.path.clone());
+      }
+    }
+    out
+  }
+
   pub fn default_export_options(&mut self) -> LevelExportOptions {
     let data = self.document_game_data();
-    let project = project_folder_name(&self.project_name());
+    let mut project = project_folder_name(&self.project_name());
+    if let Some(group) = self.project_group() {
+      project = format!("{group}/{project}");
+    }
     default_export_options(
       &mut self.scene,
       data.as_deref(),
@@ -126,7 +151,10 @@ impl Editor {
       self.export.options.start = start;
       self.export.start = start;
     }
-    let data = self.document_game_data();
+    // a level for Jak 1 or Jak II replaces none of Jak 3's
+    let data = self
+      .document_game_data()
+      .filter(|_| self.scene.settings.game() == "jak3");
     let mut replaceable: Vec<String> = Vec::new();
     for l in [&self.scene.settings.replaces, &self.scene.settings.level] {
       let has_dgo = data
@@ -142,7 +170,10 @@ impl Editor {
 
   /// What is wrong with the export's names (a translation key), None when they can go
   pub fn export_check(&mut self, o: &LevelExportOptions) -> Option<&'static str> {
-    let data = self.document_game_data();
+    // the game's data is Jak 3's: its levels' names taken there only
+    let data = self
+      .document_game_data()
+      .filter(|_| self.scene.settings.game() == "jak3");
     check_export_names(o, data.as_deref())
   }
 
@@ -161,11 +192,24 @@ impl Editor {
 
   /// Writes the level for the game (App::export_for_game) on a worker; `wait`: in this call (the
   /// remote control's). Its report, or why it failed, in `export` once done (export_state).
+  /// The document exported with `o`, its options kept as its last export (LevelSettings::export).
+  /// A project of several levels: each of its levels with the options of its own last export, into
+  /// its own folder (`o` unused).
   pub fn export_for_game(&mut self, o: LevelExportOptions, wait: bool) -> Result<(), String> {
     if self.busy("export") {
       return Err("an export is going on".into());
     }
-    let work = self.export_work(o)?;
+    let groups = self.linked_groups();
+    let work: ExportWork = if groups.is_empty() {
+      self.scene.settings.export = export_record(&o);
+      Box::new(self.export_work(o)?)
+    } else {
+      let mut works = Vec::new();
+      for g in groups {
+        works.push(self.linked_export_work(g, "")?.0);
+      }
+      Box::new(move || export_all(works))
+    };
     if wait {
       let r = work();
       self.export_done(r);
@@ -188,17 +232,22 @@ impl Editor {
     if !self.document_open() {
       return Err(tr("export.no_document").into());
     }
+    // for the game the level is made for (the window's options do not carry it)
+    o.game = self.scene.settings.game.clone();
     self.export.options = o.clone();
     self.export.level = self.scene.settings.level.clone();
+    self.scene.settings.collision_heights = o.collision_heights;
+    self.scene.settings.ocean = o.ocean.clone();
     // the game's lighting of the levels' decor, for a document made before the extraction kept it
     let lit = self.restore_level_lighting();
     if lit > 0 {
       log_info!(tr("log.lighting_restored"), lit);
     }
     (o.navmeshes, o.navmesh_names) = world_navmeshes(&self.scene);
+    o.prop_models = self.prop_models();
     // the levels as extracted (read once): the pieces of their decor deleted, moved or hidden take
     // the game's collision with them
-    let mut to_read: Vec<(String, String, Option<String>)> = Vec::new();
+    let mut to_read: Vec<(String, String, Option<(&str, String)>)> = Vec::new();
     if o.game_collision {
       for level in collision_levels(&self.scene) {
         if o.originals.contains_key(&level) {
@@ -208,14 +257,12 @@ impl Editor {
           o.originals.insert(level, s.clone());
           continue;
         }
-        // a level of Jak II (jak2-<name>): read from its library, named as the document has it
-        let jak2 = level.strip_prefix("jak2-").map(str::to_string);
-        let entry = match &jak2 {
-          Some(name) => self.library_jak2.level(name),
-          None => self.library.level(&level),
-        };
-        if let Some(e) = entry {
-          to_read.push((level.clone(), e.background.clone(), jak2));
+        // a level of Jak II or Jak 1 (jak2-<name>, jak1-<name>): read from its game's library,
+        // named as the document has it
+        let (game, name) = split_document_level(&level);
+        if let Some(e) = self.game_library(game).level(name) {
+          let other = (!game.is_empty()).then(|| (game, name.to_string()));
+          to_read.push((level.clone(), e.background.clone(), other));
         }
       }
     }
@@ -225,17 +272,30 @@ impl Editor {
       && let Some(e) = self.library.level(&o.replaces)
     {
       o.region_trees = e.region_trees.clone();
+      // the regions made zones of the editor's (editor/regions.rs): the zones do it now
+      let gone = &self.scene.settings.regions_replaced;
+      let level = o.replaces.clone();
+      if let Some(trees) = o.region_trees.as_object_mut() {
+        for t in trees.values_mut() {
+          if let Some(regions) = t.get_mut("regions").and_then(Value::as_array_mut) {
+            regions.retain(|r| {
+              let id = r["id"].as_u64().unwrap_or(u64::MAX);
+              !gone.contains(&format!("{level}:{id}"))
+            });
+          }
+        }
+      }
     }
     self.scene.begin_frame(); // the world matrices and what is shown, after the last changes
     let scene = self.scene.clone();
     let data = self.document_game_data();
     let work = move || {
       let mut read = Vec::new();
-      for (level, background, jak2) in to_read {
+      for (level, background, other) in to_read {
         match read_original(Path::new(&background)) {
           Ok(mut s) => {
-            if let Some(name) = jak2 {
-              make_jak2_level(&mut s, 0, &name);
+            if let Some((game, name)) = other {
+              make_game_level(&mut s, 0, &name, game);
               s.begin_frame();
             }
             let s = Arc::new(s);
@@ -676,6 +736,31 @@ mod tests {
     // the options kept for the next time the window opens
     let again = ed.call("export_defaults", &json!({})).unwrap();
     assert_eq!(again["options"]["folder"], json!(o.folder));
+    let _ = std::fs::remove_dir_all(&tmp);
+  }
+
+  #[test]
+  fn a_level_made_for_jak2_exported_for_it() {
+    // the Game menu on the level open: its export under Jak II's folders, nothing of Jak 3 to
+    // replace; the choice undone
+    let tmp = temp_dir("editor-export-game");
+    let mut ed = editor();
+    small_level(&mut ed);
+    ed.call("set_game", &json!({"game": "jak2"})).unwrap();
+    assert_eq!(ed.get_state()["document"]["game"], "jak2");
+    let d = ed.call("export_defaults", &json!({})).unwrap();
+    assert_eq!(d["replaceable"], json!([]));
+    let mut o: LevelExportOptions = serde_json::from_value(d["options"].clone()).unwrap();
+    o.folder = tmp.join("export").to_string_lossy().into_owned();
+    let s = ed.call("export_for_game", &json!({"options": o})).unwrap();
+    let level_dir = s["report"]["level_dir"].as_str().unwrap_or_default();
+    assert!(
+      level_dir.ends_with("custom_assets/jak2/levels/my-testlvl")
+        && Path::new(level_dir).join("my-testlvl.gd").is_file(),
+      "{s}"
+    );
+    ed.call("undo", &json!({})).unwrap();
+    assert_eq!(ed.scene.settings.game(), "jak3", "the choice undone");
     let _ = std::fs::remove_dir_all(&tmp);
   }
 

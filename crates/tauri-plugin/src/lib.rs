@@ -240,7 +240,7 @@ fn setup<R: Runtime>(app: &tauri::AppHandle<R>, options: Options, host: Host) {
       log_error!("%s", e);
     }
     if !options.open_level.is_empty()
-      && let Err(e) = ed.load_level(&options.open_level, false)
+      && let Err(e) = ed.load_level(&options.open_level, "")
     {
       log_error!("%s", e);
     }
@@ -373,7 +373,7 @@ fn serve(
       }
     }
     // the panels' pictures: preview/<kind>, thumb/<name>, palette (editor/thumbs.rs)
-    "preview" | "thumb" | "palette" => {
+    "preview" | "thumb" | "palette" | "voice" | "sound" => {
       match jle_core::editor::thumbs::serve(&editor.0, route, rest, &param) {
         Some((ct, b)) => answer(StatusCode::OK, ct, b),
         None => bytes(None),

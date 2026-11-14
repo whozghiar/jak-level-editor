@@ -16,8 +16,9 @@ import { store } from "./scene_store";
 import { NodeFlag } from "./types";
 import { viewport } from "./viewport_api";
 
-/** What plays (the node drawn moving: 0 none), for the inspector */
-export const previewState = $state({ node: 0 });
+/** What plays (the node drawn moving: 0 none; what: animation | motion | break | effect; paused:
+ * held at the frame it reached), for the inspector */
+export const previewState = $state({ node: 0, what: "", paused: false });
 
 interface Skin {
   prim: number;
@@ -52,6 +53,8 @@ function end() {
   if (playing?.iconEntry) store.releaseMesh(playing.iconEntry.uid);
   playing = null;
   previewState.node = 0;
+  previewState.what = "";
+  previewState.paused = false;
   stopAnimating?.();
   stopAnimating = null;
   viewport.requestRedraw();
@@ -114,11 +117,21 @@ export async function startPreview(
     iconWorld: null,
   };
   previewState.node = p.node;
+  previewState.what = String(args.what ?? "");
+  previewState.paused = false;
   last = performance.now();
   stopAnimating = viewport.animate();
   return true;
 }
 
+/** Holds what plays at the frame it reached (the object left there), or lets it go on */
+export function pausePreview(paused: boolean) {
+  previewState.paused = paused;
+  last = performance.now(); // going on from there, not jumping by the time paused
+  viewport.requestRedraw();
+}
+
+/** Stops what plays, the object back as it was */
 export async function stopPreview() {
   end();
   await call("stop_preview").catch(() => {});
@@ -191,9 +204,10 @@ export function attachPreview(): () => void {
     viewport.addOverlay((r, rs) => {
       const p = playing;
       if (!p) return;
-      // the time goes on: the engine's frame asked
+      // the time goes on (not while paused: the object stays at that frame): the engine's frame asked
       const now = performance.now();
-      frames.send("preview_frame", { dt: (now - last) / 1000 });
+      if (!previewState.paused)
+        frames.send("preview_frame", { dt: (now - last) / 1000 });
       last = now;
       if (p.icon) {
         if (p.iconEntry?.data && p.iconWorld)

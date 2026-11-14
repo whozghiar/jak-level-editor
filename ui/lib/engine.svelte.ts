@@ -13,11 +13,11 @@
 //   selection: { count, primary, hash, group, level, topology_editable }
 //       group: group_of(primary), 0 none; level: level_of_node(primary); topology_editable(primary)
 //   clipboard_empty: nothing copied yet
-//   tool: "select" | "place" | "topology" | "terrain" | "collision"
+//   tool: "select" | "place" | "topology" | "terrain" | "collision" | "build" | "erase"
 //   gizmo: { mode: "translate" | "rotate" | "scale", local, snap: { enabled, translate, rotate_deg, scale } }
 //   brush: { magnet, size } (the terrain brush: M and [ ] change them)
-//   view: { game_view, game_view_ready, game_view_error, effects, actors, ocean, fog, navmesh,
-//           labels, grid, textures, select_terrain } (the View menu; game_view_error: why it is not ready)
+//   view: { game_view, game_view_ready, game_view_error, effects, actors, ocean, gameplay, fog,
+//           navmesh, labels, grid, textures, zones, select_terrain } (the View menu; game_view_error: why it is not ready)
 //   story: { available, ... } (the story bar: the game's data has a story and the document has nodes)
 //   loading: a level is being read or added, or the asset store is busy (status bar "loading...")
 //   remote_clients: assistants connected through the MCP server
@@ -37,11 +37,13 @@ export type Job = {
   total: number;
   finished?: boolean;
 };
-export type Tool = "select" | "place" | "topology" | "terrain" | "collision";
+export type Tool =
+  "select" | "place" | "topology" | "terrain" | "collision" | "build" | "erase";
 export type GizmoMode = "translate" | "rotate" | "scale";
 
 const defaults = () => ({
-  // level: the level opened (settings.level); replaces: the game's level it replaces (Level > Replace)
+  // level: the level opened (settings.level); replaces: the game's level it replaces (Level > Replace);
+  // haze: how hazy it is in the game
   document: {
     open: false,
     title: "",
@@ -49,9 +51,19 @@ const defaults = () => ({
     unsaved: false,
     level: "",
     replaces: "",
+    haze: 0,
+    // a project of levels: its name ("" a level); the Gameplay and Zones tabs: what a click
+    // selects, the level they place into (its group, 0 the document's)
+    project: "",
+    selectable_only: "",
+    target_level: 0,
+    // the game the level is made for ("jak1", "jak2", "jak3"), which its export follows
+    game: "jak3",
   },
   projects_root: "",
   recent_projects: [] as string[],
+  // the game new levels are for (Prefs::game): the window at the start, the Levels tab
+  default_game: "jak3",
   history: {
     can_undo: false,
     can_redo: false,
@@ -86,12 +98,14 @@ const defaults = () => ({
     effects: true,
     actors: true,
     ocean: true,
+    gameplay: true,
     fog: true,
     navmesh: true,
     collision: false,
     labels: true,
     grid: true,
     textures: true,
+    zones: true,
     select_terrain: false,
   } as Record<string, any>,
   story: { available: false } as Record<string, any>,

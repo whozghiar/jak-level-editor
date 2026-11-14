@@ -1,16 +1,18 @@
 <script lang="ts">
-  // The inspector's Structure (editor/structures): a wall, a floor or a house of a level's own
-  // pieces, its size and look. A size changed makes it again with more or fewer of its pieces (a
-  // wall twice as long, twice as many bays and pillars), never stretched: one undo step.
-  import { t } from "../../lib/i18n";
+  // The inspector's Structure (editor/structures): a wall, a floor, a house of a level's own
+  // pieces, a rampart of a zone's kit (editor/ramparts), stairs (editor/stairs). Its size is the
+  // view's: the orange arrows on its ends, sides and top (editor/stretch) make it longer, wider or
+  // higher with more of its pieces. Here: what it is, a rampart's piece clicked made a gate or a
+  // watchtower; under "More settings" (`more`), its look (wear, windows, another draw, its stairs).
+  import { has, t } from "../../lib/i18n";
+  import { wallName } from "../panels/WallsSection.svelte";
   import Tip from "../common/Tip.svelte";
-  import DragNumber from "./DragNumber.svelte";
   import { button, check, heading, muted, query, send } from "./edit.svelte";
 
-  let { id }: { id: number } = $props();
+  let { id, more = false }: { id: number; more?: boolean } = $props();
 
   type Structure = {
-    kind: "wall" | "floor" | "house";
+    kind: "wall" | "floor" | "house" | "rampart" | "stairs";
     level: string;
     size: [number, number, number];
     floors: number;
@@ -19,6 +21,24 @@
     seed: number;
     windows: boolean;
     group: number;
+    // a rampart's
+    kit: string;
+    gates: number[];
+    towers: number[];
+    module?: [number, number, number, number];
+    bays?: number;
+    corners?: number;
+    turns?: number[];
+    closed?: boolean;
+    picked?: {
+      piece: "corner" | "wall" | "gate" | "tower";
+      index: number;
+    } | null;
+    // stairs': their flight (a piece of the game, else their kit's stairs), how many
+    piece?: string;
+    flights?: number;
+    across?: number;
+    game_stairs?: { level: string; piece: string }[];
   };
   const q = query<Structure | null>("structure_info", () =>
     id ? { id } : null,
@@ -32,29 +52,19 @@
     await send("set_structure", { id, ...args });
     busy = false;
   }
-  function setSize(i: number, v: number) {
-    if (!st || !Number.isFinite(v)) return;
-    const size = [...st.size];
-    size[i] = v;
-    set({ size });
-  }
-  // [label, axis] of each kind's sizes
-  const sizes: Record<string, [string, number][]> = {
-    wall: [
-      ["structure.length", 0],
-      ["structure.height", 1],
-      ["structure.thickness", 2],
-    ],
-    floor: [
-      ["structure.width", 0],
-      ["structure.depth", 2],
-      ["structure.thickness", 1],
-    ],
-    house: [
-      ["structure.width", 0],
-      ["structure.depth", 2],
-    ],
-  };
+  // a rampart: its module
+  const U = $derived(st?.module?.[0] ?? 1);
+  const Tw = $derived(st?.module?.[1] ?? 0);
+  const zoneName = wallName;
+  const stairsLabel = (piece: string) =>
+    !piece
+      ? t("build.stairs.kit")
+      : has(`stairs.game.${piece}`)
+        ? t(`stairs.game.${piece}`)
+        : piece;
+  const toggle = (list: number[], i: number) =>
+    list.includes(i) ? list.filter((x) => x !== i) : [...list, i];
+
   const wears: [string, number][] = [
     ["build.house.wear.none", 0],
     ["build.house.wear.some", 0.5],
@@ -62,41 +72,73 @@
   ];
 </script>
 
-{#if st}
+{#if st && !more}
   <h3 class={heading}>{t(`structure.kind.${st.kind}`)}</h3>
+  <p class={muted}>{t("structure.handles.hint")}</p>
+  {#if st.kind === "rampart"}
+    <!-- the piece clicked: a wall made a gate and back (a watchtower made a corner again) -->
+    {#if st.picked && st.picked.piece !== "corner"}
+      {@const pk = st.picked}
+      <span class="mt-1 inline-flex"
+        ><button
+          class={button}
+          disabled={busy}
+          onclick={() =>
+            pk.piece === "wall" || pk.piece === "gate"
+              ? set({ gates: toggle(st.gates, pk.index) })
+              : set({ towers: toggle(st.towers, pk.index) })}
+          >{t(`structure.rampart.make.${pk.piece}`)}</button
+        ></span
+      >
+    {:else}
+      <p class="{muted} mt-1">{t("structure.rampart.pick")}</p>
+    {/if}
+  {/if}
+{:else if st && st.kind === "rampart"}
+  <p class={muted}>
+    {t("structure.rampart.text", zoneName(st.kit), U, Tw, st.module?.[2] ?? 0)}
+    {t("structure.rampart.count", st.bays ?? 0, st.corners ?? 0)}
+  </p>
+  <Tip guide="ramparts" />
+  <div class="mt-1 flex flex-wrap gap-1">
+    <button class={button} disabled={busy} onclick={() => set({ towers: [] })}
+      >{t("structure.rampart.towers_none")}</button
+    >
+  </div>
+{:else if st && st.kind === "stairs"}
+  <p class={muted}>
+    {t(
+      "structure.stairs.text",
+      st.flights ?? 1,
+      st.across ?? 1,
+      st.piece ? stairsLabel(st.piece) : zoneName(st.kit),
+    )}
+  </p>
+  <div class="mt-1 flex items-center gap-2">
+    <span class="w-24 text-neutral-400" title={t("build.stairs.flight.tip")}
+      >{t("build.stairs.flight")}</span
+    >
+    <select
+      class="flex-1 rounded border border-[#2a2a2a] bg-[#0b0b0b] px-1 py-0.5 text-xs"
+      disabled={busy}
+      value={st.piece ? `${st.level}|${st.piece}` : ""}
+      onchange={(e) => {
+        const v = e.currentTarget.value;
+        if (!v) return void set({ kit: st.kit, piece: "" });
+        const [level, piece] = v.split("|");
+        void set({ level, piece });
+      }}
+    >
+      {#if st.kit}<option value="">{t("build.stairs.kit")}</option>{/if}
+      {#each st.game_stairs ?? [] as g (g.piece)}
+        <option value={`${g.level}|${g.piece}`}>{stairsLabel(g.piece)}</option>
+      {/each}
+    </select>
+  </div>
+{:else if st}
   <p class={muted}>{t("structure.text", st.level)}</p>
   <Tip guide="structures" />
   <div class="mt-1 flex flex-col gap-1">
-    {#each sizes[st.kind] as [label, i] (label)}
-      <div class="flex items-center gap-2">
-        <span class="w-24 text-neutral-400">{t(label)}</span>
-        <DragNumber
-          class="flex-1"
-          value={st.size[i]}
-          step={0.1}
-          min={i === 2 && st.kind === "wall" ? 0.1 : 1}
-          max={400}
-          digits={1}
-          unit="m"
-          disabled={busy}
-          onchange={(v) => setSize(i, v)}
-        />
-      </div>
-    {/each}
-    {#if st.kind === "house"}
-      <div class="flex items-center gap-2">
-        <span class="w-24 text-neutral-400">{t("build.house.floors")}</span>
-        {#each [1, 2, 3, 4, 5, 6] as f (f)}
-          <button
-            class="rounded border px-1.5 py-0.5 text-xs {st.floors === f
-              ? 'border-orange-500 bg-orange-500/15'
-              : 'border-[#2a2a2a] bg-[#0b0b0b]'}"
-            disabled={busy}
-            onclick={() => set({ floors: f })}>{f}</button
-          >
-        {/each}
-      </div>
-    {/if}
     <div class="flex items-center gap-2">
       <span class="w-24 text-neutral-400">{t("build.house.wear")}</span>
       {#each wears as [label, w] (w)}
@@ -130,6 +172,5 @@
       ></span
     >
     <Tip text={t("structure.another.tip")} />
-    <p class={muted}>{t("structure.grow.tip")}</p>
   </div>
 {/if}

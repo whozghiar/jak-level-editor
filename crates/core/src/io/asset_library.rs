@@ -422,12 +422,18 @@ pub fn load_model_asset(path: &str, skin: bool) -> Result<LoadedMesh, String> {
       ..Default::default()
     },
   )?;
-  let mut mesh = Mesh::new();
   let stem = Path::new(path)
     .file_stem()
     .unwrap_or_default()
     .to_string_lossy();
-  mesh.name = strip_lod(&stem).0.to_string();
+  bake_scene(tmp, strip_lod(&stem).0).map_err(|e| format!("{e} in {path}"))
+}
+
+/// Every render node of a scene baked into one mesh, in the scene's space (load_model_asset; the
+/// preview of a variant of a prefab)
+pub fn bake_scene(mut tmp: Scene, name: &str) -> Result<LoadedMesh, String> {
+  let mut mesh = Mesh::new();
+  mesh.name = name.to_string();
   let cache = tmp.cache();
   for (i, n) in tmp.nodes.iter().enumerate() {
     let Some(m) = &n.mesh else { continue };
@@ -449,7 +455,7 @@ pub fn load_model_asset(path: &str, skin: bool) -> Result<LoadedMesh, String> {
     }
   }
   if mesh.prims.is_empty() {
-    return Err(format!("no geometry in {path}"));
+    return Err("no geometry".into());
   }
   plain_colors_as_textures(&mut tmp);
   Ok(LoadedMesh {

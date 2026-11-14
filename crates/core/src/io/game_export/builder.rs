@@ -227,8 +227,18 @@ pub(super) fn vectorm(v: Vec3) -> String {
 }
 
 /// A continue point of the level's (where Jak starts or continues): `yaw` the way he faces, the
-/// camera 6 m behind him and 3 m up
-fn continue_point(name: &str, level: &str, nick: &str, at: Vec3, yaw: f32) -> String {
+/// camera 6 m behind him and 3 m up, the sound banks the game loads there (3 at most), the levels
+/// loaded and shown with the level there (`with`: the city's center beside it, as the districts'
+/// continue points have it)
+fn continue_point(
+  name: &str,
+  level: &str,
+  nick: &str,
+  at: Vec3,
+  yaw: f32,
+  banks: &[String],
+  with: &[String],
+) -> String {
   let q = (
     ((yaw / 2.0).sin() * 32767.0).round() as i32,
     ((yaw / 2.0).cos() * 32767.0).round() as i32,
@@ -242,6 +252,15 @@ fn continue_point(name: &str, level: &str, nick: &str, at: Vec3, yaw: f32) -> St
       format!("#x{v:x}")
     }
   };
+  let mut sounds: Vec<String> = banks.iter().take(3).map(|b| format!("'{b}")).collect();
+  sounds.resize(3, "#f".into());
+  let wants: Vec<String> = std::iter::once(level)
+    .chain(with.iter().map(String::as_str).filter(|l| *l != level))
+    .take(5)
+    .map(|l| {
+      format!("\n          (new 'static 'level-buffer-state-small :name '{l} :display? 'display)")
+    })
+    .collect();
   format!(
     "(new 'static 'continue-point
         :name \"{name}\"
@@ -253,29 +272,57 @@ fn continue_point(name: &str, level: &str, nick: &str, at: Vec3, yaw: f32) -> St
         :on-goto #f
         :vis-nick '{nick}
         :vehicle-type #x1b
-        :want-count 1
-        :want (new 'static 'inline-array level-buffer-state-small 1
-          (new 'static 'level-buffer-state-small :name '{level} :display? 'display)
+        :want-count {count}
+        :want (new 'static 'inline-array level-buffer-state-small {count}{wants}
           )
-        :want-sound (new 'static 'array symbol 3 #f #f #f)
+        :want-sound (new 'static 'array symbol 3 {})
         )",
     vectorm(at),
     vectorm(cam),
     hex(q.0),
     hex(q.1),
+    sounds.join(" "),
+    count = wants.len(),
+    wants = wants.concat(),
   )
 }
 
 /// The level's definition: `start` where Jak starts and his yaw, `checkpoints` (their name in the
-/// editor, where, their yaw) continue points named <level>-checkpoint-<n>
+/// editor, where, their yaw) continue points named <level>-checkpoint-<n>, `banks` the sound banks
+/// loaded at each (its zones' ambient loops), `with_at` the levels loaded with it at a point
 pub(super) fn level_info(
   o: &LevelExportOptions,
   start: (Vec3, f32),
   bottom: f32,
   checkpoints: &[(String, Vec3, f32)],
+  banks: &[String],
+  haze: f32,
+  with_at: &dyn Fn(Vec3) -> Vec<String>,
 ) -> String {
+  // haze: the fog nearer (fog-mult scales the fog's far distance, time-of-day.gc) and never thin
+  // (the mood's fog kept above min-fog, mood.gc)
+  let haze = haze.clamp(0.0, 1.0);
+  let fog_mult = num((1.0 - 0.75 * haze) as f64);
+  let min_fog = num((0.5 + 0.5 * haze) as f64);
   let (name, nick) = (&o.name, &o.nickname);
-  let mut continues = continue_point(&format!("{name}-start"), name, nick, start.0, start.1);
+  let ocean = if o.ocean == "city" {
+    "'*ocean-map-city*"
+  } else {
+    "#f"
+  };
+  let memory = match o.memory.as_str() {
+    "medium" | "small-edge" | "small-center" | "tiny" => o.memory.as_str(),
+    _ => "large",
+  };
+  let mut continues = continue_point(
+    &format!("{name}-start"),
+    name,
+    nick,
+    start.0,
+    start.1,
+    banks,
+    &with_at(start.0),
+  );
   for (k, (_, p, yaw)) in checkpoints.iter().enumerate() {
     continues += "\n      ";
     continues += &continue_point(
@@ -284,6 +331,8 @@ pub(super) fn level_info(
       nick,
       *p + Vec3::new(0.0, 0.5, 0.0),
       *yaw,
+      banks,
+      &with_at(*p),
     );
   }
   format!(
@@ -299,12 +348,12 @@ pub(super) fn level_info(
     :level-flags (level-flags sky)
     :packages '()
     :run-packages '(\"common\")
-    :memory-mode (level-memory-mode large)
+    :memory-mode (level-memory-mode {memory})
     :music-bank #f
     :extra-sound-bank #f
     :mood-func 'update-mood-ctyindb ;; the city's: the level's lights lit as the editor shows them
     :special-mood #f
-    :ocean #f
+    :ocean {ocean}
     :ocean-alpha 1.0
     :priority 100
     :draw-priority 10.0
@@ -317,8 +366,8 @@ pub(super) fn level_info(
     :bottom-height {}
     :fog-height (meters 80)
     :max-rain 1.0
-    :fog-mult 1.0
-    :mood-range (new 'static 'mood-range :max-cloud 1.0 :min-fog 0.5 :max-fog 1.0)
+    :fog-mult {fog_mult}
+    :mood-range (new 'static 'mood-range :max-cloud 1.0 :min-fog {min_fog} :max-fog 1.0)
     )
   )
 

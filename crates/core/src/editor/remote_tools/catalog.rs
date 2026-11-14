@@ -213,33 +213,31 @@ impl Editor {
     })
   }
 
-  pub(super) fn tool_list_prefabs(&mut self, a: &Value) -> Reply {
+  pub(super) fn tool_list_prefabs(&mut self, _a: &Value) -> Reply {
     self.refresh_prefabs();
-    // make: the game's prefabs not made yet made first from the extracted levels (waits); else
-    // each is made with its level's when it is placed
-    let rebuild = flag(a, "rebuild", false);
-    if rebuild || flag(a, "make", false) {
-      self.start_game_prefabs(rebuild, &BTreeSet::new());
-    }
-    let runs = self.catalog.game_prefab_runs;
-    let waiting = self.game_prefabs_busy();
-    self.now_or_wait(move |ed| {
-      if waiting && ed.catalog.game_prefab_runs == runs && ed.game_prefabs_busy() {
-        return None;
+    let c = &self.catalog;
+    let mine: Vec<&str> = c.prefabs.iter().map(|p| p.name.as_str()).collect();
+    let game_of = |p: &crate::io::prefabs::PrefabInfo| {
+      if p.game.is_empty() {
+        "jak3".to_string()
+      } else {
+        p.game.clone()
       }
-      let mine: Vec<&str> = ed.catalog.prefabs.iter().map(|p| p.name.as_str()).collect();
-      let game: Vec<Value> = ed
-        .catalog
-        .game_prefabs
-        .iter()
-        .map(|p| {
-          let g = if p.game.is_empty() { "jak3" } else { &p.game };
-          json!({"name": p.name, "category": p.category, "description": p.description,
-            "game": g, "level": p.level, "made": p.made})
-        })
-        .collect();
-      Some(Ok(json!({"prefabs": mine, "game_prefabs": game})).into())
-    })
+    };
+    let game: Vec<Value> = c
+      .game_prefabs
+      .iter()
+      .map(|p| {
+        json!({"name": p.name, "type": p.category, "description": p.description,
+          "game": game_of(p), "level": p.level})
+      })
+      .collect();
+    let custom: Vec<Value> = c
+      .custom_prefabs
+      .iter()
+      .map(|p| json!({"name": p.name, "zone": p.category, "description": p.description, "game": game_of(p)}))
+      .collect();
+    Ok(json!({"prefabs": mine, "game_prefabs": game, "custom_prefabs": custom})).into()
   }
 
   pub(super) fn tool_create_prefab(&mut self, a: &Value) -> R {
@@ -438,35 +436,17 @@ impl Editor {
           .prefabs
           .iter()
           .chain(&c.game_prefabs)
+          .chain(&c.custom_prefabs)
           .rfind(|p| p.name == name)
           .cloned()
         else {
           return fail(format!("no prefab '{name}' (see list_prefabs)"));
         };
-        if !found.made {
-          // a game's prefab not made yet: made with its level's, then placed
-          let runs = self.catalog.game_prefab_runs;
-          self.want_game_prefabs(&found.game, &found.level);
-          let a = a.clone();
-          return Reply::wait(move |ed| {
-            ed.poll_library_work();
-            if ed.catalog.game_prefab_runs == runs || ed.game_prefabs_busy() {
-              return None;
-            }
-            let made = ed
-              .catalog
-              .game_prefabs
-              .iter()
-              .any(|p| p.name == found.name && p.made);
-            Some(if made {
-              ed.remote_place(&a)
-            } else {
-              Err("the prefab could not be made from its level (see the editor's log)".to_string())
-                .into()
-            })
-          });
-        }
         self.start_placement(&found.path, &found.name, false);
+        // a variant of it (editor/variant), mirrored
+        let p = self.placement_mut();
+        p.variant = num(a, "variant", 0.0).max(0.0) as u32;
+        p.mirror = flag(a, "mirror", false);
       }
       "decor" => {
         // a structure of Jak II (game: "jak2"): converted for Jak 3 (io/jak2_import)
@@ -522,8 +502,8 @@ impl Editor {
         self.start_part_placement(&level.background, found, false);
       }
       "gameplay" => {
-        // where Jak starts, a checkpoint, a creature's spawn point, a death zone (its size like a
-        // shape's)
+        // where Jak starts, a checkpoint, a creature's spawn point, a death zone, a zone, a water
+        // (their size like a shape's)
         if name == "creature" {
           self.placing.creature = str_arg(a, "creature").to_string();
         }
@@ -532,12 +512,18 @@ impl Editor {
             "creature: grunt, kg-grunt, flitter or roboguard (the creatures a level can place)"
               .into()
           } else {
-            "name: start, checkpoint, creature or death_zone".into()
+            "name: start, checkpoint, creature, death_zone, zone or water".into()
           });
         }
         if let Some(size) = vec3_arg(a, "size") {
           let p = self.placement_mut();
           p.shape.size = Vec3::new(size.x.max(0.1), size.y.max(0.1), size.z.max(0.1));
+        }
+        // a round water or zone (a basin's), its box else
+        if (name == "water" || name == "zone") && str_arg(a, "shape") == "cylinder" {
+          let p = self.placement_mut();
+          p.shape.kind = "cylinder".into();
+          p.shape.sides = 24;
         }
       }
       _ => return fail("kind: object, model, decor, prefab, shape or gameplay".into()),
@@ -655,7 +641,7 @@ impl Editor {
   pub(super) fn tool_build_structure(&mut self, a: &Value) -> Reply {
     let o = StructureParams::from_json(a);
     if !K_STRUCTURE_KINDS.contains(&str_arg(a, "kind")) {
-      return Err("kind: wall, floor or house".to_string()).into();
+      return Err("kind: wall, floor, house, rampart or stairs".to_string()).into();
     }
     let Some(position) = vec3_arg(a, "position") else {
       return Err("position: [x, y, z] in meters".to_string()).into();
@@ -663,7 +649,12 @@ impl Editor {
     if !self.document_open() {
       return Err("no document: open_level or new_level first".to_string()).into();
     }
-    if self.library.level(&o.level).is_none() {
+    if o.kind == "rampart" || (o.kind == "stairs" && o.piece.is_empty()) {
+      if let Err(e) = self.rampart_kit(&o.kit) {
+        let zones: Vec<String> = self.rampart_kits().into_iter().map(|k| k.zone).collect();
+        return Err(format!("kit: {e} (kits: {})", zones.join(", "))).into();
+      }
+    } else if self.library.level(&o.level).is_none() {
       return Err(format!("level: no level '{}' (see list_levels)", o.level)).into();
     }
     let mut p = position;
@@ -698,7 +689,12 @@ impl Editor {
         let s = plan.size;
         Some(
           Ok(json!({
-            "group": format!("{}-{}", o.kind, o.level),
+            "group": format!("{}-{}", o.kind, match o.kind.as_str() {
+              "rampart" => &o.kit,
+              "stairs" if o.piece.is_empty() => &o.kit,
+              "stairs" => &o.piece,
+              _ => &o.level,
+            }),
             "elements": roots.len(),
             "size": [s.x, s.y, s.z],
             "parts": plan.used,
@@ -865,6 +861,15 @@ impl Editor {
       o.folder = f.to_string();
     }
     o.actors = flag(a, "actors", true);
+    o.memory = str_arg(a, "memory").to_string();
+    // "city" or "" (unset: the document's)
+    if let Some(sea) = a.get("ocean").and_then(Value::as_str) {
+      o.ocean = sea.to_string();
+    }
+    // [low, high] meters, or false: all of the game's collision (unset: the document's)
+    if let Some(h) = a.get("collision_heights") {
+      o.collision_heights = crate::scene::heights_of(Some(h));
+    }
     let collision = a.get("collision").and_then(Value::as_str).unwrap_or("game");
     if collision != "game" && collision != "decor" {
       return Err("collision: 'game' or 'decor'".to_string()).into();

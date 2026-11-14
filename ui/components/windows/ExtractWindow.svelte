@@ -13,7 +13,7 @@
   import { onMount } from "svelte";
   import { refreshGameTest } from "../../lib/game_test.svelte";
   import { has, t } from "../../lib/i18n";
-  import { games } from "../../lib/games";
+  import { gameName, games } from "../../lib/games";
   import { call, onEngine } from "../../lib/rpc";
   import { check, wip } from "../common/classes";
 
@@ -211,12 +211,18 @@
         {#if detected.from_host}<p class="mt-1 {muted}">
             {t("settings.games.from_host")}
           </p>{/if}
+        {#if game === "jak1"}
+          <p class="mt-1 text-neutral-300">{t("extract.jak1")}</p>
+        {/if}
         {#if game === "jak2"}
           <p class="mt-1 text-neutral-300">{t("extract.jak2")}</p>
+        {/if}
+        {#if !games.find((g) => g.id === game)?.ready}
+          <!-- a game the editor cannot make levels for yet (games.ts) -->
           <p class="mt-1 flex items-center gap-2 {muted}">
             <span class={wip}>{t("wip")}</span>{t(
               "menu.game.wip_tip",
-              "Jak II",
+              gameName(game),
             )}
           </p>
         {/if}

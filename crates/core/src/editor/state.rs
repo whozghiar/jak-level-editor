@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use super::Editor;
-use super::levels::LevelRole;
+use super::levels::{LevelRole, document_level_name};
 use crate::i18n::i18n_language;
 use crate::io::behaviors::behavior_kind;
 use crate::io::decor_behaviors::{decor_behavior_json, decor_behavior_of};
@@ -37,10 +37,13 @@ impl Editor {
       self.jobs.keys().collect::<Vec<_>>(),
       self.remote_clients,
       self.placement_key(),
+      self.build_key(),
       self.brush_state(),
       self.topology_key(),
       self.preview_state(),
       i18n_language(),
+      self.scene.settings.game,
+      Prefs::get().game,
     ])
     .to_string()
   }
@@ -71,6 +74,7 @@ impl Editor {
     };
     let story = self.story_state();
     let topology = self.topology_state();
+    let build = self.build_state();
     let s = &self.game_chunks.stats;
     json!({
       "document": {
@@ -80,9 +84,21 @@ impl Editor {
         "unsaved": self.unsaved(),
         "level": self.scene.settings.level,
         "replaces": self.scene.settings.replaces,
+        "haze": self.scene.settings.haze,
+        "project": self.scene.settings.project,
+        // the game the level is for (the menu bar's Game), which its export follows
+        "game": self.scene.settings.game(),
+        // the Gameplay and Zones tabs: what a click selects, the level they place into
+        "selectable_only": self.selectable_only,
+        "target_level": self.placing_level(),
       },
       "projects_root": self.projects_root(),
       "recent_projects": prefs.recent_projects,
+      // the game new levels are for (Prefs::game): the window at the start, the Levels tab
+      "default_game": match prefs.game.as_str() {
+        g @ ("jak1" | "jak2") => g,
+        _ => "jak3",
+      },
       "history": {
         "can_undo": self.history.can_undo(),
         "can_redo": self.history.can_redo(),
@@ -114,10 +130,12 @@ impl Editor {
         || self.catalog.store.pending() > 0,
       "remote_clients": self.remote_clients,
       "placement": self.placement_state(),
+      "build": build,
       "catalog": self.catalog_state(),
       "library_empty": self.library.is_empty(),
       "library_root": self.library_root,
       "jak2_available": !self.library_jak2.is_empty(),
+      "jak1_available": !self.library_jak1.is_empty(),
       "load_actors": self.load_actors,
       "language": i18n_language(),
       "log": log,
@@ -257,21 +275,16 @@ impl Editor {
     Some(j)
   }
 
-  /// The Levels panel's list: the levels of the library (Jak II's), whether it lists each and
-  /// whether the document has it ("open", "added", "companion", "" none)
-  pub fn list_levels(&self, jak2: bool) -> Value {
-    let lib = if jak2 {
-      &self.library_jak2
-    } else {
-      &self.library
-    };
-    let prefix = if jak2 { "jak2-" } else { "" };
+  /// The Levels panel's list: the levels of the library of `game` ("" Jak 3, "jak1", "jak2"),
+  /// whether it lists each and whether the document has it ("open", "added", "companion", "" none)
+  pub fn list_levels(&self, game: &str) -> Value {
+    let lib = self.game_library(game);
     let doc = self.document_levels();
     let levels: Vec<Value> = lib
       .levels()
       .iter()
       .map(|l| {
-        let name = format!("{prefix}{}", l.name);
+        let name = document_level_name(game, &l.name);
         let state = doc
           .iter()
           .find(|d| d.name == name && d.role != LevelRole::Layer && !d.reference)
@@ -290,12 +303,15 @@ impl Editor {
           "background": l.background,
           "mtime": l.mtime,
           "in_document": state,
+          "zone": if matches!(game, "jak1" | "jak2") { "" } else { crate::io::game_data::level_zone(&l.name) },
         })
       })
       .collect();
     json!({
-      "jak2": jak2,
+      "game": game,
+      "jak2": game == "jak2",
       "jak2_available": !self.library_jak2.is_empty(),
+      "jak1_available": !self.library_jak1.is_empty(),
       "listed": lib.levels().iter().filter(|l| l.listed).count(),
       "levels": levels,
     })

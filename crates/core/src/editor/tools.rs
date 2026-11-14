@@ -11,11 +11,19 @@ impl Editor {
       ToolMode::Place => self.stop_placement(),
       ToolMode::Topology => self.stop_topology(),
       ToolMode::Collision => self.stop_collision_tool(),
+      ToolMode::Build => {
+        // a drag going on: dropped; else the tool stops
+        if self.build_cancel_press() {
+          return;
+        }
+        self.stop_build();
+      }
       ToolMode::Terrain => {
         if !self.terrain_cancel_stroke() {
           self.stop_terrain_brush();
         }
       }
+      ToolMode::Erase => self.stop_eraser(),
       ToolMode::Select => self.select_only(0),
     }
   }

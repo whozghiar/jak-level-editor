@@ -159,7 +159,7 @@ fn level_opened_copy_paste_and_project() {
   scene.add(n);
   let project = tmp.join("project.glb");
   let project = project.to_str().unwrap();
-  save_project(&scene, project).unwrap();
+  save_project(&scene, project, &[]).unwrap();
   let mut back = Scene::new();
   open_project(&mut back, project).unwrap();
   let kinds = |s: &Scene| {
@@ -206,7 +206,7 @@ fn level_opened_copy_paste_and_project() {
     "project: instancing, locks, collision surfaces, actor data, additive material and its alpha test kept"
   );
   let empty = tmp.join("empty.glb");
-  save_project(&Scene::new(), empty.to_str().unwrap()).unwrap();
+  save_project(&Scene::new(), empty.to_str().unwrap(), &[]).unwrap();
   let mut empty_back = Scene::new();
   open_project(&mut empty_back, empty.to_str().unwrap()).unwrap();
   assert!(
@@ -703,6 +703,25 @@ fn editor_calls() {
     ed.scene.nodes.len() == nodes && ed.level_in_document("port"),
     "the project opened again"
   );
+  // the projects listed as levels, those of a folder of projects under its name; one added next to
+  // the document as a level (its own levels a part of it), once
+  let world = Path::new(&ed.projects_root()).join("world").join("isle");
+  std::fs::create_dir_all(&world).unwrap();
+  std::fs::copy(&path, world.join("isle.glb")).unwrap();
+  let list = ed.call("list_projects", &json!({})).unwrap()["levels"].clone();
+  let of = |n: &str| list.as_array().unwrap().iter().find(|l| l["name"] == n).cloned().unwrap();
+  assert!(of("My-town")["in_document"] == "open" && of("My-town")["dgo"] == "");
+  assert!(of("isle")["dgo"] == "world" && of("isle")["in_document"] == "");
+  let isle = of("isle")["background"].as_str().unwrap().to_string();
+  let count = ed.scene.nodes.len();
+  ed.call("add_project", &json!({"path": isle})).unwrap();
+  assert!(ed.level_in_document("isle") && ed.scene.nodes.len() == 2 * count + 1);
+  assert!(ed.call("add_project", &json!({"path": isle})).is_err(), "once");
+  assert!(ed.call("add_project", &json!({"path": path})).is_err(), "not itself");
+  let added = ed.call("list_projects", &json!({})).unwrap();
+  assert!(added.to_string().contains(r#""in_document":"added""#));
+  ed.call("undo", &json!({})).unwrap();
+  assert!(!ed.level_in_document("isle") && ed.scene.nodes.len() == count);
 
   // the view and the gizmo, merged
   ed.call(

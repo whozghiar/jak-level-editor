@@ -33,7 +33,7 @@ export function thumbKey(r: ThumbRequest): string {
     case "part":
       return `p:${r.path}#${r.node}@${r.stamp ?? 0}`;
     case "level":
-      return `b:${r.path}@${r.stamp ?? 0}`;
+      return `b2:${r.path}@${r.stamp ?? 0}`; // b2: zones left out of the picture
     case "icon":
       return `i1:${r.etype}#${r.family}`;
     case "effect":

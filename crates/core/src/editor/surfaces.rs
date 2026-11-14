@@ -18,6 +18,9 @@ use crate::scene::{Mesh, NodeKind};
 
 /// the materials the inspector lists, the others counted
 const K_SHOWN: usize = 12;
+/// a node's textures before the first change of them (the names of its materials' textures, in the
+/// order of its pieces; null: none): what "Default texture" puts back
+const K_DEFAULT: &str = "og_default_textures";
 
 /// the materials a mesh draws, in the order of its pieces
 fn mesh_materials(mesh: &Mesh) -> Vec<i32> {
@@ -121,7 +124,91 @@ impl Editor {
       "targets": targets,
       "slots": slots,
       "more": materials.len().saturating_sub(K_SHOWN),
+      // its textures were changed: "Default texture" puts them back
+      "changed": targets
+        .iter()
+        .any(|&id| self.scene.find(id).is_some_and(|n| n.extras.get(K_DEFAULT).is_some())),
     }))
+  }
+
+  // the names of the textures a node's materials draw, in the order of its pieces
+  fn texture_names(&self, id: u32) -> Option<Value> {
+    let mesh = self.scene.find(id)?.mesh.as_ref()?;
+    let names: Vec<Value> = mesh_materials(mesh)
+      .iter()
+      .map(|&mi| {
+        usize::try_from(mi)
+          .ok()
+          .and_then(|i| self.scene.materials.get(i))
+          .and_then(|m| usize::try_from(m.texture).ok())
+          .and_then(|ti| self.scene.textures.get(ti))
+          .map_or(Value::Null, |t| json!(t.name))
+      })
+      .collect();
+    Some(json!(names))
+  }
+
+  /// `reset_textures {ids}`: the textures their materials had before the first change, back
+  /// (undoable, undo.texture); answers {changed}
+  pub fn reset_textures(&mut self, a: &Value) -> Value {
+    let ids: Vec<u32> = ids_of(a)
+      .into_iter()
+      .filter(|&id| {
+        self
+          .scene
+          .find(id)
+          .is_some_and(|n| n.extras.get(K_DEFAULT).is_some())
+      })
+      .collect();
+    let mut c = NodeChange::new(&self.scene);
+    for &id in &ids {
+      c.save(&self.scene, id);
+    }
+    let mut changed = 0;
+    for &id in &ids {
+      let Some(n) = self.scene.find(id) else {
+        continue;
+      };
+      let names = n.extras[K_DEFAULT].as_array().cloned().unwrap_or_default();
+      let slots = n
+        .mesh
+        .as_ref()
+        .map(|m| mesh_materials(m))
+        .unwrap_or_default();
+      for (slot, name) in names.iter().enumerate() {
+        let texture = match name.as_str() {
+          Some(name) => match self.scene.textures.iter().position(|t| t.name == name) {
+            Some(i) => i as i32,
+            None => continue,
+          },
+          None => -1,
+        };
+        // the slots keep their order through the copies of the mesh: the material at that place
+        let material = self
+          .scene
+          .find(id)
+          .and_then(|n| n.mesh.as_ref())
+          .map(|m| mesh_materials(m))
+          .and_then(|m| m.get(slot).copied())
+          .or_else(|| slots.get(slot).copied())
+          .unwrap_or(-1);
+        if material >= 0 {
+          changed += edit_material(&mut self.scene, &[id], material, |m| m.texture = texture);
+        }
+      }
+      if let Some(n) = self.scene.find_mut(id)
+        && let Some(o) = n.extras.as_object_mut()
+      {
+        o.remove(K_DEFAULT);
+      }
+    }
+    if !ids.is_empty() {
+      self.scene.begin_frame();
+      self
+        .history
+        .push(c.commit(&self.scene, tr("undo.texture"), None));
+    }
+    json!({"changed": changed})
   }
 
   /// `set_material {ids, slot, texture}`: the texture (an index of the document's) of the material
@@ -161,8 +248,27 @@ impl Editor {
     for &id in &ids {
       c.save(&self.scene, id);
     }
+    // the textures before the first change, kept on each piece (reset_textures)
+    let before: Vec<(u32, Value)> = ids
+      .iter()
+      .filter(|&&id| {
+        self
+          .scene
+          .find(id)
+          .is_some_and(|n| n.extras.get(K_DEFAULT).is_none())
+      })
+      .filter_map(|&id| Some((id, self.texture_names(id)?)))
+      .collect();
     let changed = edit_material(&mut self.scene, &ids, material, |m| m.texture = texture);
     if changed > 0 {
+      for (id, names) in before {
+        if let Some(n) = self.scene.find_mut(id) {
+          if !n.extras.is_object() {
+            n.extras = json!({});
+          }
+          n.extras[K_DEFAULT] = names;
+        }
+      }
       self.scene.begin_frame();
       self
         .history

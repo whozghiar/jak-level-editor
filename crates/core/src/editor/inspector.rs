@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use super::Editor;
 use crate::history::NodeChange;
 use crate::i18n::tr;
+use crate::scene::relight::{K_BRIGHTNESS, brightness, scale_light};
 use crate::scene::{NodeKind, Scene};
 
 impl Editor {
@@ -40,6 +41,47 @@ impl Editor {
         .push(change.commit(&self.scene, tr(label), None));
     }
     r
+  }
+
+  /// `set_brightness {value, live}`: the light of the selection (its elements, those of its groups)
+  /// `value` times what the level gives them, 0.25 to 2.5 (1: as lit), kept when they are lit again
+  /// (scene/relight K_BRIGHTNESS); `live` while the inspector's slider is dragged
+  pub fn set_brightness(&mut self, a: &Value) -> Result<Value, String> {
+    let k = a["value"]
+      .as_f64()
+      .ok_or("value: a number (1: as the level lights it)")?
+      .clamp(0.25, 2.5) as f32;
+    let roots = self.selection_roots();
+    let cache = self.scene.cache();
+    let ids: Vec<u32> = roots
+      .iter()
+      .copied()
+      .chain(self.scene.descendants_of(&roots).into_iter().flatten())
+      .filter(|&id| {
+        // the game lights the actors' models itself
+        self.scene.index_of(id).is_some_and(|i| {
+          let n = &self.scene.nodes[i];
+          n.kind == NodeKind::Render && n.mesh.is_some() && cache.actor.get(i).is_none_or(|&a| a == 0)
+        })
+      })
+      .collect();
+    let live = a["live"].as_bool().unwrap_or(false);
+    let changed = self.inspector_edit(&ids, live, "undo.brightness", |scene| {
+      for &id in &ids {
+        let Some(n) = scene.find_mut(id) else { continue };
+        let old = brightness(n);
+        scale_light(n, k / old);
+        if (k - 1.0).abs() < 1e-4 {
+          if let Some(o) = n.extras.as_object_mut() {
+            o.remove(K_BRIGHTNESS);
+          }
+        } else {
+          n.extras[K_BRIGHTNESS] = json!(k);
+        }
+      }
+      ids.len()
+    });
+    Ok(json!({ "changed": changed }))
   }
 
   /// `inspector {id}`: the document's counts (nothing selected), the copies of `id`'s mesh, the
@@ -166,6 +208,49 @@ mod tests {
 
   fn extras(ed: &Editor, id: u32) -> Value {
     ed.scene.find(id).unwrap().extras.clone()
+  }
+
+  /// the Light slider: a wall lit by a palette of the level made darker (its colors and its own
+  /// palette), back to 100%, the drag one undo step
+  #[test]
+  fn the_light_of_a_selection() {
+    use crate::scene::{TodColors, TodPalette};
+    let Doc { mut ed, walls, .. } = doc();
+    let w = walls[0];
+    {
+      let n = ed.scene.find_mut(w).unwrap();
+      let m = Arc::make_mut(n.mesh.as_mut().unwrap());
+      m.prims[0].col = vec![crate::math::Vec4::new(0.8, 0.6, 0.4, 1.0); m.prims[0].pos.len()];
+      let count = m.prims[0].pos.len();
+      n.tod = Some(Arc::new(TodColors {
+        palette: Some(Arc::new(TodPalette {
+          rgba: [200u8, 100, 50, 128].repeat(8),
+          ..Default::default()
+        })),
+        index: vec![vec![0; count]],
+      }));
+    }
+    ed.select_only(w);
+    let light = |ed: &Editor| {
+      let n = ed.scene.find(w).unwrap();
+      let t = n.tod.as_ref().unwrap();
+      (n.mesh.as_ref().unwrap().prims[0].col[0].x, t.palette.as_ref().unwrap().rgba[0], t.palette.as_ref().unwrap().rgba[3])
+    };
+    call(&mut ed, "set_brightness", json!({"value": 0.7, "live": true}));
+    call(&mut ed, "set_brightness", json!({"value": 0.5}));
+    let (c, r, a) = light(&ed);
+    assert!((c - 0.4).abs() < 1e-4 && r == 100 && a == 128, "{c} {r} {a}");
+    assert_eq!(extras(&ed, w)["og_brightness"], json!(0.5));
+    // the other wall shares the mesh: untouched
+    let other = ed.scene.find(walls[1]).unwrap();
+    assert!(other.mesh.as_ref().unwrap().prims[0].col.is_empty() || other.mesh.as_ref().unwrap().prims[0].col[0].x != 0.4);
+    call(&mut ed, "set_brightness", json!({"value": 1.0}));
+    let (c, r, _) = light(&ed);
+    assert!((c - 0.8).abs() < 1e-4 && r == 200, "{c} {r}");
+    assert!(extras(&ed, w).get("og_brightness").is_none());
+    // the drag and its end: one step
+    call(&mut ed, "undo", json!({}));
+    assert_eq!(light(&ed).1, 100);
   }
 
   #[test]
@@ -365,6 +450,24 @@ mod tests {
     assert_eq!(texture(&mut ed, walls[1]), Value::Null);
     call(&mut ed, "undo", json!({}));
     assert_eq!(texture(&mut ed, walls[0]), Value::Null);
+    // its default texture back, after two changes: the one before the first
+    let a = json!({"ids": [walls[0]], "slot": 0, "texture": 0});
+    call(&mut ed, "set_material", a.clone());
+    call(&mut ed, "set_material", a);
+    assert_eq!(
+      call(&mut ed, "materials", json!({"ids": [walls[0]]}))["changed"],
+      true
+    );
+    call(&mut ed, "reset_textures", json!({"ids": [walls[0]]}));
+    assert_eq!(texture(&mut ed, walls[0]), Value::Null);
+    assert_eq!(
+      call(&mut ed, "materials", json!({"ids": [walls[0]]}))["changed"],
+      false
+    );
+    call(&mut ed, "undo", json!({}));
+    assert_eq!(texture(&mut ed, walls[0]), "brick");
+    call(&mut ed, "undo", json!({}));
+    call(&mut ed, "undo", json!({}));
     let a = json!({"ids": [walls[0]], "slot": 0, "texture": 9});
     assert!(ed.call("set_material", &a).is_err());
     // an image that is not one: nothing changes
@@ -372,6 +475,52 @@ mod tests {
     let a = json!({"ids": [walls[0]], "slot": 0, "path": "no-such.png"});
     call(&mut ed, "material_image", a);
     assert_eq!(ed.history.labels().len(), steps);
+  }
+
+  #[test]
+  fn any_element_stretched_by_its_sides() {
+    let Doc { mut ed, walls, .. } = doc();
+    let h = call(&mut ed, "stretch_handles", json!({"id": walls[0]}));
+    let handles = h["handles"].as_array().unwrap();
+    // width both ways, depth both ways, height up
+    assert_eq!(handles.len(), 5);
+    let (i, width) = handles
+      .iter()
+      .enumerate()
+      .find(|(_, h)| h["what"] == "width" && h["side"] == 1.0)
+      .map(|(i, h)| (i, h["size"].as_f64().unwrap() as f32))
+      .unwrap();
+    let left = |ed: &Editor| {
+      ed.scene.cache().bounds[ed.scene.index_of(walls[0]).unwrap()]
+        .lo
+        .x
+    };
+    let before = left(&ed);
+    call(
+      &mut ed,
+      "stretch",
+      json!({"id": walls[0], "handle": i, "size": width * 2.0}),
+    );
+    assert!((ed.scene.find(walls[0]).unwrap().local.s.x - 2.0).abs() < 1e-3);
+    // its other side where it was
+    assert!((left(&ed) - before).abs() < 1e-3);
+    call(&mut ed, "undo", json!({}));
+    assert!((ed.scene.find(walls[0]).unwrap().local.s.x - 1.0).abs() < 1e-3);
+  }
+
+  #[test]
+  fn the_level_opened_hidden_and_shown() {
+    let Doc { mut ed, walls, .. } = doc();
+    assert!(ed.document_levels()[0].shown);
+    call(
+      &mut ed,
+      "set_level_shown",
+      json!({"group": 0, "visible": false}),
+    );
+    assert!(!ed.scene.find(walls[0]).unwrap().visible);
+    assert!(!ed.document_levels()[0].shown);
+    call(&mut ed, "undo", json!({}));
+    assert!(ed.scene.find(walls[0]).unwrap().visible);
   }
 
   #[test]

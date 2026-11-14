@@ -1,7 +1,6 @@
 //! The decor of a level as the assemblies its artists built: the elements touching each other, a
 //! house with its facades, its roof, its windows and what hangs on them, a bridge with its pillars,
-//! a tower with its balconies. What selects a whole structure in one click and what the game's
-//! prefabs are made of (io/prefab_recipes).
+//! a tower with its balconies. What selects a whole structure in one click.
 
 use super::{NodeKind, Scene};
 use crate::math::AABB;
@@ -218,6 +217,10 @@ pub fn find_assemblies(scene: &mut Scene, max_size: f32) -> Vec<Vec<u32>> {
     };
     if n.kind != NodeKind::Render || n.locked || !c.visible[i] || c.actor[i] != 0 || c.reference[i]
     {
+      continue;
+    }
+    // a zone is no piece of a building
+    if n.extras.get("og_zone").is_some() {
       continue;
     }
     // the far scenery

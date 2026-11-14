@@ -1,5 +1,5 @@
 //! What the game does with an element of the decor (a wall, a slab, a vent grate, a shape), kept
-//! in its node's extras "og_decor" and written by the export for the game (the appendix of docs/user-guide.md):
+//! in its node's extras "og_decor" and written by the export for the game (docs/decor-in-the-game.md):
 //!
 //!   collision  how it collides, through the level builder's own fields (nothing generated):
 //!              "shape" (the default: by its shape, made by the builder), "box" (the box around
@@ -18,9 +18,14 @@
 //!              above it, in `time` seconds: the game's own launch (the Metal Head puffers'),
 //!              generated
 //!
+//!   motion     a prop of Jak 1 (og_prop_of) turned about one of its axes, swung, or its animation
+//!              played, as Jak 1's code does (io/prop_actors.rs: an actor drawing its model)
+//!   break      a prop of Jak 1 broken by Jak's attacks, as a crate of Jak 3's wearing its model,
+//!              holding what is set (io/prop_actors.rs)
+//!
 //! Breaking or deforming an element needs a model of its own that the game draws as an actor (the
-//! decor the builder makes is drawn as one): not offered for the decor (the user guide's appendix says
-//! how).
+//! decor the builder makes is drawn as one): offered for Jak 1's props only, whose model files the
+//! library has (docs/decor-in-the-game.md says how).
 
 use std::fmt::Write as _;
 
@@ -103,16 +108,69 @@ impl Default for DecorLaunch {
   }
 }
 
+/// How a prop of Jak 1 moves in the game (all zero: it stays still)
+#[derive(Clone, Debug, PartialEq)]
+pub struct DecorMotion {
+  pub set: bool,
+  /// x, y or z: its own axis it turns or swings about
+  pub axis: String,
+  /// degrees a second (negative: the other way)
+  pub turn: f32,
+  /// degrees each way, over `period` seconds, from its main joint
+  pub sway: f32,
+  pub period: f32,
+  /// the rate its own animation plays at (1: as fast as Jak 1's at its normal speed)
+  pub animation: f32,
+}
+
+impl Default for DecorMotion {
+  fn default() -> Self {
+    Self {
+      set: false,
+      axis: "y".into(),
+      turn: 0.0,
+      sway: 0.0,
+      period: 3.0,
+      animation: 0.0,
+    }
+  }
+}
+
+/// How a prop of Jak 1 breaks (a crate of Jak 3's): io/prop_actors.rs's BREAK_STRENGTHS and
+/// BREAK_CONTENTS
+#[derive(Clone, Debug, PartialEq)]
+pub struct DecorBreak {
+  pub set: bool,
+  /// none (it does not break), wood, iron, steel, darkeco
+  pub strength: String,
+  /// default, none, orbs, health, eco-pills, eco-yellow, eco-red, eco-blue, eco-green
+  pub contents: String,
+  pub count: f32,
+}
+
+impl Default for DecorBreak {
+  fn default() -> Self {
+    Self {
+      set: false,
+      strength: "wood".into(),
+      contents: "default".into(),
+      count: 1.0,
+    }
+  }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DecorBehavior {
   pub collision: DecorCollision,
   pub bounce: DecorBounce,
   pub launch: DecorLaunch,
+  pub motion: DecorMotion,
+  pub breaks: DecorBreak,
 }
 
 impl DecorBehavior {
   pub fn any(&self) -> bool {
-    self.collision.set || self.bounce.set || self.launch.set
+    self.collision.set || self.bounce.set || self.launch.set || self.motion.set || self.breaks.set
   }
 }
 
@@ -194,9 +252,11 @@ pub fn builder_mode(name: &str) -> i32 {
 /// From a node's extras.
 pub fn decor_behavior_of(extras: &Value) -> DecorBehavior {
   let mut b = DecorBehavior::default();
-  let Some(d) = extras.get("og_decor").filter(|d| d.is_object()) else {
-    return b;
-  };
+  let none = json!({});
+  let d = extras
+    .get("og_decor")
+    .filter(|d| d.is_object())
+    .unwrap_or(&none);
   let text = |c: &Value, key: &str, def: &str| {
     c.get(key)
       .and_then(Value::as_str)
@@ -242,6 +302,50 @@ pub fn decor_behavior_of(extras: &Value) -> DecorBehavior {
     l.yaw = num(c, "yaw", l.yaw);
     l.time = num(c, "time", l.time).clamp(0.2, 10.0);
   }
+  // a prop of Jak 1: its type's motion and break unless set (prop_actors.rs)
+  let prop = extras.get("og_prop_of").and_then(Value::as_str);
+  match d.get("motion").filter(|c| c.is_object()) {
+    Some(c) => {
+      let m = &mut b.motion;
+      m.set = true;
+      m.axis = text(c, "axis", &m.axis);
+      if !["x", "y", "z"].contains(&m.axis.as_str()) {
+        m.axis = "y".into();
+      }
+      m.turn = num(c, "turn", 0.0).clamp(-720.0, 720.0);
+      m.sway = num(c, "sway", 0.0).clamp(0.0, 90.0);
+      m.period = num(c, "period", m.period).clamp(0.2, 60.0);
+      m.animation = num(c, "animation", 0.0).clamp(0.0, 10.0);
+    }
+    None => {
+      if let Some(m) = prop.and_then(crate::io::prop_actors::jak1_motion) {
+        b.motion = m;
+      }
+    }
+  }
+  match d.get("break").filter(|c| c.is_object()) {
+    Some(c) => {
+      let k = &mut b.breaks;
+      k.set = true;
+      k.strength = text(c, "strength", &k.strength);
+      if !crate::io::prop_actors::BREAK_STRENGTHS.contains(&k.strength.as_str()) {
+        k.strength = "wood".into();
+      }
+      k.contents = text(c, "contents", &k.contents);
+      if !crate::io::prop_actors::BREAK_CONTENTS
+        .iter()
+        .any(|(n, _)| *n == k.contents)
+      {
+        k.contents = "default".into();
+      }
+      k.count = num(c, "count", k.count).clamp(0.0, 50.0);
+    }
+    None => {
+      if let Some(k) = prop.and_then(crate::io::prop_actors::jak1_break) {
+        b.breaks = k;
+      }
+    }
+  }
   b
 }
 
@@ -273,6 +377,15 @@ pub fn decor_behavior_json(b: &DecorBehavior) -> Value {
     let l = &b.launch;
     j["launch"] =
       json!({ "distance": l.distance, "height": l.height, "yaw": l.yaw, "time": l.time });
+  }
+  if b.motion.set {
+    let m = &b.motion;
+    j["motion"] = json!({ "axis": m.axis, "turn": m.turn, "sway": m.sway, "period": m.period,
+      "animation": m.animation });
+  }
+  if b.breaks.set {
+    let k = &b.breaks;
+    j["break"] = json!({ "strength": k.strength, "contents": k.contents, "count": k.count });
   }
   j
 }

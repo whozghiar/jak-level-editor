@@ -67,6 +67,9 @@ the export and the level's code make up for what it does not write (below).
       "- `{code_dir}{code_stem}.gc`: the behaviors set in the editor (the level's code).\n"
     );
   }
+  if rep.files.iter().any(|f| f.contains("/models/custom_levels/")) {
+    md += "- `custom_assets/jak3/models/custom_levels/`: the models of the props of Jak 1 that move or break in the game, made art groups by the `build-actor` lines below.\n";
+  }
   md += &format!(
     "
 ## Adding it to the game
@@ -96,11 +99,12 @@ the export and the level's code make up for what it does not write (below).
       .first()
       .map_or_else(|| format!("{rep_name}-start"), |c| c.name.clone());
     md += &format!(
-      "3. In `goal_src/jak3/engine/level/level-info.gc`, in `(define {rep_name} ...)`, change
-   `:nickname '{old}` to `:nickname '{nick}` (see `{install_dir}level-info.gc`). The game loads `<nickname>.DGO` for a level: it now loads {nick_upper}.DGO, this level,
-   wherever it loads {rep_name}, and keeps everything else of {rep_name} (its continue points, its music,
-   its missions, the levels around it). The game's own `{dgo}` is still built: put the nickname
-   back to play the game's {rep_name} again.
+      "3. At the end of `goal_src/jak3/engine/level/level-info.gc`, after `(define {rep_name} ...)`, add the
+   lines of `{install_dir}level-info.gc`: `(set! (-> {rep_name} nickname) '{nick})`{ocean}. The game's
+   definition of {rep_name} stays as it is (its nickname is `'{old}`): the game loads `<nickname>.DGO` for a
+   level, and now loads {nick_upper}.DGO, this level, wherever it loads {rep_name}, keeping everything else of
+   {rep_name} (its continue points, its music, its missions, the levels around it). The game's own
+   `{dgo}` is still built: take the lines out to play the game's {rep_name} again.
 4. Build the game: start the compiler (`goalc`, or `task repl` in the checkout) and type `(mi)`.
 5. Start the game (`gk -g jak3 -- -boot -fakeiso -debug`) and go there as in the game (from a
    level next to it), or in the REPL: `(lt)` then
@@ -109,7 +113,12 @@ the export and the level's code make up for what it does not write (below).
 ",
       old = r.nickname,
       nick = o.nickname,
-      dgo = r.dgo
+      dgo = r.dgo,
+      ocean = if o.ocean == "city" {
+        format!(" and `(set! (-> {rep_name} ocean) '*ocean-map-city*)` (Haven's sea around it)")
+      } else {
+        String::new()
+      }
     );
   } else {
     md += &format!(
@@ -127,6 +136,8 @@ the export and the level's code make up for what it does not write (below).
       num(o.start.z as f64)
     );
   }
+  // its own sound bank (Jak 1's and Jak II's sounds of its zones): into the game's out/jak3/iso/
+  md += &crate::io::game_audio::readme_part(&rep.files, install_dir);
   if !rep.notes.is_empty() {
     md += "## What the export changed\n\n";
     for note in &rep.notes {
@@ -148,6 +159,9 @@ the export and the level's code make up for what it does not write (below).
   the files before it in that level's DGO (`goal_src/jak3/dgos/`).
 - The paths of the actors move with them; the other positions inside their data (targets) are
   the game's.
+- With the game's option **PS2 actor visibility** on, the game births only the objects its
+  visibility data shows, and OpenGOAL's level builder writes none: the level's objects never come.
+  Turn it off to play the level (the editor's try in the game, F5, works either way).
 - The scripts of the game's objects (their `on-...` data) are left out: OpenGOAL's level
   builder cannot write them. What an object does is its behavior{}",
     if has_code {

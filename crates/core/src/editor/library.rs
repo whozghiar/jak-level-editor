@@ -19,6 +19,8 @@ use crate::{log_error, log_info};
 impl Editor {
   /// What the application gives the editor (the plugin's Builder::host and set_host).
   pub fn set_host(&mut self, host: Host) {
+    // where Jak 1's and Jak II's discs are found too (their musics and sounds in zones)
+    crate::io::game_audio::set_host_installs(&host.game_installs);
     self.host = host;
   }
 

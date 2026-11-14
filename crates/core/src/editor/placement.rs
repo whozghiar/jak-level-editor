@@ -17,10 +17,11 @@ use super::arrange::{K_CREATURE, K_ROUTE_POINT, K_SPAWN, K_START, marker_mesh};
 use super::groups::{new_group_id, set_group_tag};
 use super::levels::{style_water_mesh, unique_name};
 use super::structures::{BuildingKit, StructureParams};
+use super::variant::vary;
 use super::{Editor, ToolMode};
 use crate::history::NodeChange;
 use crate::i18n::tr;
-use crate::io::asset_library::merge_mesh;
+use crate::io::asset_library::{bake_scene, merge_mesh};
 use crate::io::catalog::{CatalogModel, CatalogObject, CatalogPart, make_catalog_actor, part_mesh};
 use crate::io::jak2_import::import_jak2_mesh;
 use crate::io::prefabs::{load_prefab, new_prefab_path, place_prefab, save_prefab};
@@ -80,6 +81,9 @@ pub struct Placement {
   pub tilt: Quat,
   /// dragged from a panel: one placement, then back to selecting
   pub once: bool,
+  /// Prefab: a variant of it (editor/variant: 0 as it is), mirrored
+  pub variant: u32,
+  pub mirror: bool,
 }
 
 impl Default for Placement {
@@ -99,6 +103,8 @@ impl Default for Placement {
       yaw: 0.0,
       tilt: Quat::default(),
       once: false,
+      variant: 0,
+      mirror: false,
     }
   }
 }
@@ -112,8 +118,21 @@ impl Placement {
       PlacementKind::Shape => format!("shape:{}#{}", self.shape.to_json(), self.material),
       PlacementKind::House => format!("house:{}", self.house.to_json()),
       PlacementKind::Marker => format!("marker:{}", self.name),
+      PlacementKind::Prefab if self.varied() => {
+        format!(
+          "{}#{}{}",
+          self.path,
+          self.variant,
+          if self.mirror { "m" } else { "" }
+        )
+      }
       PlacementKind::Prefab => self.path.clone(),
     }
+  }
+
+  /// a prefab placed as a variant or mirrored
+  pub fn varied(&self) -> bool {
+    self.kind == PlacementKind::Prefab && (self.variant != 0 || self.mirror)
   }
 }
 
@@ -134,7 +153,8 @@ pub(crate) struct PlacingState {
   batch: Option<(NodeChange, Vec<u32>)>,
   /// captures and tests write their prefabs elsewhere
   pub prefab_dir_override: String,
-  /// the level whose floors and walls the Build panel (and the terrain) take the style of, "" none
+  /// the level whose ground the Terrain tab paints (and whose floors and walls a shape in its style
+  /// takes), "" none
   pub style_level: String,
   /// measured once its decor is read, by level
   pub styles: BTreeMap<String, LevelStyle>,
@@ -291,6 +311,12 @@ impl Editor {
     }
     let pl = self.placing.placement.clone();
     let mesh = match pl.kind {
+      // a variant: its pieces as they will be placed
+      PlacementKind::Prefab if pl.varied() => {
+        let prefab = self.prefab_scene(&pl.path)?;
+        let lm = bake_scene(vary(&prefab, pl.variant, pl.mirror), &pl.name).ok()?;
+        merge_mesh(&mut self.scene, &lm.mesh, &lm.textures, &lm.materials)
+      }
       PlacementKind::Prefab | PlacementKind::Object | PlacementKind::Model => {
         if pl.path.is_empty() {
           return None; // an object drawn without a model: a marker
@@ -434,9 +460,12 @@ impl Editor {
     // what the placement replaces (the start before)
     let mut gone: Vec<u32> = Vec::new();
     if pl.kind == PlacementKind::Prefab {
-      let Some(prefab) = self.prefab_scene(&pl.path) else {
+      let Some(mut prefab) = self.prefab_scene(&pl.path) else {
         return roots;
       };
+      if pl.varied() {
+        prefab = Arc::new(vary(&prefab, pl.variant, pl.mirror));
+      }
       let merged = self
         .placing
         .prefab_meshes
@@ -540,14 +569,16 @@ impl Editor {
           }));
         }
         PlacementKind::Marker => {
-          // one start: the one before goes
+          // one start a level: the one before in the level placed into goes
           if pl.name == K_START {
+            let level = self.placing_level();
             let old: Vec<u32> = self
               .scene
               .nodes
               .iter()
               .filter(|n| n.kind == NodeKind::Actor && n.extras["etype"] == K_START)
               .map(|n| n.id)
+              .filter(|&id| self.level_of(id) == level)
               .collect();
             gone = old;
           }
@@ -612,6 +643,21 @@ impl Editor {
         }
       }
     }
+    // the gameplay elements and the zones go into the level the Gameplay and Zones tabs chose
+    // (a level of the project: exported with it), where they were placed in the world
+    let level = self.placing_level();
+    if level != 0 {
+      let into = self.scene.world_of(level).inverse();
+      for &id in &roots {
+        let w = self.scene.world_of(id);
+        if let Some(n) = self.scene.find_mut(id)
+          && crate::io::zones::gameplay_kind(n.kind, &n.extras).is_some()
+        {
+          n.parent = level;
+          n.local = Transform::from_matrix(&(into * w));
+        }
+      }
+    }
     for &id in &gone {
       change.save_subtree(&self.scene, id);
     }
@@ -645,6 +691,12 @@ impl Editor {
   /// the batch dropped: no undo step, nothing lit (what it placed stays)
   pub(crate) fn discard_place_batch(&mut self) {
     self.placing.batch = None;
+  }
+
+  /// the batch dropped, its undo step's change given back (it placed nothing: another step takes
+  /// what it began with)
+  pub(crate) fn take_place_batch(&mut self) -> Option<NodeChange> {
+    self.placing.batch.take().map(|b| b.0)
   }
 
   /// the meshes merged into the document forgotten (another document is about to take them)
@@ -777,15 +829,17 @@ impl Editor {
   }
 
   // ----------------------------------------------------------------------------------------------
-  // the style of a level (Build panel, terrain): its floors' and walls' look
+  // the style of a level (the Terrain tab, the MCP's shapes): its floors' and walls' look
   // ----------------------------------------------------------------------------------------------
 
   /// A level's style, measured once its decor is read (a few seconds: None meanwhile, or when it
-  /// cannot be read; the decor is asked for).
+  /// cannot be read; the decor is asked for). None too while its decor is read again after the
+  /// store let it go: its materials come from there (a ground generated meanwhile in a new level
+  /// had the editor's grid).
   pub fn level_style(&mut self, level_name: &str) -> Option<&LevelStyle> {
+    let bg = self.library.level(level_name)?.background.clone();
+    let decor = self.catalog.store.level(&bg, true)?;
     if !self.placing.styles.contains_key(level_name) {
-      let bg = self.library.level(level_name)?.background.clone();
-      let decor = self.catalog.store.level(&bg, true)?;
       self
         .placing
         .styles
@@ -795,7 +849,7 @@ impl Editor {
   }
 
   /// the style level's decor cannot be read
-  fn level_style_failed(&self, level_name: &str) -> bool {
+  pub(crate) fn level_style_failed(&self, level_name: &str) -> bool {
     self
       .library
       .level(level_name)
@@ -813,9 +867,6 @@ impl Editor {
 
   /// A level style's floor (or wall) material, added to the document once; -1: none
   pub fn style_material(&mut self, level_name: &str, floor: bool) -> i32 {
-    let Some(level) = self.library.level(level_name) else {
-      return -1;
-    };
     let Some(style) = self.placing.styles.get(level_name) else {
       return -1;
     };
@@ -823,6 +874,15 @@ impl Editor {
       style.floor.material
     } else {
       style.wall.material
+    };
+    self.level_material(level_name, material)
+  }
+
+  /// Material `material` of a level's decor (its own, read whole: its textures with it) in the
+  /// document, its texture once: a level style's floor, wall, or one of its grounds
+  pub fn level_material(&mut self, level_name: &str, material: i32) -> i32 {
+    let Some(level) = self.library.level(level_name) else {
+      return -1;
     };
     let bg = level.background.clone();
     let Some(decor) = self.catalog.store.level(&bg, true) else {
@@ -868,7 +928,7 @@ impl Editor {
     true
   }
 
-  /// `level_style {level}`: the Build panel's level ("" none) chosen, its style: null (no level),
+  /// `level_style {level}`: the Terrain tab's level ("" none) chosen, its style: null (no level),
   /// {reading: true}, {failed: true} or {floor: {material, texture, tile}, wall: {...}, bumps,
   /// bump_size, valid} (a material < 0: no such surface)
   fn level_style_call(&mut self, level: &str) -> Value {
@@ -912,6 +972,8 @@ impl Editor {
       "etype": pl.object.etype,
       "mesh_node": pl.part.mesh_node,
       "once": pl.once,
+      "variant": pl.variant,
+      "mirror": pl.mirror,
       "yaw": pl.yaw,
       "tilt": pl.tilt,
       "mesh": mesh.map_or(0, |m| m.uid as u32),
@@ -1045,6 +1107,17 @@ impl Editor {
         self.placing.placement.yaw += radians(d);
         done
       }
+      // {variant?, mirror?}: a prefab placed as another variant of it, mirrored (editor/variant)
+      "vary_placement" => {
+        let p = &mut self.placing.placement;
+        if let Some(v) = a.get("variant").and_then(Value::as_u64) {
+          p.variant = v.min(u32::MAX as u64) as u32;
+        }
+        if let Some(m) = a.get("mirror").and_then(Value::as_bool) {
+          p.mirror = m;
+        }
+        done
+      }
       "set_placement" => {
         let p = &mut self.placing.placement;
         if let Some(y) = a.get("yaw").and_then(Value::as_f64) {
@@ -1132,19 +1205,17 @@ impl Editor {
     Some(r)
   }
 
-  /// A prefab placed from its panel: a game's prefab not made yet is made with its level's, then
-  /// placed (answers {waiting: true}).
+  /// A prefab placed from its panel; a piece of a zone's complete kit (prefab-<zone>-kit-*) starts
+  /// the Build tool with it instead (walls drawn, a gate put on a wall...: editor/build_tool).
   fn start_prefab_placement(&mut self, path: &str, name: &str, once: bool) -> Value {
-    let game = self
-      .catalog
-      .game_prefabs
-      .iter()
-      .find(|p| p.path == path)
-      .cloned();
-    if let Some(p) = game.filter(|p| !p.made) {
-      self.catalog.place_when_made = p.name.clone();
-      self.want_game_prefabs(&p.game, &p.level);
-      return json!({"waiting": true});
+    let stem = std::path::Path::new(path)
+      .file_stem()
+      .map(|s| s.to_string_lossy().into_owned())
+      .unwrap_or_default();
+    if let Some((zone, what)) = super::build_tool::BuildWhat::of_prefab(&stem)
+      && self.start_build(what, &zone, once).is_ok()
+    {
+      return json!({"build": what});
     }
     let name = if name.is_empty() {
       std::path::Path::new(path)

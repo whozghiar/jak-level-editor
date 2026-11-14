@@ -1,10 +1,17 @@
 <script lang="ts">
-  // The document's levels (the inspector's with nothing selected in ui_inspector, panels.cpp): the
+  // The document's levels (the Levels tab's, below the library's; ui_inspector in panels.cpp): the
   // one opened, the ones added (shown or not, framed, selected whole to move them, removed), the
   // level of the game it replaces (ui_replace_section), the levels around it in the game to add,
   // the levels shown with it, the mission layers.
   // Level > Replace scrolls to its section (ui.scrollToReplace).
   import { onMount, tick } from "svelte";
+  import IconRemove from "~icons/mdi/close-circle-outline";
+  import IconFrame from "~icons/mdi/crosshairs-gps";
+  import IconGather from "~icons/mdi/group";
+  import IconShown from "~icons/mdi/eye";
+  import IconHidden from "~icons/mdi/eye-off";
+  import IconJunction from "~icons/mdi/link-variant";
+  import IconSelect from "~icons/mdi/select-group";
   import { ui } from "../../lib/actions.svelte";
   import { engine } from "../../lib/engine.svelte";
   import { t } from "../../lib/i18n";
@@ -14,7 +21,9 @@
   import { viewport } from "../../render/viewport_api";
   import { button, check, heading, muted, small } from "../common/classes";
   import Dropdown from "../common/Dropdown.svelte";
+  import GameMark, { levelName } from "../common/GameMark.svelte";
   import Tip from "../common/Tip.svelte";
+  import DragNumber from "../inspector/DragNumber.svelte";
 
   type DocLevel = {
     name: string;
@@ -22,6 +31,9 @@
     group: number;
     host: number;
     reference: boolean;
+    shown: boolean;
+    // a level of the user's (a project): its name
+    project: string;
   };
   type Continue = { name: string; position: Vec3; ground: number | null };
   type Replace = {
@@ -36,6 +48,8 @@
   const added = $derived(
     levels.filter((l) => l.role === "added" && !l.reference),
   );
+  // the level opened, then the ones added: each shown or hidden, framed, selected, removed
+  const rows = $derived([...levels.filter((l) => l.role === "main"), ...added]);
   const companions = $derived(levels.filter((l) => l.role === "companion"));
   const layers = $derived(levels.filter((l) => l.role === "layer"));
   const neighbors = $derived<string[]>(s.levels?.neighbors ?? []);
@@ -117,52 +131,128 @@
   ]);
   const add = (name: string, reference = false) =>
     call("add_level", { name, reference });
+  const icon =
+    "flex size-7 shrink-0 items-center justify-center rounded text-base text-neutral-400 hover:bg-white/10 hover:text-neutral-100";
 </script>
 
-<!-- its levels -->
-<h3 class={heading}>
+<!-- its levels; the group icon gathers them into a project -->
+<div class="flex items-center gap-1">
+<h3 class="{heading} flex-1">
   {t(
     levels.some((l) => l.role === "added")
       ? "inspector.added_levels"
       : "inspector.levels_title",
   )}
 </h3>
-<div class="flex flex-wrap items-center gap-1">
-  <button class={small} onclick={() => frame(0)}>{main}</button>
-  <Tip text={t("inspector.added_levels.main.tip")} />
-  <button class={small} onclick={() => call("select_level", { group: 0 })}
-    >{t("inspector.added_levels.select")}</button
-  >
-  <Tip text={t("inspector.added_levels.select.tip")} />
-</div>
-{#each added as l (l.group)}
-  <div class="mt-1 flex flex-wrap items-center gap-1">
-    <input
-      type="checkbox"
-      class={check}
-      checked={nodes[l.group]?.visible ?? true}
-      onchange={(e) => setShown(l.group, e.currentTarget.checked)}
-    />
-    <Tip text={t("inspector.added_levels.shown.tip")} />
-    <button class={small} onclick={() => frame(l.group)}>{l.name}</button>
-    <Tip text={t("inspector.added_levels.frame.tip")} />
-    <button class={small} onclick={() => junction(l)}
-      >{t("inspector.added_levels.junction")}</button
+  {#if !s.document.project}
+    <span class="inline-flex"
+      ><button
+        class={icon}
+        aria-label={t("project.gather.title")}
+        onclick={() => windows.open("gather")}><IconGather /></button
+      ></span
     >
-    <Tip text={t("inspector.added_levels.junction.tip")} />
+    <Tip text={t("project.gather.tip")} />
+  {/if}
+</div>
+{#each rows as l (l.group)}
+  {@const isMain = l.role === "main"}
+  <div class="mt-1 flex items-center gap-1">
+    <span class="inline-flex"
+      ><button
+        class="{icon} {l.shown ? '' : 'text-neutral-600'}"
+        aria-label={t("inspector.added_levels.shown")}
+        aria-pressed={l.shown}
+        onclick={() =>
+          call("set_level_shown", { group: l.group, visible: !l.shown })}
+        >{#if l.shown}<IconShown />{:else}<IconHidden />{/if}</button
+      ></span
+    >
+    <Tip text={t("inspector.added_levels.shown.tip")} />
     <button
-      class={small}
-      onclick={() => call("select_level", { group: l.group })}
-      >{t("inspector.added_levels.select")}</button
+      class="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1 py-0.5 text-left hover:bg-white/5 {l.shown
+        ? ''
+        : 'text-neutral-500'}"
+      onclick={() => frame(l.group)}
+    >
+      <GameMark
+        game={l.project ? "custom" : undefined}
+        level={isMain ? main : l.name}
+      />
+      <span class="truncate"
+        >{l.project || levelName(isMain ? main : l.name)}</span
+      >
+      {#if isMain && l.project && main !== "custom-level"}<span
+          class="shrink-0 truncate text-xs text-neutral-500"
+          title={t("inspector.added_levels.based_on.tip")}
+          >{levelName(current || main)}</span
+        >{/if}
+      {#if isMain}<span class="shrink-0 text-xs text-green-400"
+          >{t("levels.open_mark")}</span
+        >{/if}
+    </button>
+    <Tip
+      text={t(
+        isMain
+          ? "inspector.added_levels.main.tip"
+          : "inspector.added_levels.frame.tip",
+      )}
+    />
+    <span class="inline-flex"
+      ><button
+        class={icon}
+        aria-label={t("inspector.added_levels.frame")}
+        onclick={() => frame(l.group)}><IconFrame /></button
+      ></span
+    >
+    <Tip text={t("inspector.added_levels.frame.tip")} />
+    {#if !isMain}
+      <span class="inline-flex"
+        ><button
+          class={icon}
+          aria-label={t("inspector.added_levels.junction")}
+          onclick={() => junction(l)}><IconJunction /></button
+        ></span
+      >
+      <Tip text={t("inspector.added_levels.junction.tip")} />
+    {/if}
+    <span class="inline-flex"
+      ><button
+        class={icon}
+        aria-label={t("inspector.added_levels.select")}
+        onclick={() => call("select_level", { group: l.group })}
+        ><IconSelect /></button
+      ></span
     >
     <Tip text={t("inspector.added_levels.select.tip")} />
-    <button
-      class={small}
-      onclick={() => call("remove_level", { group: l.group })}
-      >{t("inspector.added_levels.remove")}</button
-    >
+    {#if !isMain}
+      <span class="inline-flex"
+        ><button
+          class="{icon} hover:text-red-400"
+          aria-label={t("inspector.added_levels.remove")}
+          onclick={() => call("remove_level", { group: l.group })}
+          ><IconRemove /></button
+        ></span
+      >
+      <Tip text={t("inspector.added_levels.remove.tip")} />
+    {/if}
   </div>
 {/each}
+
+<!-- how hazy the level is in the game (its fog nearer, never thin) -->
+<div class="mt-2 flex items-center gap-2">
+  <span class="w-24 shrink-0 text-xs text-neutral-400">{t("level.haze")}</span>
+  <DragNumber
+    class="flex-1"
+    value={s.document.haze ?? 0}
+    step={0.05}
+    min={0}
+    max={1}
+    digits={2}
+    onchange={(v) => call("set_haze", { haze: v })}
+  />
+</div>
+<Tip text={t("level.haze.tip")} />
 
 <!-- replacing a level of the game with the document's: which one, the original shown to compare
      with, the document's level placed and turned where it goes, where the game starts the player -->

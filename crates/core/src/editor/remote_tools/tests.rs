@@ -255,6 +255,29 @@ fn export_stops_the_animation_preview() {
   let _ = std::fs::remove_dir_all(dir);
 }
 
+// every actor's vis-dist is set (an elevator riding far from its start), a tag its type does not
+// read is refused
+#[test]
+fn an_actors_vis_dist_set() {
+  let ed = editor();
+  test_document(&ed);
+  let a = ed.lock().unwrap().scene.add(Node {
+    name: "lift".into(),
+    kind: NodeKind::Actor,
+    extras: json!({"etype": "cty-elevator"}),
+    ..Default::default()
+  });
+  let r = ok(
+    &ed,
+    "set_actor",
+    json!({"id": a, "params": {"vis-dist": 4096000.0}}),
+  );
+  assert_eq!(r["lump"]["vis-dist"], 4096000.0, "{r}");
+  let e = ed.lock().unwrap();
+  let n = e.scene.find(a).unwrap();
+  assert_eq!(n.extras["lump_types"]["vis-dist"], "float");
+}
+
 // the region's error names the keys the tool's description gives (the C++ text)
 #[test]
 fn navmesh_region_error_says_min_max() {
@@ -434,6 +457,34 @@ fn shapes_placed_one_and_many() {
     json!({"kind": "gameplay", "name": "death_zone", "position": [0, -20, 0], "size": [50, 1, 50]}),
   );
   assert_eq!(zone["nodes"][0]["size"], json!([50.0, 1.0, 50.0]));
+  // a zone: a music and the camera set by name, the game's names only
+  let z = ok(
+    &ed,
+    "place",
+    json!({"kind": "gameplay", "name": "zone", "position": [0, 0, 20], "size": [30, 8, 30]}),
+  );
+  let zid = z["nodes"][0]["id"].clone();
+  let set = ok(
+    &ed,
+    "set_zone",
+    json!({"id": zid, "music": "city1", "camera_distance": 15}),
+  );
+  assert!(set["music"] == "city1" && set["camera_distance"] == 15.0);
+  assert!(fail(&ed, "set_zone", json!({"id": zid, "music": "nope"})).contains("music"));
+  // a round water: a cylinder
+  let pool = ok(
+    &ed,
+    "place",
+    json!({"kind": "gameplay", "name": "water", "position": [40, 0, 0], "size": [10, 1, 10], "shape": "cylinder"}),
+  );
+  let pool = ok(&ed, "get_node", json!({"id": pool["nodes"][0]["id"]}));
+  assert_eq!(pool["shape"]["kind"], "cylinder", "{pool}");
+  let daxter = ok(&ed, "zone_choices", json!({"filter": "press-to-jump"}));
+  assert!(
+    daxter["voices"]
+      .as_array()
+      .is_some_and(|v| !v.is_empty() && v.iter().all(|v| v["text"] == "press-to-jump"))
+  );
   // the pillar repeated in a row of 3, the copies dropped onto the ground
   let id = pillar["id"].clone();
   let rep = ok(

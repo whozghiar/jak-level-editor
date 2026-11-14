@@ -480,13 +480,41 @@ fn names_and_settings() {
     level: "desert".into(),
     source_group: "desert".into(),
     replaces: String::new(),
+    haze: 0.0,
+    regions_replaced: Vec::new(),
+    collision_heights: None,
+    ocean: String::new(),
+    export: serde_json::Value::Null,
+    project: String::new(),
+    game: String::new(),
   };
   assert_eq!(
     s.to_json(),
     json!({"level": "desert", "source_group": "desert"})
   );
+  // the game the level is for: kept; a project of before it (none) is Jak 3's
+  let jak2 = LevelSettings {
+    game: "jak2".into(),
+    ..s.clone()
+  };
+  assert_eq!(jak2.to_json()["game"], "jak2");
+  assert_eq!(LevelSettings::from_json(&jak2.to_json()), jak2);
+  assert_eq!(LevelSettings::from_json(&s.to_json()).game(), "jak3");
+  assert_eq!(
+    LevelSettings::from_json(&json!({"level": "x", "game": "jak3"})),
+    LevelSettings::from_json(&json!({"level": "x"})),
+    "Jak 3 named or not: the same"
+  );
+  // a hazy level keeps its haze
+  let hazy = LevelSettings {
+    haze: 0.7,
+    ..s.clone()
+  };
+  assert_eq!(LevelSettings::from_json(&hazy.to_json()), hazy);
   let r = LevelSettings {
     replaces: "ctyindb".into(),
+    collision_heights: Some([-3.0, 44.5]),
+    ocean: "city".into(),
     ..s
   };
   assert_eq!(LevelSettings::from_json(&r.to_json()), r);
@@ -498,7 +526,7 @@ fn names_and_settings() {
   );
   let palette = Arc::new(TodPalette {
     rgba: vec![64; 32],
-    local: false,
+    ..Default::default()
   });
   let mesh = make_box("lit", -1);
   let tod = TodColors {

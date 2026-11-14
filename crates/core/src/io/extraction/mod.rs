@@ -130,6 +130,34 @@ pub fn game_levels(install: &GameInstall, asked: &[String]) -> Result<Vec<String
   )
 }
 
+// the files the configuration names outside its folder, copied to the extractor's project: Jak
+// 1's names its objects' map in goal_src/jak1/build/ (all_objs.json, and one per version)
+fn copy_referenced(from: &Path, to: &Path, game: &str) -> Result<(), String> {
+  let config = read_jsonc(&config_file(from, game))?;
+  let mut paths = Vec::new();
+  fn walk<'a>(v: &'a Value, out: &mut Vec<&'a str>) {
+    match v {
+      Value::String(s) if s.starts_with("goal_src/") || s.starts_with("game/assets/") => {
+        out.push(s)
+      }
+      Value::Array(a) => a.iter().for_each(|v| walk(v, out)),
+      Value::Object(o) => o.values().for_each(|v| walk(v, out)),
+      _ => {}
+    }
+  }
+  walk(&config, &mut paths);
+  for rel in paths {
+    let (src, dst) = (from.join(rel), to.join(rel));
+    if src.is_file() && !dst.is_file() {
+      if let Some(dir) = dst.parent() {
+        std::fs::create_dir_all(dir).map_err(io_err(dir))?;
+      }
+      std::fs::copy(&src, &dst).map_err(io_err(&dst))?;
+    }
+  }
+  Ok(())
+}
+
 // the first folder in `dir` holding `name`: the extractor names its output folders after the
 // game's version (jak3, jak3_pal, jak2_us2...)
 fn output_folder(dir: &Path, name: &str) -> Option<PathBuf> {
@@ -192,8 +220,9 @@ pub fn run(job: &Job, report: &(dyn Fn(Report) + Sync)) -> Result<usize, String>
         // the extractor's project: the installation's configuration, its inputs ours
         let data = job.work.join(w.to_string()).join("data");
         let config = |d: &Path| d.join("decompiler").join("config").join(game);
-        if let Err(e) =
-          clean_outputs(&data).and_then(|_| copy_folder(&config(&install.data()), &config(&data)))
+        if let Err(e) = clean_outputs(&data)
+          .and_then(|_| copy_folder(&config(&install.data()), &config(&data)))
+          .and_then(|_| copy_referenced(&install.data(), &data, game))
         {
           *failure.lock().unwrap() = Some(e);
           return;
@@ -652,9 +681,14 @@ impl Context<'_> {
   fn finish(&self, install: &GameInstall) -> Result<(), String> {
     let sprites = self.sprites.lock().unwrap();
     if !sprites.is_empty() {
+      // the sprites of the levels extracted before kept (an extraction of a few levels)
       let path = self.out.join("common/sprites/index.json");
-      std::fs::write(&path, serde_json::to_string_pretty(&*sprites).unwrap())
-        .map_err(io_err(&path))?;
+      let mut all: BTreeMap<String, String> = read_jsonc(&path)
+        .ok()
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default();
+      all.extend(sprites.iter().map(|(k, v)| (k.clone(), v.clone())));
+      std::fs::write(&path, serde_json::to_string_pretty(&all).unwrap()).map_err(io_err(&path))?;
     }
     let path = self.out.join("library.json");
     let before = read_jsonc(&path).unwrap_or_default();

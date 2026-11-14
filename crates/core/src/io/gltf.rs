@@ -66,6 +66,9 @@ pub struct ExportOptions {
   /// as more nodes, with their extras
   pub node_extras: HashMap<u32, Value>,
   pub extra_meshes: Vec<(Arc<Mesh>, Value)>,
+  /// Project mode: these groups written without what they hold (the levels linked into a project
+  /// of several, saved in their own projects)
+  pub bare: Vec<u32>,
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -862,6 +865,7 @@ impl Importer<'_> {
           Arc::new(TodPalette {
             rgba,
             local: json_bool(j, "local"),
+            jak3: json_bool(j, "jak3"),
           })
         });
       self.palettes.insert(pa, pal);
@@ -1733,6 +1737,9 @@ impl<'a> ExportContext<'a> {
     if pal.local {
       out["local"] = json!(true);
     }
+    if pal.jak3 {
+      out["jak3"] = json!(true);
+    }
     out
   }
 
@@ -1750,6 +1757,15 @@ impl<'a> ExportContext<'a> {
       "_GREENSUN",
     ];
     let lit = n.tod.as_ref().filter(|t| t.fits(m));
+    // a part with no material takes the mesh's most used one: the game draws a part without one
+    // as a checkerboard (a terrain's edge kept from an old stroke)
+    let mut used: HashMap<i32, usize> = HashMap::new();
+    for p in &m.prims {
+      if p.material >= 0 {
+        *used.entry(p.material).or_default() += p.idx.len();
+      }
+    }
+    let most = used.into_iter().max_by_key(|&(m, n)| (n, -m)).map(|(m, _)| m);
     let mut prims = Vec::new();
     for (pi, p) in m.prims.iter().enumerate() {
       if p.idx.is_empty() {
@@ -1758,7 +1774,16 @@ impl<'a> ExportContext<'a> {
       let mut jp = match self.prim_map.get(&(m.uid, pi)) {
         Some(jp) => jp.clone(),
         None => {
-          let jp = self.primitive(p, true);
+          let jp = match most.filter(|_| p.material < 0) {
+            Some(most) => self.primitive(
+              &Primitive {
+                material: most,
+                ..p.clone()
+              },
+              true,
+            ),
+            None => self.primitive(p, true),
+          };
           self.prim_map.insert((m.uid, pi), jp.clone());
           jp
         }
@@ -1956,7 +1981,7 @@ pub fn export_glb(
 
   // hierarchy with local transforms and the editor's extras
   let pivot_inv = opts.pivot.inverse();
-  let included: HashSet<u32> = if opts.mode == ExportMode::Prefab {
+  let mut included: HashSet<u32> = if opts.mode == ExportMode::Prefab {
     let mut set: HashSet<u32> = opts.only.iter().copied().collect();
     for d in scene.descendants_of(&opts.only) {
       set.extend(d);
@@ -1965,6 +1990,13 @@ pub fn export_glb(
   } else {
     scene.nodes.iter().map(|n| n.id).collect()
   };
+  if opts.mode == ExportMode::Project {
+    for d in scene.descendants_of(&opts.bare) {
+      for id in d {
+        included.remove(&id);
+      }
+    }
+  }
   let mut gltf_index: HashMap<u32, usize> = HashMap::with_capacity(included.len());
   // first pass: create the nodes
   for n in &scene.nodes {

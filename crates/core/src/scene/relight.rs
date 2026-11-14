@@ -12,13 +12,17 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
-use super::{Mesh, NodeKind, Scene, TodColors, TodPalette, tod_from_color, tod_ratios};
+use super::{Mesh, Node, NodeKind, Scene, TodColors, TodPalette, tod_from_color, tod_ratios};
 use crate::game::mood::{MoodSettings, game_mood};
 use crate::math::{AABB, Mat4, Vec3, Vec4, dot, length, length2};
 
 /// Marks a node lit where it stands: moved, it is lit again where it goes (the level's own pieces
 /// keep the light the game gave them unless asked).
 pub const K_LIT_HERE: &str = "og_lit_here";
+
+/// An element's light set in the inspector: its palettes and colors times this against the light it
+/// gets (1 when absent), kept when it is lit again
+pub const K_BRIGHTNESS: &str = "og_brightness";
 
 /// The most vertices lit at once (light_like_surroundings' `max_vertices`)
 pub const K_LIGHT_MAX_VERTICES: usize = 400_000;
@@ -28,6 +32,9 @@ const K_CELL: f32 = 2.0;
 /// searched in turn until enough are found
 const K_RADII: [f32; 4] = [2.0, 4.0, 8.0, 16.0];
 const K_ENOUGH: usize = 4;
+/// meters: a vertex with none of the level's within 16 m takes the light of the level's vertices
+/// within this distance of the element facing its way (stairs going out over the sea)
+const K_FAR: f32 = 64.0;
 
 fn cell_key(x: i32, y: i32, z: i32) -> u64 {
   let f = |v: i32| (v.wrapping_add(1048576) as u32 as u64) & 0x1fffff;
@@ -116,7 +123,8 @@ fn world_normal(w: &Mat4, nrm: Option<&Vec3>) -> Vec3 {
 
 /// Lights the Render nodes among `ids` and under them (not the actors' models: the game lights them
 /// itself) like the level around them, and marks them K_LIT_HERE. Returns how many got it: a node
-/// with no lit vertex of the level within 16 m keeps its light, as does a selection too large to
+/// with no lit vertex of the level within 64 m keeps its light (within 64 m and not 16: the level's
+/// light around facing its way), as does a selection too large to
 /// light at once (`max_vertices`, K_LIGHT_MAX_VERTICES by default); unless an outdoor level's
 /// light would leave it in the dark (`dark_outdoors`): it is then lit from its colors, as new
 /// geometry.
@@ -129,6 +137,7 @@ pub fn light_like_surroundings(scene: &mut Scene, ids: &[u32], max_vertices: usi
     n.mesh = Some(mesh);
     n.tod = Some(tod);
     n.extras[K_LIT_HERE] = Value::Bool(true);
+    scale_light(n, brightness(n));
     done.insert(t);
   }
   let weights = outdoor_weights();
@@ -147,6 +156,7 @@ pub fn light_like_surroundings(scene: &mut Scene, ids: &[u32], max_vertices: usi
     n.mesh = Some(mesh);
     n.tod = None;
     n.extras[K_LIT_HERE] = Value::Bool(true);
+    scale_light(n, brightness(n));
     done.insert(t);
   }
   done.len()
@@ -221,7 +231,7 @@ fn lights(
   if !region.valid() || vertices > max_vertices {
     return out;
   }
-  let region = region.expanded(K_RADII[3]);
+  let region = region.expanded(K_FAR);
   // what is being lit is never its own surroundings, its pieces that keep their light included (a
   // prefab's parts of a level, a structure's): they would light all of it like themselves
   let mut placed: HashSet<usize> = ids.iter().filter_map(|&id| scene.index_of(id)).collect();
@@ -310,26 +320,100 @@ fn lights(
   if samples.is_empty() {
     return out;
   }
+  // the level's light around by the way it faces (+x, -x, +y, -y, +z, -z, then all), summed in
+  // cells of 16 m: for what is farther than 16 m from its lit vertices
+  let axes = [
+    Vec3::new(1.0, 0.0, 0.0),
+    Vec3::new(-1.0, 0.0, 0.0),
+    Vec3::new(0.0, 1.0, 0.0),
+    Vec3::new(0.0, -1.0, 0.0),
+    Vec3::new(0.0, 0.0, 1.0),
+    Vec3::new(0.0, 0.0, -1.0),
+  ];
+  type Facing = [([f64; 32], f64); 7];
+  let coarse_of = |q: Vec3| {
+    (
+      (q.x / K_RADII[3]).floor() as i32,
+      (q.y / K_RADII[3]).floor() as i32,
+      (q.z / K_RADII[3]).floor() as i32,
+    )
+  };
+  let mut coarse: HashMap<(i32, i32, i32), Facing> = HashMap::new();
+  for sm in &samples {
+    let f = coarse
+      .entry(coarse_of(sm.p))
+      .or_insert([([0f64; 32], 0f64); 7]);
+    for (a, axis) in axes.iter().enumerate() {
+      let w = dot(sm.n, *axis).max(0.0) as f64;
+      if w > 0.0 {
+        for k in 0..32 {
+          f[a].0[k] += w * sm.rgba[k] as f64;
+        }
+        f[a].1 += w;
+      }
+    }
+    for k in 0..32 {
+      f[6].0[k] += sm.rgba[k] as f64;
+    }
+    f[6].1 += 1.0;
+  }
+  // within 64 m of a node's bounds
+  let facing_around = |b: &AABB| -> Facing {
+    let mut out: Facing = [([0f64; 32], 0f64); 7];
+    let lo = coarse_of(b.lo - Vec3::new(K_FAR, K_FAR, K_FAR));
+    let hi = coarse_of(b.hi + Vec3::new(K_FAR, K_FAR, K_FAR));
+    for x in lo.0..=hi.0 {
+      for y in lo.1..=hi.1 {
+        for z in lo.2..=hi.2 {
+          if let Some(f) = coarse.get(&(x, y, z)) {
+            for a in 0..7 {
+              for k in 0..32 {
+                out[a].0[k] += f[a].0[k];
+              }
+              out[a].1 += f[a].1;
+            }
+          }
+        }
+      }
+    }
+    out
+  };
+  let facing_light = |around: &Facing, nrm: Vec3| -> [u8; 32] {
+    let (mut acc, mut total) = ([0f64; 32], 0f64);
+    for (a, axis) in axes.iter().enumerate() {
+      let w = (dot(nrm, *axis).max(0.0) as f64).powi(2);
+      if w > 0.0 && around[a].1 > 0.0 {
+        for k in 0..32 {
+          acc[k] += w * around[a].0[k] / around[a].1;
+        }
+        total += w;
+      }
+    }
+    if total <= 0.0 {
+      (acc, total) = (around[6].0, around[6].1);
+    }
+    std::array::from_fn(|k| ((acc[k] / total).round() as i64).clamp(0, 255) as u8)
+  };
 
   for &t in &targets {
     let n = &scene.nodes[t];
     let src = n.mesh.as_ref().unwrap();
     let w = &cache.worlds[t];
+    // none of the level's lit vertices within 64 m: it keeps its own light
+    let around = facing_around(&cache.bounds[t]);
+    if around[6].1 <= 0.0 {
+      continue;
+    }
     let mut palette = TodPalette {
       local: true,
       ..Default::default()
     };
     let mut tod = TodColors::default();
     let mut colors: HashMap<[u8; 32], u16> = HashMap::new();
-    let (mut found, mut all) = (0usize, 0usize);
-    let mut sum = [0f64; 32];
     tod.index = vec![Vec::new(); src.prims.len()];
-    // the vertices with no sample near: the node's average
-    let mut missing: Vec<Vec<usize>> = vec![Vec::new(); src.prims.len()];
     for (pi, p) in src.prims.iter().enumerate() {
       tod.index[pi] = vec![0; p.pos.len()];
       for (v, &pos) in p.pos.iter().enumerate() {
-        all += 1;
         let q = w.point(pos);
         let nrm = world_normal(w, p.nrm.get(v));
         // the samples around, the nearer and the more alike in facing the more
@@ -372,35 +456,17 @@ fn lights(
             break;
           }
         }
-        if near == 0 || total <= 0.0 {
-          missing[pi].push(v);
-          continue;
-        }
-        found += 1;
-        let mut col = [0u8; 32];
-        for k in 0..32 {
-          let c = acc[k] / total;
-          sum[k] += c;
-          col[k] = (c.round() as i64).clamp(0, 255) as u8;
-        }
+        let col = if near == 0 || total <= 0.0 {
+          // none within 16 m: the level's light around, facing its way
+          facing_light(&around, nrm)
+        } else {
+          std::array::from_fn(|k| ((acc[k] / total).round() as i64).clamp(0, 255) as u8)
+        };
         tod.index[pi][v] = add_color(&mut colors, &mut palette, col);
       }
     }
-    // too far from the level's lit decor: it keeps its own light
-    if found == 0 || found * 2 < all || colors.len() >= 65535 {
+    if colors.len() >= 65535 {
       continue;
-    }
-    if missing.iter().any(|m| !m.is_empty()) {
-      let mut avg = [0u8; 32];
-      for k in 0..32 {
-        avg[k] = ((sum[k] / found as f64).round() as i64).clamp(0, 255) as u8;
-      }
-      let at = add_color(&mut colors, &mut palette, avg);
-      for (pi, m) in missing.iter().enumerate() {
-        for &v in m {
-          tod.index[pi][v] = at;
-        }
-      }
     }
     let mesh = shown_colors(scene, src, &palette.rgba, &tod.index);
     tod.palette = Some(Arc::new(palette));
@@ -446,7 +512,142 @@ fn shown_colors(scene: &Scene, src: &Mesh, rgba: &[u8], index: &[Vec<u16>]) -> M
   mesh
 }
 
+/// The light set on an element in the inspector (K_BRIGHTNESS), 1 by default
+pub fn brightness(n: &Node) -> f32 {
+  n.extras
+    .get(K_BRIGHTNESS)
+    .and_then(Value::as_f64)
+    .map_or(1.0, |k| k as f32)
+}
+
+/// Its light times `k`: its colors (the editor's own view) and its palettes (the game view, the
+/// export), a palette of its own holding only the colors it uses (the level's is shared)
+pub fn scale_light(n: &mut Node, k: f32) {
+  if (k - 1.0).abs() < 1e-4 {
+    return;
+  }
+  if let Some(mesh) = n.mesh.as_mut() {
+    let m = Arc::make_mut(mesh);
+    for p in &mut m.prims {
+      for c in &mut p.col {
+        c.x = (c.x * k).min(2.0);
+        c.y = (c.y * k).min(2.0);
+        c.z = (c.z * k).min(2.0);
+      }
+    }
+    m.touch();
+  }
+  let Some(tod) = n.tod.as_ref() else { return };
+  let Some(src) = tod.palette.clone() else {
+    return;
+  };
+  let mut palette = TodPalette {
+    local: true,
+    jak3: src.jak3,
+    ..Default::default()
+  };
+  let mut colors: HashMap<[u8; 32], u16> = HashMap::new();
+  let mut index = tod.index.clone();
+  for prim in &mut index {
+    for i in prim.iter_mut() {
+      let Some(c) = src.rgba.get(*i as usize * 32..*i as usize * 32 + 32) else {
+        continue;
+      };
+      let col: [u8; 32] = std::array::from_fn(|b| {
+        if b % 4 == 3 {
+          c[b]
+        } else {
+          (c[b] as f32 * k).round().clamp(0.0, 255.0) as u8
+        }
+      });
+      *i = add_color(&mut colors, &mut palette, col);
+    }
+  }
+  n.tod = Some(Arc::new(TodColors {
+    palette: Some(Arc::new(palette)),
+    index,
+  }));
+}
+
 /// a color's index in the palette, added when new
+/// New geometry lit from its colors (as the editor's own view shows them: its vertices' times its
+/// materials') the way `ratios` say the 8 palettes give them: a ground made in a level's style away
+/// from its decor gets the light of that level's floors in the sun (LevelStyle::open_ratios), not
+/// the average of its whole decor or of the city (its tunnels and shaded walls: the desert's ground
+/// in a new level came out a third darker than its sand, the forest's 60%). None past 65535 colors.
+pub fn tod_of_colors(scene: &Scene, mesh: &Mesh, ratios: &[[f32; 3]; 8]) -> Option<TodColors> {
+  let mut palette = TodPalette {
+    local: true,
+    ..Default::default()
+  };
+  let mut colors: HashMap<[u8; 32], u16> = HashMap::new();
+  let mut tod = TodColors::default();
+  for p in &mesh.prims {
+    let base = usize::try_from(p.material)
+      .ok()
+      .and_then(|m| scene.materials.get(m))
+      .map(|m| m.base_color);
+    let mut index = Vec::with_capacity(p.pos.len());
+    for v in 0..p.pos.len() {
+      let mut shown = p
+        .col
+        .get(v)
+        .copied()
+        .unwrap_or(Vec4::new(1.0, 1.0, 1.0, 1.0));
+      if let Some(b) = base {
+        shown = Vec4::new(shown.x * b.x, shown.y * b.y, shown.z * b.z, shown.w);
+      }
+      if colors.len() >= 65535 {
+        return None;
+      }
+      // as tod_from_color, a ratio per channel
+      let mut col = [0u8; 32];
+      for k in 0..8 {
+        for (ch, c) in [shown.x, shown.y, shown.z].into_iter().enumerate() {
+          col[k * 4 + ch] = (c * ratios[k][ch] * 127.5 + 0.5).clamp(0.0, 255.0) as u8;
+        }
+        col[k * 4 + 3] = 128;
+      }
+      index.push(add_color(&mut colors, &mut palette, col));
+    }
+    tod.index.push(index);
+  }
+  tod.palette = Some(Arc::new(palette));
+  Some(tod)
+}
+
+/// Per vertex, `a`'s light where `take_a` says so, else `b`'s (both of the same mesh); None when
+/// they do not fit each other or past 65535 colors
+pub fn tod_mix(a: &TodColors, b: &TodColors, take_a: &[Vec<bool>]) -> Option<TodColors> {
+  let (pa, pb) = (a.palette.as_ref()?, b.palette.as_ref()?);
+  if a.index.len() != b.index.len() || take_a.len() != a.index.len() {
+    return None;
+  }
+  let mut palette = TodPalette {
+    local: true,
+    ..Default::default()
+  };
+  let mut colors: HashMap<[u8; 32], u16> = HashMap::new();
+  let mut out = TodColors::default();
+  for ((ia, ib), ta) in a.index.iter().zip(&b.index).zip(take_a) {
+    if ia.len() != ib.len() || ta.len() != ia.len() {
+      return None;
+    }
+    let mut index = Vec::with_capacity(ia.len());
+    for v in 0..ia.len() {
+      let (rgba, i) = if ta[v] { (&pa.rgba, ia[v]) } else { (&pb.rgba, ib[v]) };
+      let col: [u8; 32] = rgba.get(i as usize * 32..i as usize * 32 + 32)?.try_into().ok()?;
+      if colors.len() >= 65535 {
+        return None;
+      }
+      index.push(add_color(&mut colors, &mut palette, col));
+    }
+    out.index.push(index);
+  }
+  out.palette = Some(Arc::new(palette));
+  Some(out)
+}
+
 fn add_color(colors: &mut HashMap<[u8; 32], u16>, palette: &mut TodPalette, col: [u8; 32]) -> u16 {
   let next = colors.len() as u16;
   *colors.entry(col).or_insert_with(|| {
@@ -463,7 +664,7 @@ mod tests {
   #[test]
   fn placed_element_takes_the_light_around_it() {
     // an element placed on a lit floor takes the floor's light (its 8 palettes), its own palette;
-    // one placed far from any lit decor keeps its own light
+    // one 40 m away the light around facing its way; one far from any lit decor keeps its own
     let mut s = Scene::new();
     let quad = |y: f32, half: f32| {
       let mut m = Mesh::new();
@@ -503,9 +704,15 @@ mod tests {
       ..Default::default()
     };
     let near_id = s.add(piece.clone());
+    piece.local.t = Vec3::new(40.0, 0.0, 0.0);
+    let mid_id = s.add(piece.clone());
     piece.local.t = Vec3::new(200.0, 0.0, 0.0);
     let far_id = s.add(piece);
     let lit = light_like_surroundings(&mut s, &[near_id, far_id], K_LIGHT_MAX_VERTICES);
+    // 40 m away (stairs going out over the sea): the level's light around, facing its way
+    assert_eq!(light_like_surroundings(&mut s, &[mid_id], K_LIGHT_MAX_VERTICES), 1);
+    let m = s.find(mid_id).unwrap().tod.as_ref().unwrap().palette.clone().unwrap();
+    assert_eq!(m.rgba[..32], palette.rgba[..32]);
     let a = s.find(near_id).unwrap();
     let b = s.find(far_id).unwrap();
     let a_tod = a.tod.as_ref().unwrap();
@@ -523,7 +730,7 @@ mod tests {
         && (a_mesh.prims[0].col[0].x - 100.0 / 255.0).abs() < 0.01
         && b.tod.is_none()
         && lit_here_nodes(&s, &[near_id, far_id]) == vec![near_id],
-      "placing: an element takes the light of the level around it, one far from it keeps its own"
+      "placing: an element takes the light of the level around it, one 200 m from it keeps its own"
     );
   }
 

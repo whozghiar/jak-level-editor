@@ -124,7 +124,7 @@ fn plain(t: &Texture) -> bool {
   t.name.ends_with("-color") && t.width == 8 && t.height == 8
 }
 
-/// The triangles of collision the game gathers around Jak (docs/user-guide.md's appendix: 461, over
+/// The triangles of collision the game gathers around Jak (docs/decor-in-the-game.md: 461, over
 /// about 40 m² of ground)
 const K_AROUND_JAK: f32 = 460.0;
 const K_GROUND_AROUND_JAK: f32 = 40.0;

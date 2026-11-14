@@ -936,7 +936,8 @@ impl ParticleSystem {
     let ticks = K_TICKS as f32;
     self.particles.retain_mut(|p| {
       // freed once its timer ran out the frame before (a particle of one frame is drawn once)
-      if p.f[sp::TIMER] != -1.0 {
+      // a negative timer: forever (a sign's picture, -1 or -2: (seconds -0.005))
+      if p.f[sp::TIMER] >= 0.0 {
         if p.f[sp::TIMER] <= 0.0 {
           return false;
         }
@@ -1106,6 +1107,31 @@ mod tests {
   }
 
   // a light of one frame is drawn once, a glow
+  // the slums' signs: their picture launched once with a negative timer ((seconds -0.005): -2),
+  // there for good, not gone at the first frame
+  #[test]
+  fn particles_sign_stays() {
+    let Some(pd) = data() else { return };
+    let sign = pd
+      .group("group-ctysluma-sign-crimson-4x8")
+      .expect("the slums' sign");
+    let mut ps = ParticleSystem::new();
+    for _ in 0..120 {
+      ps.begin_frame();
+      ps.emit(1, sign, Mat4::identity());
+      ps.update(&pd, 1.0 / 60.0, Vec3::default(), 12.0);
+    }
+    let sprites = ps.sprites();
+    assert!(
+      sprites
+        .iter()
+        .filter(|s| s.texture >= 0 && pd.textures()[s.texture as usize].ends_with("sign-crimson"))
+        .count()
+        == 2,
+      "{sprites:?}"
+    );
+  }
+
   #[test]
   fn particles_light_of_one_frame_glows() {
     let Some(pd) = data() else { return };

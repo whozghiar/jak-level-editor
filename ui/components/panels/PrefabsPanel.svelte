@@ -4,22 +4,27 @@
   let level = $state("");
   let category = $state("");
   let search = $state("");
+  let zone = $state("");
+  let customSearch = $state("");
   let gameOpen = $state(true);
+  let customOpen = $state(true);
   let mineOpen = $state(true);
 </script>
 
 <script lang="ts">
-  // The Prefabs tab (ui_prefabs_panel, panels.cpp): the game's prefabs (ready-made assemblies of its
-  // decor, made from the extracted levels the first time they are shown, level by level), by game,
-  // level, category and name; the user's own, made of the selection. A click places copies (then a
-  // click in the view), a drag into the view places one; the user's can be deleted.
+  // The Prefabs tab (ui_prefabs_panel, panels.cpp): the game's prefabs (its assemblies, baked from
+  // the extracted levels by the recipes of data/prefabs/, <prefabs>/game/), by game, level, type and name; the custom
+  // ones (new prefabs in a level's style, <prefabs>/custom/), by zone; the user's own, made of the
+  // selection. A click places copies (then a click in the view), a drag into the view places one;
+  // the user's can be deleted.
   import IconDown from "~icons/mdi/chevron-down";
   import IconRight from "~icons/mdi/chevron-right";
   import { engine } from "../../lib/engine.svelte";
-  import { t } from "../../lib/i18n";
+  import { gameName } from "../../lib/games";
+  import { has, t } from "../../lib/i18n";
   import { call } from "../../lib/rpc";
   import { windows } from "../../lib/windows.svelte";
-  import { check, input, muted, primary, small } from "../common/classes";
+  import { check, input, muted, primary } from "../common/classes";
   import Dropdown from "../common/Dropdown.svelte";
   import { panelDrag } from "../common/panelDrag";
   import Tip from "../common/Tip.svelte";
@@ -30,11 +35,11 @@
     name: string;
     path: string;
     mtime: number;
+    kind: string;
     category: string;
     description: string;
     game: string;
     level: string;
-    made: boolean;
   };
 
   const s = $derived(engine.state);
@@ -42,14 +47,19 @@
     folder: string;
     mine: Prefab[];
     game: Prefab[];
-    busy: boolean;
+    custom: Prefab[];
     library: boolean;
     jak2: boolean;
+    // the recipes being baked from the user's games, those waiting for a game not extracted
+    baking: { done: number; total: number } | null;
+    waiting: { count: number; games: string[] };
   } | null>(null);
   let asked = 0;
+  // back from another program (Blender exported a prefab): the folder read again
+  let focused = $state(0);
   // (a value: the effect runs again when it changes, not at each state the engine sends)
   const listKey = $derived(
-    JSON.stringify([s.catalog?.epoch, s.catalog?.prefabs_busy, s.library_root]),
+    JSON.stringify([s.catalog?.epoch, s.library_root, focused]),
   );
   $effect(() => {
     void listKey;
@@ -59,6 +69,12 @@
     });
   });
 
+  const matches = (p: Prefab, f: string) =>
+    !f ||
+    p.name.toLowerCase().includes(f) ||
+    p.description.toLowerCase().includes(f);
+
+  // the game's: Jak 3's or Jak II's, a level, a type, a search
   const ofGame = $derived(
     (list?.game ?? []).filter((p) => p.game === (list?.jak2 ? game : "")),
   );
@@ -80,44 +96,34 @@
       (p) =>
         (!chosenLevel || p.level === chosenLevel) &&
         (!chosenCategory || p.category === chosenCategory) &&
-        (!f ||
-          p.name.toLowerCase().includes(f) ||
-          p.description.toLowerCase().includes(f)),
+        matches(p, f),
     );
   });
-  const made = $derived((list?.game ?? []).filter((p) => p.made).length);
-  const job = $derived(engine.jobs["game_prefabs"]);
+  const typeName = (c: string) =>
+    has(`prefabs.type.${c}`) ? t(`prefabs.type.${c}`) : c;
 
-  // shown not made yet: made now, with its level's (want_game_prefabs), asked once per level
-  const wanted = new Set<string>();
-  let pending: [string, string][] = [];
-  function want(node: HTMLElement, p: Prefab) {
-    const ask = (p: Prefab) => {
-      const key = `${p.game}/${p.level}`;
-      if (!p.made && !wanted.has(key)) {
-        wanted.add(key);
-        if (!pending.length)
-          queueMicrotask(
-            () =>
-              void call(
-                "want_game_prefabs",
-                { levels: pending.splice(0) },
-                true,
-              ),
-          );
-        pending.push([p.game, p.level]);
-      }
-    };
-    ask(p);
-    // a cell shown again for another prefab (the grid reuses its cells)
-    return { update: ask };
-  }
+  // the custom ones: a zone (the game and level that inspired them), a search
+  const zones = $derived(
+    [...new Set((list?.custom ?? []).map((p) => p.category))].sort(),
+  );
+  const chosenZone = $derived(zones.includes(zone) ? zone : "");
+  const zoneName = (z: string) =>
+    has(`prefabs.zone.${z}`) ? t(`prefabs.zone.${z}`) : z;
+  const customShown = $derived.by(() => {
+    const f = customSearch.toLowerCase();
+    return (list?.custom ?? []).filter(
+      (p) => (!chosenZone || p.category === chosenZone) && matches(p, f),
+    );
+  });
 
   const pl = $derived(s.tool === "place" ? s.placement : null);
   const place = (p: Prefab, once: boolean) =>
     call("start_prefab_placement", { path: p.path, name: p.name, once });
-  const req = (p: Prefab) =>
-    p.made ? { kind: "model" as const, path: p.path, stamp: p.mtime } : null;
+  const req = (p: Prefab) => ({
+    kind: "model" as const,
+    path: p.path,
+    stamp: p.mtime,
+  });
 
   // the user's prefab's menu (right click)
   let menu = $state<{ p: Prefab; x: number; y: number } | null>(null);
@@ -127,8 +133,10 @@
   }
 </script>
 
-<!-- Esc closes the menu (before the editor's key: select nothing) -->
+<!-- Esc closes the menu (before the editor's key: select nothing); back in the window, the list
+     read again -->
 <svelte:window
+  onfocus={() => focused++}
   onpointerdown={(e) =>
     menu &&
     !(e.target as HTMLElement).closest?.(".prefab-menu") &&
@@ -141,15 +149,24 @@
   <div
     class="rounded border p-[2px] {pl?.path === p.path
       ? 'border-orange-500 bg-orange-500/25'
-      : 'border-white/5 bg-[#0b0b0b] hover:border-white/25'} {p.made
-      ? ''
-      : 'opacity-60'}"
+      : 'border-white/5 bg-[#0b0b0b] hover:border-white/25'}"
   >
     <Thumb req={req(p)} size={96} />
   </div>
   <p class="truncate text-center text-[11px] leading-4 text-neutral-300">
     {p.name}
   </p>
+{/snippet}
+
+{#snippet placeable(p: Prefab, tip: string)}
+  <button
+    class="block w-full"
+    onclick={() => place(p, false)}
+    onpointerdown={(e) => panelDrag(e, p.name, () => void place(p, true))}
+  >
+    {@render cellBody(p)}
+  </button>
+  <Tip text={tip} placement="right" />
 {/snippet}
 
 {#snippet header(open: boolean, key: string, toggle: () => void, guide: string)}
@@ -167,7 +184,21 @@
   {#if !list?.folder}
     <p class="text-neutral-300">{t("prefabs.no_library")}</p>
   {:else}
-    <!-- the game's: ready-made assemblies of its decor, by category, made from the extracted levels -->
+    {#if list.baking}
+      <p class={muted}>
+        {t("prefabs.baking", list.baking.done, list.baking.total)}
+      </p>
+    {/if}
+    {#if list.waiting?.count}
+      <p class={muted}>
+        {t(
+          "prefabs.waiting",
+          list.waiting.count,
+          list.waiting.games.map(gameName).join(", "),
+        )}
+      </p>
+    {/if}
+    <!-- the game's: its assemblies, made from the extracted levels by their recipes -->
     {@render header(
       gameOpen,
       "prefabs.game",
@@ -175,26 +206,9 @@
       "game_prefabs",
     )}
     {#if gameOpen}
-      <!-- made level by level when they are shown (each level read once, a few seconds), or all at once -->
-      {#if list.busy}
-        {@const done = job?.done ?? 0}
-        {@const total = job?.total ?? 1}
-        <div class="relative h-5 overflow-hidden rounded bg-white/10">
-          <div
-            class="h-full bg-orange-600/70"
-            style:width="{(100 * done) / Math.max(total, 1)}%"
-          ></div>
-          <span class="absolute inset-0 text-center text-xs leading-5"
-            >{t("prefabs.game.making", done, total)}</span
-          >
-        </div>
-      {:else if made < list.game.length && list.library}
-        <button class={small} onclick={() => call("game_prefabs", {})}
-          >{t("prefabs.game.make", list.game.length - made)}</button
-        >
-        <Tip text={t("prefabs.game.make.tip")} />
+      {#if !list.game.length}
+        <p class={muted}>{t("prefabs.game.empty")}</p>
       {/if}
-      <!-- the game (Jak II's when it was extracted), the level they come from, their category -->
       {#if list.jak2}
         <div class="flex items-center gap-3">
           <span class="text-neutral-400">{t("catalog.game")}</span>
@@ -228,19 +242,15 @@
         <Dropdown
           items={[
             { label: t("prefabs.game.all"), value: "" },
-            ...categories.map((c) => ({
-              label: t(`prefabs.category.${c}`),
-              value: c,
-            })),
+            ...categories.map((c) => ({ label: typeName(c), value: c })),
           ]}
           value={chosenCategory}
           label={chosenCategory
-            ? t(`prefabs.category.${chosenCategory}`)
+            ? typeName(chosenCategory)
             : t("prefabs.game.all")}
           onselect={(v) => (category = v)}
         />
       {/if}
-      <!-- and a search by name (the games have a thousand of them) -->
       <input
         class={input}
         placeholder={t("prefabs.search")}
@@ -250,32 +260,74 @@
       <ThumbGrid
         items={shown}
         size={96}
-        height={mineOpen ? 330 : undefined}
+        height={customOpen || mineOpen ? 330 : undefined}
         reset={[game, chosenLevel, chosenCategory, search]}
       >
         {#snippet cell(p: Prefab)}
-          <button
-            class="block w-full"
-            use:want={p}
-            onclick={() => place(p, false)}
-            onpointerdown={(e) =>
-              p.made && panelDrag(e, p.name, () => void place(p, true))}
-          >
-            {@render cellBody(p)}
-          </button>
-          <Tip
-            text={[
+          {@render placeable(
+            p,
+            [
               p.name,
-              `${t(`prefabs.category.${p.category}`)} - ${p.game === "jak2" ? "Jak II, " : ""}${p.level}`,
+              `${typeName(p.category)} - ${p.game === "jak2" ? "Jak II, " : ""}${p.level}`,
               p.description,
-              t(p.made ? "prefabs.cell_tip" : "prefabs.game.being_made"),
+              t("prefabs.cell_tip"),
             ]
               .filter(Boolean)
-              .join("\n")}
-            placement="right"
-          />
+              .join("\n"),
+          )}
         {/snippet}
       </ThumbGrid>
+    {/if}
+
+    <!-- the custom ones: new prefabs in a level's style, by zone -->
+    {@render header(
+      customOpen,
+      "prefabs.custom",
+      () => (customOpen = !customOpen),
+      "custom_prefabs",
+    )}
+    {#if customOpen}
+      {#if !list.custom.length}
+        <p class={muted}>{t("prefabs.custom.empty")}</p>
+      {:else}
+        <Dropdown
+          items={[
+            { label: t("prefabs.custom.all"), value: "" },
+            ...zones.map((z) => ({ label: zoneName(z), value: z })),
+          ]}
+          value={chosenZone}
+          label={chosenZone ? zoneName(chosenZone) : t("prefabs.custom.all")}
+          onselect={(v) => (zone = v)}
+        />
+        <input
+          class={input}
+          placeholder={t("prefabs.search")}
+          bind:value={customSearch}
+        />
+        <p class={muted}>
+          {t("catalog.count", customShown.length, list.custom.length)}
+        </p>
+        <ThumbGrid
+          items={customShown}
+          size={96}
+          height={mineOpen ? 330 : undefined}
+          reset={[chosenZone, customSearch]}
+        >
+          {#snippet cell(p: Prefab)}
+            {@render placeable(
+              p,
+              [
+                p.name,
+                zoneName(p.category),
+                p.description,
+                t("prefabs.cell_tip"),
+              ]
+                .filter(Boolean)
+                .join("\n"),
+            )}
+          {/snippet}
+        </ThumbGrid>
+      {/if}
     {/if}
 
     <!-- the user's own -->

@@ -13,6 +13,7 @@
   import { openPath } from "@tauri-apps/plugin-opener";
   import { onMount } from "svelte";
   import { engine } from "../../lib/engine.svelte";
+  import { gameName } from "../../lib/games";
   import { t } from "../../lib/i18n";
   import { call, onEngine, toast } from "../../lib/rpc";
   import type { Vec3 } from "../../render/math";
@@ -31,6 +32,9 @@
     game_collision: boolean;
     start: Vec3;
     replaces: string;
+    memory: string;
+    collision_heights: [number, number] | null;
+    ocean: string;
   };
   type Report = {
     dir: string;
@@ -41,6 +45,7 @@
     art_groups: number;
     navmeshes: number;
     regions: number;
+    zones: number;
     dense_places: number;
     densest: [number, Vec3][];
     notes: { key: string; count: number; detail: string }[];
@@ -54,6 +59,10 @@
   type Continue = { name: string; position: Vec3; ground: number | null };
 
   let o = $state<Options>();
+  // the game the level is made for: Jak 1 and Jak II take no level replaced, no sea, no object
+  // (io/game_export/other_games.rs), Jak 1 no memory mode
+  const game = $derived(engine.state.document.game);
+  const jak3 = $derived(game === "jak3");
   let level = "";
   let replaceable = $state<string[]>([]);
   let bad = $state<string | null>(null);
@@ -186,6 +195,58 @@
 {#if o}
   <div class="flex flex-col gap-1.5 text-sm">
     <p class="text-neutral-300">{t("export.help")}</p>
+    <p class="text-orange-300">{t("export.game", gameName(game))}</p>
+    <Tip text={t("menu.game.tip")} placement="left" />
+
+    <!-- first: a level of its own, or in place of a level of the game (Jak 3's) -->
+    {#if jak3}
+    <h3 class={heading}>{t("export.kind")}</h3>
+    <div class="grid grid-cols-2 gap-2">
+      {#each [false, true] as replacing (replacing)}
+        {@const chosen = replacing === !!o.replaces}
+        <button
+          class="flex flex-col gap-1 rounded border p-2 text-left {chosen
+            ? 'border-orange-500 bg-orange-500/15'
+            : 'border-[#2a2a2a] bg-[#0b0b0b] hover:border-[#3a3a3a]'}"
+          aria-pressed={chosen}
+          onclick={() => {
+            if (!o) return;
+            if (!replacing) o.replaces = "";
+            else if (!o.replaces)
+              o.replaces =
+                engine.state.document.replaces ||
+                (replaceable.includes(engine.state.document.level ?? "")
+                  ? engine.state.document.level
+                  : replaceable[0]) ||
+                "";
+          }}
+        >
+          <span
+            class="font-semibold {chosen
+              ? 'text-orange-300'
+              : 'text-neutral-200'}"
+            >{t(replacing ? "export.kind.replace" : "export.kind.own")}</span
+          >
+          <span class="text-xs text-neutral-400"
+            >{t(
+              replacing ? "export.kind.replace.tip" : "export.kind.own.tip",
+            )}</span
+          >
+        </button>
+      {/each}
+    </div>
+    {#if o.replaces}
+      <label class="flex items-center gap-2">
+        <span class={label}>{t("export.replaces")}</span>
+        <select class={input} bind:value={o.replaces}>
+          {#each replaceable.includes(o.replaces) ? replaceable : [...replaceable, o.replaces] as l (l)}
+            <option value={l}>{l}</option>
+          {/each}
+        </select>
+      </label>
+      <Tip text={t("export.replaces.tip")} placement="left" />
+    {/if}
+    {/if}
 
     <h3 class={heading}>{t("export.names")}</h3>
     {@render text("export.name", o.name, 10, setName)}
@@ -206,24 +267,15 @@
       />
     </label>
     <Tip text={t("export.base_id.tip")} placement="left" />
-    <!-- in place of a level of the game, or a level of its own -->
-    <label class="flex items-center gap-2">
-      <span class={label}>{t("export.replaces")}</span>
-      <select class={input} bind:value={o.replaces}>
-        <option value="">{t("export.replaces.none")}</option>
-        {#each replaceable.includes(o.replaces) || !o.replaces ? replaceable : [...replaceable, o.replaces] as l (l)}
-          <option value={l}>{l}</option>
-        {/each}
-      </select>
-    </label>
-    <Tip text={t("export.replaces.tip")} placement="left" />
 
     <h3 class={heading}>{t("export.content")}</h3>
-    <label class="flex items-center gap-2">
-      <input type="checkbox" class={check} bind:checked={o.actors} />
-      {t("export.actors")}
-    </label>
-    <Tip text={t("export.actors.tip")} placement="left" />
+    {#if jak3}
+      <label class="flex items-center gap-2">
+        <input type="checkbox" class={check} bind:checked={o.actors} />
+        {t("export.actors")}
+      </label>
+      <Tip text={t("export.actors.tip")} placement="left" />
+    {/if}
     <div class="flex gap-4">
       <label class="flex items-center gap-2">
         <input
@@ -246,7 +298,63 @@
       </label>
       <Tip text={t("export.collision.decor.tip")} placement="left" />
     </div>
-    {#if !o.replaces}
+    {#if game !== "jak1"}
+      <div class="flex items-center gap-2">
+        <span class={label}>{t("export.memory")}</span>
+        <select class={input} bind:value={o.memory}>
+          {#each ["", "medium", "small-edge", "tiny"] as m (m)}
+            <option value={m}>{t(`export.memory.${m || "large"}`)}</option>
+          {/each}
+        </select>
+        <Tip text={t("export.memory.tip")} placement="left" />
+      </div>
+    {/if}
+    <div class="flex items-center gap-2">
+      <label class="flex w-36 shrink-0 items-center gap-2 text-neutral-300">
+        <input
+          type="checkbox"
+          class={check}
+          checked={!!o.collision_heights}
+          onchange={(e) =>
+            (o!.collision_heights = e.currentTarget.checked
+              ? [-3, 44.5]
+              : null)}
+        />
+        {t("export.heights")}
+      </label>
+      {#if o.collision_heights}
+        {#each [0, 1] as k (k)}
+          <input
+            class="{input} w-0 text-right"
+            type="number"
+            step="0.5"
+            value={o.collision_heights[k]}
+            onchange={(e) => {
+              const v = e.currentTarget.valueAsNumber;
+              if (Number.isFinite(v) && o!.collision_heights)
+                o!.collision_heights[k] = v;
+            }}
+          />
+        {/each}
+      {/if}
+      <Tip text={t("export.heights.tip")} placement="left" />
+    </div>
+    {#if jak3}
+      <div class="flex items-center gap-2">
+        <label class="flex items-center gap-2 text-neutral-300">
+          <input
+            type="checkbox"
+            class={check}
+            checked={o.ocean === "city"}
+            onchange={(e) =>
+              (o!.ocean = e.currentTarget.checked ? "city" : "")}
+          />
+          {t("export.ocean")}
+        </label>
+        <Tip text={t("export.ocean.tip")} placement="left" />
+      </div>
+    {/if}
+    {#if !o.replaces || !jak3}
       <div class="flex items-center gap-2">
         <span class={label}>{t("export.start")}</span>
         {#each [0, 1, 2] as k (k)}
@@ -330,6 +438,9 @@
         </p>{/if}
       {#if report.regions}<p>
           {t("export.counts.regions", report.regions)}
+        </p>{/if}
+      {#if report.zones}<p>
+          {t("export.counts.zones", report.zones)}
         </p>{/if}
       <ul class="ml-4 list-disc text-neutral-300">
         {#each report.notes as note, i (i)}

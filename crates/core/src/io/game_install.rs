@@ -131,6 +131,18 @@ pub fn find_extraction(game: &str, root: &Path) -> Result<GameInstall, &'static 
   Ok(install(game, root, &bin, data))
 }
 
+/// The disc's files of `game` (iso_data/<game>) in an installation's folder, whichever its layout:
+/// what the editor reads of the game without its programs (the voice lines)
+pub fn disc_folder(game: &str, root: &Path) -> Option<PathBuf> {
+  let mut data = vec![
+    root.join("active").join(game).join("data"),
+    root.join("data"),
+    root.to_path_buf(),
+  ];
+  data.retain(|d| d.join("iso_data").join(game).is_dir());
+  data.first().map(|d| d.join("iso_data").join(game))
+}
+
 /// The decompiler's configuration of `game` in a data folder
 pub fn config_file(data: &Path, game: &str) -> PathBuf {
   data

@@ -224,7 +224,7 @@ fn prefabs() {
   let listed = list_prefabs(folder);
   assert_eq!(listed.len(), 1);
   assert_eq!(listed[0].name, "Rocks_crate");
-  assert!(listed[0].made && listed[0].mtime > 0);
+  assert!(listed[0].kind.is_empty() && listed[0].mtime > 0);
   let mut prefab = Scene::new();
   load_prefab(&prefab_path, &mut prefab).unwrap();
   // its elements around a pivot at the bottom center
@@ -296,7 +296,11 @@ fn lit(n_colors: usize, local: bool) -> Arc<TodPalette> {
       rgba.extend([10 + k, 20 + k, 30 + c as u8, 128]);
     }
   }
-  Arc::new(TodPalette { rgba, local })
+  Arc::new(TodPalette {
+    rgba,
+    local,
+    ..Default::default()
+  })
 }
 
 #[test]

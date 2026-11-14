@@ -1,5 +1,5 @@
-//! Structures made in the style of a level (Build panel "A house like in...", the MCP's
-//! build_house and building_kit): what its buildings are made of, read from its decor (its
+//! Structures made in the style of a level (the MCP's build_structure, build_house and
+//! building_kit): what its buildings are made of, read from its decor (its
 //! windows, doors, pipes, stains, roof plates, chimneys, awnings, signs, lamps: the game's parts, by
 //! their names; the textures of its buildings' walls, roofs and frames), then a house put together
 //! with them: walls of the level's texture on a plinth, bands between its floors and pillars at its
@@ -1660,7 +1660,7 @@ pub fn part_matrix(kp: &KitPart, piece: &Piece, scale: Vec3) -> Mat4 {
 /// Kept on its anchor's extras (og_structure), it survives a prefab.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StructureParams {
-  /// "wall", "floor" or "house"
+  /// "wall", "floor", "house", "rampart" or "stairs"
   pub kind: String,
   /// the level it is like
   pub level: String,
@@ -1679,6 +1679,19 @@ pub struct StructureParams {
   pub windows: bool,
   /// a wall with a doorway in its middle bay, at the ground (an interior closed stays open to Jak)
   pub door: bool,
+  /// a rampart's zone, its kit of prefabs (editor/ramparts: "j3-ctyind")
+  pub kit: String,
+  /// a rampart's bays that are gates, its corners that are watchtowers (counted from its first)
+  pub gates: Vec<i32>,
+  pub towers: Vec<i32>,
+  /// a rampart drawn: the corners clicked, in its frame (x, z); empty: a line or an enclosure of
+  /// its size
+  pub path: Vec<[f32; 2]>,
+  /// a rampart's corners another one's corner stands on (joined to it): no piece of their own
+  pub bare: Vec<i32>,
+  /// stairs: the game's stair piece their flights are (of `level`: editor/stairs K_GAME_STAIRS);
+  /// "": their kit's stairs. Their size: width, height climbed (its depth follows).
+  pub piece: String,
 }
 
 impl Default for StructureParams {
@@ -1693,11 +1706,17 @@ impl Default for StructureParams {
       seed: 1,
       windows: false,
       door: false,
+      kit: String::new(),
+      gates: Vec::new(),
+      towers: Vec::new(),
+      path: Vec::new(),
+      bare: Vec::new(),
+      piece: String::new(),
     }
   }
 }
 
-pub const K_STRUCTURE_KINDS: [&str; 3] = ["wall", "floor", "house"];
+pub const K_STRUCTURE_KINDS: [&str; 5] = ["wall", "floor", "house", "rampart", "stairs"];
 
 impl StructureParams {
   /// {kind, level, size: [x, y, z], floors, roof, wear, seed, windows}, or a house's width and
@@ -1757,6 +1776,47 @@ impl StructureParams {
     if let Some(v) = j.get("windows").and_then(Value::as_bool) {
       o.windows = v;
     }
+    if let Some(k) = j.get("kit").and_then(Value::as_str) {
+      o.kit = k.into();
+    }
+    if let Some(k) = j.get("piece").and_then(Value::as_str) {
+      o.piece = k.strip_suffix(".mb").unwrap_or(k).into();
+    }
+    let ints = |k: &str| -> Vec<i32> {
+      let mut v: Vec<i32> = j
+        .get(k)
+        .and_then(Value::as_array)
+        .map(|a| {
+          a.iter()
+            .filter_map(Value::as_i64)
+            .map(|i| i as i32)
+            .filter(|&i| i >= 0)
+            .collect()
+        })
+        .unwrap_or_default();
+      v.sort_unstable();
+      v.dedup();
+      v
+    };
+    o.gates = ints("gates");
+    o.towers = ints("towers");
+    o.bare = ints("bare");
+    if let Some(a) = j.get("path").and_then(Value::as_array) {
+      o.path = a
+        .iter()
+        .filter_map(|p| {
+          let p = p.as_array()?;
+          let v = |i: usize| {
+            p.get(i)?
+              .as_f64()
+              .map(|v| v as f32)
+              .filter(|v| v.abs() < 4000.0)
+          };
+          Some([v(0)?, v(1)?])
+        })
+        .take(400)
+        .collect();
+    }
     o
   }
 
@@ -1765,7 +1825,9 @@ impl StructureParams {
     json!({"kind": self.kind, "level": self.level,
       "size": [r(self.size.x), r(self.size.y), r(self.size.z)], "floors": self.floors,
       "roof": self.roof, "wear": self.wear, "seed": self.seed, "windows": self.windows,
-      "door": self.door})
+      "door": self.door, "kit": self.kit, "gates": self.gates, "towers": self.towers,
+      "path": self.path.iter().map(|p| [r(p[0]), r(p[1])]).collect::<Vec<_>>(), "bare": self.bare,
+      "piece": self.piece})
   }
 
   fn house(&self) -> HouseOptions {
@@ -2436,7 +2498,10 @@ impl Editor {
   /// A level's kit for a structure, and the decor of every level its parts come from read (again
   /// when the library let it go: it keeps two levels; else their meshes and materials would be
   /// missing). Err("reading") meanwhile, or the reason it cannot be.
-  fn structure_kit(&mut self, level: &str) -> Result<(BuildingKit, Vec<Arc<Scene>>), String> {
+  pub(crate) fn structure_kit(
+    &mut self,
+    level: &str,
+  ) -> Result<(BuildingKit, Vec<Arc<Scene>>), String> {
     if self.kit_background(level).is_none() {
       return Err(format!(
         "no level '{level}' in the library (see list_levels)"
@@ -2602,6 +2667,29 @@ impl Editor {
     p: &StructureParams,
     m: &Mat4,
   ) -> Result<(Vec<u32>, HousePlan), String> {
+    if p.kind == "rampart" {
+      let (roots, plan) = self.build_rampart(p, m)?;
+      return Ok((
+        roots,
+        HousePlan {
+          size: plan.size,
+          ..Default::default()
+        },
+      ));
+    }
+    // stairs: `m` the middle of their footprint, their foot half their depth back
+    if p.kind == "stairs" {
+      let depth = self.stairs_plan(p)?.size.z;
+      let foot = *m * Mat4::translate(Vec3::new(0.0, 0.0, -depth / 2.0));
+      let (roots, plan) = self.build_stairs(p, &foot)?;
+      return Ok((
+        roots,
+        HousePlan {
+          size: plan.size,
+          ..Default::default()
+        },
+      ));
+    }
     let (kit, _decors) = self.structure_kit(&p.level)?;
     let plan = plan_structure(&kit, p);
     let gid = new_group_id(&self.scene);
@@ -2637,7 +2725,13 @@ impl Editor {
       .find(|n| group_tag(n) == gid && n.extras.get(K_STRUCTURE).is_some())?;
     let p = StructureParams::from_json(&anchor.extras[K_STRUCTURE]);
     let t = crate::math::Transform::from_matrix(&self.scene.world_of(anchor.id));
-    Some((gid, p, Mat4::translate(t.t) * Mat4::rotate(t.r)))
+    let frame = Mat4::translate(t.t) * Mat4::rotate(t.r);
+    // a rampart's anchor is a node of its first corner: its middle is further
+    let world = self.scene.world_of(anchor.id);
+    let frame = super::ramparts::rampart_frame(&world, &anchor.extras)
+      .or_else(|| super::stairs::stairs_frame(&world, &anchor.extras))
+      .unwrap_or(frame);
+    Some((gid, p, frame))
   }
 
   /// The structure `id` is part of made again with `p` where it stands (grown with more of the
@@ -2648,14 +2742,34 @@ impl Editor {
     };
     let mut p = p.clone();
     p.kind = old.kind.clone();
+    // stairs: another piece of the game (with its level), their kit's stairs (a kit given without
+    // a piece), else the same
+    if p.kind == "stairs" && p.piece.is_empty() && p.kit.is_empty() {
+      p.piece = old.piece.clone();
+    }
     if p.level.is_empty() {
       p.level = old.level.clone();
+    }
+    if p.kit.is_empty() {
+      p.kit = old.kit.clone();
+    }
+    if p.kind == "rampart" {
+      return self.rebuild_rampart(gid, &p, &frame);
+    }
+    if p.kind == "stairs" {
+      // a size not given: the one they have
+      for i in 0..2 {
+        if p.size[i] <= 0.0 {
+          p.size[i] = old.size[i];
+        }
+      }
+      return self.rebuild_stairs(gid, &p, &frame);
     }
     self.rebuild_structure(gid, &p, &frame)
   }
 
   /// Structure `gid` made again with `p` at `frame`: one undo step
-  fn rebuild_structure(
+  pub(crate) fn rebuild_structure(
     &mut self,
     gid: u32,
     p: &StructureParams,
@@ -2721,6 +2835,40 @@ impl Editor {
       after.s.y / before.s.y.max(1e-6),
       after.s.z / before.s.z.max(1e-6),
     );
+    // a rampart: more or fewer bays around its middle, which stays
+    if p.kind == "rampart" {
+      let Ok(kit) = self.rampart_kit(&p.kit) else {
+        return false;
+      };
+      let built = super::ramparts::plan_rampart(&kit, &p).size;
+      let mut q = p.clone();
+      // a rampart drawn: its corners further apart (whole modules again when it is made)
+      q.path = p.path.iter().map(|c| [c[0] * s.x, c[1] * s.z]).collect();
+      q.size = Vec3::new(
+        (built.x - kit.t) * s.x,
+        0.0,
+        if p.size.z > 0.0 {
+          (built.z - kit.t) * s.z
+        } else {
+          0.0
+        },
+      );
+      return self.rebuild_rampart(gid, &q, &frame).is_ok();
+    }
+    // stairs: wider, and higher (scaled up or along: longer), from their foot
+    if p.kind == "stairs" {
+      let Ok(built) = self.stairs_plan(&p).map(|plan| plan.size) else {
+        return false;
+      };
+      let up = if (s.y - 1.0).abs() >= (s.z - 1.0).abs() {
+        s.y
+      } else {
+        s.z
+      };
+      let mut q = p.clone();
+      q.size = Vec3::new(built.x * s.x, built.y * up, 0.0);
+      return self.rebuild_stairs(gid, &q, &frame).is_ok();
+    }
     // its size as built (0: the level's default, measured from its plan)
     let Ok((kit, _)) = self.structure_kit(&p.level) else {
       return false;
@@ -2751,10 +2899,26 @@ impl Editor {
   /// The Place tool with a structure: its box see-through under the cursor until it is placed;
   /// false while the level's decor is read
   pub fn start_structure_placement(&mut self, p: &StructureParams, once: bool) -> bool {
-    let Ok((kit, _)) = self.structure_kit(&p.level) else {
-      return false;
+    let size = if p.kind == "rampart" {
+      match self.rampart_kit(&p.kit) {
+        Ok(kit) => super::ramparts::plan_rampart(&kit, p).size,
+        Err(_) => return false,
+      }
+    } else if p.kind == "stairs" {
+      match self.stairs_plan(p) {
+        Ok(plan) => plan.size,
+        Err(_) => return false,
+      }
+    } else {
+      let Ok((kit, _)) = self.structure_kit(&p.level) else {
+        return false;
+      };
+      plan_structure(&kit, p).size
     };
-    let plan = plan_structure(&kit, p);
+    let plan = HousePlan {
+      size,
+      ..Default::default()
+    };
     let mut preset = ShapePreset {
       name: "structure",
       params: ShapeParams {
@@ -2857,10 +3021,47 @@ impl Editor {
   /// get_state / the inspector: the structure `id` is part of, {kind, level, size (as built),
   /// floors, roof, wear, seed, windows, group}
   pub(crate) fn structure_info(&mut self, id: u32) -> Value {
-    let Some((gid, p, _)) = self.structure_of(id) else {
+    let Some((gid, p, frame)) = self.structure_of(id) else {
       return Value::Null;
     };
     let mut j = p.to_json();
+    if p.kind == "rampart" {
+      if let Ok(kit) = self.rampart_kit(&p.kit) {
+        let plan = super::ramparts::plan_rampart(&kit, &p);
+        let r = |v: f32| (v * 100.0).round() / 100.0;
+        j["size"] = json!([r(plan.size.x), r(plan.size.y), r(plan.size.z)]);
+        j["module"] = json!([kit.u, kit.t, kit.l, kit.h]);
+        j["bays"] = json!(plan.bays);
+        j["corners"] = json!(plan.corners);
+        j["turns"] = json!(plan.turns);
+        j["closed"] = json!(plan.closed);
+        // where its corners stand in the world (to go on from its ends)
+        j["points"] = json!(
+          plan
+            .points
+            .iter()
+            .map(|q| {
+              let w = frame.point(*q);
+              [r(w.x), r(w.y), r(w.z)]
+            })
+            .collect::<Vec<_>>()
+        );
+      }
+      j["picked"] = self.rampart_piece_of(id);
+      j["group"] = json!(gid);
+      return j;
+    }
+    if p.kind == "stairs" {
+      if let Ok(plan) = self.stairs_plan(&p) {
+        let r = |v: f32| (v * 100.0).round() / 100.0;
+        j["size"] = json!([r(plan.size.x), r(plan.size.y), r(plan.size.z)]);
+        j["flights"] = json!(plan.up);
+        j["across"] = json!(plan.across);
+      }
+      j["game_stairs"] = json!(self.game_stairs());
+      j["group"] = json!(gid);
+      return j;
+    }
     if let Ok((kit, _)) = self.structure_kit(&p.level) {
       let built = plan_structure(&kit, &p).size;
       let r = |v: f32| (v * 100.0).round() / 100.0;
@@ -2904,6 +3105,17 @@ impl Editor {
           reading(self, e)
         }
       }
+      // -> the zones whose rampart kit is complete: [{zone, u, t, l, h}] (editor/ramparts)
+      "rampart_kits" => Ok(json!(
+        self
+          .rampart_kits()
+          .iter()
+          .map(|k| json!({"zone": k.zone, "u": k.u, "t": k.t, "l": k.l, "h": k.h,
+            "floor": !k.floor.is_empty(), "ceiling": !k.ceiling.is_empty(), "stairs": !k.stairs.is_empty()}))
+          .collect::<Vec<_>>()
+      )),
+      // -> the game's stairs a flight can be: [{level, piece}] (editor/stairs)
+      "game_stairs" => Ok(json!(self.game_stairs())),
       // {id} -> the structure it is part of (null: none)
       "structure_info" => {
         let id = a.get("id").and_then(Value::as_u64).unwrap_or(0) as u32;
@@ -2943,7 +3155,7 @@ impl Editor {
 /// builder cannot split a collision fragment much longer than it is thick (a wall bay 60 m high
 /// and 2 m wide fails its build). Each segment's base middle and size; an odd count along each
 /// axis when `centered`, its middle segment at the origin.
-fn box_segments(size: Vec3, centered: bool) -> Vec<(Vec3, Vec3)> {
+pub(crate) fn box_segments(size: Vec3, centered: bool) -> Vec<(Vec3, Vec3)> {
   let mut dims = [size.x, size.y, size.z];
   dims.sort_by(f32::total_cmp);
   let slender = dims[1] * 6.0;
@@ -2980,8 +3192,14 @@ fn box_segments(size: Vec3, centered: bool) -> Vec<(Vec3, Vec3)> {
 }
 
 /// the undo step of a structure: "Wall like ctyinda"
-fn structure_label(p: &StructureParams) -> String {
-  strf!(tr(&format!("undo.structure.{}", p.kind)), &p.level)
+pub(crate) fn structure_label(p: &StructureParams) -> String {
+  let what = match p.kind.as_str() {
+    "rampart" => &p.kit,
+    "stairs" if p.piece.is_empty() => &p.kit,
+    "stairs" => &p.piece,
+    _ => &p.level,
+  };
+  strf!(tr(&format!("undo.structure.{}", p.kind)), what)
 }
 
 #[cfg(test)]

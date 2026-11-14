@@ -8,11 +8,18 @@ import { setLanguage } from "./i18n";
 import { call } from "./rpc";
 import { windows } from "./windows.svelte";
 
-export type LeftTab = "levels" | "build" | "catalog" | "prefabs" | "groups";
+export type LeftTab =
+  | "levels"
+  | "terrain"
+  | "prefabs"
+  | "catalog"
+  | "gameplay"
+  | "zones"
+  | "navmesh";
 
 export const ui = $state({
   leftTab: "levels" as LeftTab,
-  // Level > Replace a level of the game: the inspector shows its section (C++ m_scroll_to_replace)
+  // Level > Replace a level of the game: the Levels tab shows its section (C++ m_scroll_to_replace)
   scrollToReplace: false,
   // what waits for the user to agree to lose the unsaved changes (the discard window)
   pendingDiscard: null as (() => void) | null,
@@ -40,8 +47,9 @@ export async function save(
   return r;
 }
 
+/** File > New level: the game it is for asked first (GameChoiceWindow), then new_level {game}. */
 export function newLevel(): void {
-  confirmDiscard(() => void call("new_level"));
+  confirmDiscard(() => windows.open("game_choice", { purpose: "new" }));
 }
 
 export function openProjectFile(path: string): void {

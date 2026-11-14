@@ -248,9 +248,15 @@ impl Editor {
         .as_object()
         .ok_or("params: an object, tag -> value (get_node: params)")?;
       for (tag, v) in params {
-        let Some(p) = ps.and_then(|ps| ps.iter().rfind(|q| &q.tag == tag)) else {
-          unknown.push(json!(tag));
-          continue;
+        // every actor's: how far from the camera the game keeps it alive (an elevator riding
+        // far from where it stands at first)
+        let kind = match ps.and_then(|ps| ps.iter().rfind(|q| &q.tag == tag)) {
+          Some(p) => p.kind.as_str(),
+          None if tag == "vis-dist" => "float",
+          None => {
+            unknown.push(json!(tag));
+            continue;
+          }
         };
         if v.is_null() {
           lump.remove(tag);
@@ -258,7 +264,7 @@ impl Editor {
           continue;
         }
         let mut value = v.clone();
-        let ty = match p.kind.as_str() {
+        let ty = match kind {
           "ints" | "eco-info" | "int" => "int32",
           k if k.starts_with("enum:") => "uint32",
           "vector" => "vector",
@@ -394,7 +400,7 @@ impl Editor {
         .and_then(Value::as_object)
         .cloned()
         .unwrap_or_default();
-      for part in ["collision", "bounce", "launch"] {
+      for part in ["collision", "bounce", "launch", "motion", "break"] {
         match a.get(part) {
           Some(v) if v.is_object() => {
             d.insert(part.into(), v.clone());

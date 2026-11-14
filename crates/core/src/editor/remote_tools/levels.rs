@@ -4,6 +4,16 @@
 use super::*;
 
 impl Editor {
+  /// Err when the levels of `game` ("jak1", "jak2") were not extracted
+  fn game_extracted(&self, game: &str) -> Result<(), String> {
+    match game {
+      "jak1" | "jak2" if self.game_library(game).is_empty() => {
+        Err(if game == "jak1" { NO_JAK1 } else { NO_JAK2 }.to_string())
+      }
+      _ => Ok(()),
+    }
+  }
+
   pub(super) fn tool_list_levels(&mut self, a: &Value) -> R {
     let f = lower(str_arg(a, "filter"));
     // near: only the levels the game displays together with that one
@@ -27,25 +37,16 @@ impl Editor {
       .filter(|l| l.role != LevelRole::Layer)
       .map(|l| l.name.clone())
       .collect();
-    let jak2 = str_arg(a, "game") == "jak2";
-    let lib = if jak2 {
-      &self.library_jak2
-    } else {
-      &self.library
-    };
-    let levels: Vec<Value> = lib
+    let game = game_of(a);
+    let levels: Vec<Value> = self
+      .game_library(game)
       .levels()
       .iter()
       .filter(|l| l.listed && (f.is_empty() || l.name.contains(&f) || lower(&l.dgo).contains(&f)))
       .filter(|l| around.as_ref().is_none_or(|n| n.contains(&l.name)))
       .map(|l| {
         let mut e = json!({"name": l.name, "dgo": l.dgo});
-        let name = if jak2 {
-          format!("jak2-{}", l.name)
-        } else {
-          l.name.clone()
-        };
-        if in_document.contains(&name) {
+        if in_document.contains(&document_level_name(game, &l.name)) {
           e["in_document"] = json!(true);
         }
         e
@@ -62,17 +63,13 @@ impl Editor {
     if self.remote_unsaved(a) {
       return Err(UNSAVED.to_string()).into();
     }
-    // Jak II's (game "jak2"): its decor made Jak 3's, the document's level named jak2-<name>
-    let jak2 = str_arg(a, "game") == "jak2";
-    if jak2 && self.library_jak2.is_empty() {
-      return Err(NO_JAK2.to_string()).into();
+    // Jak II's, Jak 1's (game "jak2", "jak1"): its decor made Jak 3's, the document's level named
+    // jak2-<name>, jak1-<name>
+    let game = game_of(a);
+    if let Err(e) = self.game_extracted(game) {
+      return Err(e).into();
     }
-    let lib = if jak2 {
-      &self.library_jak2
-    } else {
-      &self.library
-    };
-    if lib.level(&name).is_none() {
+    if self.game_library(game).level(&name).is_none() {
       return Err(format!(
         "no level '{name}' in the library (see list_levels)"
       ))
@@ -80,16 +77,12 @@ impl Editor {
     }
     let before = self.load_actors;
     self.load_actors = flag(a, "actors", true);
-    let started = self.load_level(&name, jak2);
+    let started = self.load_level(&name, game);
     self.load_actors = before;
     if let Err(e) = started {
       return Err(e).into();
     }
-    let opened = if jak2 {
-      format!("jak2-{name}")
-    } else {
-      name.clone()
-    };
+    let opened = document_level_name(game, &name);
     Reply::wait(move |ed| {
       ed.levels.opening.is_none().then(|| {
         if ed.scene.settings.source_group != opened {
@@ -106,13 +99,11 @@ impl Editor {
 
   pub(super) fn tool_add_level(&mut self, a: &Value) -> Reply {
     let name = str_arg(a, "name").to_string();
-    let jak2 = str_arg(a, "game") == "jak2";
-    let lib = if jak2 {
-      &self.library_jak2
-    } else {
-      &self.library
-    };
-    if lib.level(&name).is_none() {
+    let game = game_of(a);
+    if let Err(e) = self.game_extracted(game) {
+      return Err(e).into();
+    }
+    if self.game_library(game).level(&name).is_none() {
       return Err(format!(
         "no level '{name}' in the library (see list_levels)"
       ))
@@ -121,13 +112,13 @@ impl Editor {
     let before = self.levels.levels_added;
     let with_actors = self.load_actors;
     self.load_actors = flag(a, "actors", true);
-    let started = self.add_level_to_document(&name, flag(a, "reference", false), jak2);
+    let started = self.add_level_to_document(&name, flag(a, "reference", false), game);
     self.load_actors = with_actors;
     if let Err(e) = started {
       return Err(e).into();
     }
-    // Jak II's is named jak2-<name> in the document
-    let shown = if jak2 { format!("jak2-{name}") } else { name };
+    // Jak II's is named jak2-<name> in the document, Jak 1's jak1-<name>
+    let shown = document_level_name(game, &name);
     Reply::wait(move |ed| {
       (ed.levels.levels_added != before).then(|| {
         if ed.levels.add_error.is_empty() {
@@ -169,7 +160,10 @@ impl Editor {
       .find_mut(group)
       .and_then(|g| g.extras.as_object_mut())
     {
-      o.remove("og_level");
+      // a project linked: no longer saved back into its own
+      for k in ["og_level", "og_project", "og_project_settings"] {
+        o.remove(k);
+      }
     }
     self
       .history
@@ -204,7 +198,7 @@ impl Editor {
         return Err(format!("the level {level} is not in the library")).into();
       }
       let before = self.levels.levels_added;
-      if let Err(e) = self.add_level_to_document(&level, true, false) {
+      if let Err(e) = self.add_level_to_document(&level, true, "") {
         return Err(e).into();
       }
       // what is asked once the original is there: placed where it is, turned

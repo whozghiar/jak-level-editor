@@ -1,16 +1,28 @@
+<script lang="ts" module>
+  // "More settings" open or folded, kept from one element to the next
+  let more = $state(false);
+</script>
+
 <script lang="ts">
-  // The inspector, on the right (ui_inspector, ui_node_inspector in panels.cpp, ui_group_section in
-  // groups.cpp): the tool going on, the document's levels when nothing is selected, else the selected
-  // element: its group, where it is, what it does in the game, its surfaces, its mesh. A field dragged
-  // is shown at once and makes one undo step when let go (set_node {live}, then without it).
-  import { onMount } from "svelte";
+  // The inspector, on the right while something is selected or a tool shows its settings
+  // (ui_inspector, ui_node_inspector in panels.cpp): the tool going on; else what the selection is,
+  // a few actions, and only what matters for its kind (what an object does in the game, a zone's
+  // effects, a structure (its size is the view's stretch handles), a nav mesh); the rest (where it is exactly, its surfaces, its
+  // collision, its mesh) folded under "More settings". A field dragged is shown at once and makes
+  // one undo step when let go (set_node {live}, then without it).
+  import { onMount, type Component } from "svelte";
+  import IconDuplicate from "~icons/mdi/content-duplicate";
+  import IconDelete from "~icons/mdi/delete";
+  import IconGroup from "~icons/mdi/group";
+  import IconPrefab from "~icons/mdi/package-variant-plus";
+  import IconUngroup from "~icons/mdi/ungroup";
   import { engine } from "../../lib/engine.svelte";
   import { t } from "../../lib/i18n";
   import { call } from "../../lib/rpc";
   import { windows } from "../../lib/windows.svelte";
   import Tip from "../common/Tip.svelte";
-  import DocumentLevels from "../panels/DocumentLevels.svelte";
   import BehaviorPanel from "./BehaviorPanel.svelte";
+  import BuildToolSection from "./BuildToolSection.svelte";
   import DecorBehavior from "./DecorBehavior.svelte";
   import DragNumber from "./DragNumber.svelte";
   import NavMeshSection from "./NavMeshSection.svelte";
@@ -18,6 +30,7 @@
   import StructureSection from "./StructureSection.svelte";
   import SurfacePanel from "./SurfacePanel.svelte";
   import TopologySection from "./TopologySection.svelte";
+  import ZoneSection from "./ZoneSection.svelte";
   import {
     button,
     check,
@@ -43,15 +56,42 @@
   const n = $derived(primary ? nodeQ.value : null);
   const info = $derived(infoQ.value);
 
+  // the Light slider: its value while dragged, else the element's (percent)
+  let brightDrag = $state<number | null>(null);
+  const bright = $derived(
+    brightDrag ?? Math.round(((n?.extras?.og_brightness as number) ?? 1) * 100),
+  );
+
   // the scale field keeps the proportions (the C++ m_scale_uniform: kept from one element to the next)
   let uniform = $state(true);
 
-  const kindKey: Record<string, string> = {
-    render: "kind.render",
-    collision: "kind.collision",
-    navmesh: "kind.navmesh",
-    actor: "kind.actor",
-  };
+  // what it is, in a word
+  const isRender = $derived(n?.kind === "render");
+  const isActor = $derived(n?.kind === "actor");
+  const isZone = $derived(!!n?.extras?.og_zone);
+  const isTerrain = $derived(!!n?.extras?.og_terrain_grid);
+  const what = $derived(
+    !n
+      ? ""
+      : isZone
+        ? "inspector.what.zone"
+        : isTerrain
+          ? "inspector.what.terrain"
+          : info?.group?.prefab
+            ? "inspector.what.prefab"
+            : info?.group
+              ? "inspector.what.group"
+              : isActor
+                ? "inspector.what.actor"
+                : n.kind === "navmesh"
+                  ? "kind.navmesh"
+                  : n.kind === "collision"
+                    ? "kind.collision"
+                    : isRender
+                      ? "inspector.what.decor"
+                      : "kind.group",
+  );
+  const title = $derived(info?.group ? info.group.name : (n?.name ?? ""));
 
   const undoOf = {
     position: "undo.move",
@@ -113,20 +153,68 @@
       max: 100,
     },
   ];
-
-  const isRender = $derived(n?.kind === "render");
-  const isActor = $derived(n?.kind === "actor");
   const actorScaled = $derived(
     isActor && (n?.scale as Vec3 | undefined)?.some((x) => x !== 1),
   );
+
+  // the actions of the card: [icon, label, run, shown]
+  const actions = $derived<[Component, string, () => void, boolean][]>([
+    [
+      IconDuplicate,
+      "inspector.duplicate",
+      () => call("duplicate_selection"),
+      true,
+    ],
+    [
+      IconPrefab,
+      "inspector.create_prefab",
+      () => windows.open("new_prefab"),
+      true,
+    ],
+    [
+      IconGroup,
+      "group.make",
+      () =>
+        windows.open("new_group", {
+          name: t("group.default_name", (info?.groups ?? 0) + 1),
+        }),
+      !info?.group && (info?.roots ?? 0) >= 2,
+    ],
+    [
+      IconUngroup,
+      "group.ungroup",
+      () => info?.group && call("ungroup", { id: info.group.id }),
+      !!info?.group,
+    ],
+    [IconDelete, "inspector.delete", () => call("delete_selection"), true],
+  ]);
 </script>
 
 <div class="flex flex-col p-3 text-sm text-neutral-200">
-  <h2 class="text-sm font-semibold text-neutral-200">{t("inspector.title")}</h2>
-
   {#if s.tool === "place"}
     <h3 class={heading}>{t("inspector.placing")}</h3>
     <p class="break-words">{s.placement?.name ?? ""}</p>
+    {#if s.placement?.kind === "prefab"}
+      <!-- the same building, its details varied as the game varies them (editor/variant) -->
+      <div class="my-1 flex flex-wrap items-center gap-2">
+        <button
+          class={button}
+          onclick={() =>
+            call("vary_placement", {
+              variant: ((s.placement?.variant as number) ?? 0) + 1,
+            })}>{t("inspector.placing.another")}</button
+        >
+        <label class="flex items-center gap-1">
+          <input
+            type="checkbox"
+            checked={!!s.placement?.mirror}
+            onchange={(e) =>
+              call("vary_placement", { mirror: e.currentTarget.checked })}
+          />{t("inspector.placing.mirror")}
+        </label>
+        <Tip text={t("inspector.placing.variant.tip")} />
+      </div>
+    {/if}
     <p class="{muted} my-1">{t("inspector.placing.help")}</p>
     <div>
       <button class={button} onclick={() => call("stop_placement")}
@@ -134,174 +222,196 @@
       >
     </div>
   {/if}
+  {#if s.tool === "build"}
+    <BuildToolSection />
+  {/if}
   {#if s.tool === "topology"}
     <TopologySection />
   {/if}
 
-  {#if !n}
-    <h3 class={heading}>{t("inspector.level")}</h3>
-    {#if !open}
-      <p class="text-neutral-400">{t("inspector.no_level")}</p>
-    {:else}
-      <p>{s.document.level || t("title.untitled")}</p>
-      {#if info}<p class="text-neutral-400">
-          {t("inspector.counts", info.objects, info.actors)}
-        </p>{/if}
-      <!-- its levels, the level of the game it replaces, the levels around it, those shown with it -->
-      <DocumentLevels />
-
-      <p class="{muted} mt-3">{t("inspector.hint")}</p>
-    {/if}
-  {:else}
-    {#if count > 1}
-      <p class="mt-2 text-amber-300">{t("inspector.selected_count", count)}</p>
-    {/if}
-
-    <!-- the group of the selection: all of it in one group, else a group to make of it -->
-    {#if info?.group}
-      {@const g = info.group}
-      <h3 class={heading}>
-        {t(g.prefab ? "group.prefab_title" : "group.title")}
-      </h3>
-      <p class="break-words">{t("group.name_count", g.name, g.roots)}</p>
-      <div class="mt-1 flex gap-1.5">
-        {#if !g.whole}
-          <span class="inline-flex"
-            ><button
-              class={button}
-              onclick={() => call("select_group", { id: g.id })}
-              >{t("group.select_all")}</button
-            ></span
-          >
-          <Tip text={t("group.select_all.tip")} />
-        {/if}
+  {#if n}
+    <!-- the card: what it is, its name, what can be done with it -->
+    <div class="flex flex-col gap-0.5 {s.tool === 'place' ? 'mt-4' : 'mt-1'}">
+      <span class="text-xs tracking-wide text-orange-400 uppercase"
+        >{t(what)}</span
+      >
+      <p class="text-base font-semibold break-words text-neutral-100">
+        {count > 1 && !info?.group
+          ? t("inspector.selected_count", count)
+          : title}
+      </p>
+    </div>
+    <div class="mt-2 flex gap-1">
+      {#each actions.filter((a) => a[3]) as [Icon, label, run] (label)}
         <span class="inline-flex"
-          ><button class={button} onclick={() => call("ungroup", { id: g.id })}
-            >{t("group.ungroup")}</button
+          ><button
+            class="flex h-8 w-9 items-center justify-center rounded border border-[#2a2a2a] bg-[#0b0b0b] text-lg text-neutral-300 hover:border-[#3a3a3a] hover:bg-[#1a1a1a]"
+            aria-label={t(label)}
+            onclick={run}><Icon /></button
           ></span
         >
-        <Tip text={t("group.ungroup.tip")} />
-      </div>
-    {:else if info && info.roots >= 2}
-      <h3 class={heading}>{t("group.title")}</h3>
-      <div>
-        <button
-          class={button}
-          onclick={() =>
-            windows.open("new_group", {
-              name: t("group.default_name", info.groups + 1),
-            })}
-        >
-          {t("group.make")}
-        </button>
-      </div>
-      <Tip text={t("group.make.tip")} />
-    {/if}
-
-    <!-- a structure of a level's pieces: its size and look, made again when they change -->
-    <StructureSection id={primary} />
-
-    <h3 class={heading}>{t(kindKey[n.kind] ?? "kind.group")}</h3>
-    <p class="break-words">{n.name}</p>
-    {#if isRender && n.mesh}
-      <div class="mt-1">
-        <button
-          class={small}
-          onclick={() => call("select_assembly", { id: n.id })}
-          >{t("inspector.select_assembly")}</button
-        >
-      </div>
-      <Tip text={t("menu.edit.select_assembly.tip")} />
-    {/if}
-    {#if isActor}
-      <p>{t("inspector.type", n.actor?.etype || n.extras?.etype || "?")}</p>
-      {#each n.actor?.models ?? [] as model}<p class={muted}>
-          {t("inspector.model", model)}
-        </p>{/each}
-    {/if}
-    <PreviewSection id={n.id} node={n} />
-
-    <!-- where it is -->
-    <div class="mt-2 flex flex-col gap-1">
-      {#each axes as a}
-        <div class="flex items-center gap-1">
-          {#each [0, 1, 2] as i}
-            <DragNumber
-              value={n[a.key][i]}
-              step={a.step}
-              min={a.min}
-              max={a.max}
-              digits={a.digits}
-              unit={a.unit}
-              oninput={(v) => setAxis(a.key, i, v, true)}
-              onchange={(v) => setAxis(a.key, i, v, false)}
-            />
-          {/each}
-          <span class="w-16 shrink-0 truncate text-xs text-neutral-400"
-            >{t(a.label)}</span
-          >
-        </div>
+        <Tip text={t(label)} />
       {/each}
     </div>
-    <div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
-      <label class="flex items-center gap-1.5">
-        <input type="checkbox" class={check} bind:checked={uniform} />
-        {t("inspector.scale.uniform")}
-      </label>
-      <Tip text={t("inspector.scale.uniform.tip")} />
-      {#if isRender}
-        <!-- locked: clicks go through it to what is on it (the ground is, from the start) -->
-        <label class="flex items-center gap-1.5">
-          <input
-            type="checkbox"
-            class={check}
-            checked={n.locked}
-            onchange={(e) =>
-              commit("set_node", { id: n.id, locked: e.currentTarget.checked })}
-          />
-          {t("inspector.locked")}
-        </label>
-        <Tip text={t("inspector.locked.tip")} />
-      {/if}
-    </div>
-    {#if actorScaled}
-      <p class="mt-1 text-xs text-amber-300">{t("inspector.scale.actor")}</p>
+    {#if info?.group && !info.group.whole}
+      <button
+        class="{small} mt-1.5 self-start"
+        onclick={() =>
+          info?.group && call("select_group", { id: info.group.id })}
+        >{t("group.select_all")}</button
+      >
     {/if}
 
-    {#if n.kind === "navmesh"}
-      <NavMeshSection id={n.id} />
-    {/if}
+    <!-- what matters for its kind -->
+    <StructureSection id={primary} />
     {#if isActor}
       <BehaviorPanel id={n.id} />
     {/if}
-    <SurfacePanel node={n} />
-    {#if isRender && n.mesh && !n.actor}
+    {#if isZone}
+      <ZoneSection id={n.id} />
+    {/if}
+    {#if n.kind === "navmesh"}
+      <NavMeshSection id={n.id} />
+    {/if}
+    {#if isTerrain}
+      <p class="{muted} mt-3">{t("inspector.terrain.hint")}</p>
+    {/if}
+    {#if n.extras?.og_shape?.kind === "box" && !info?.group}
+      <!-- a zone, the death zone, water: resized with the view's arrows (editor/stretch) -->
+      <p class="{muted} mt-3">{t("inspector.box.hint")}</p>
+    {/if}
+    {#if !isZone && !isActor && (isRender || info?.group)}
+      <!-- its light against the level's: dragged, shown at once; let go, one undo step -->
+      <div class="mt-3 flex items-center gap-2">
+        <span class="w-16 shrink-0 text-xs text-neutral-400"
+          >{t("inspector.brightness")}</span
+        >
+        <input
+          type="range"
+          class="min-w-0 flex-1 accent-orange-500"
+          min="25"
+          max="250"
+          step="5"
+          value={bright}
+          aria-label={t("inspector.brightness")}
+          oninput={(e) => {
+            brightDrag = +e.currentTarget.value;
+            live("set_brightness", { value: brightDrag / 100 });
+          }}
+          onchange={(e) =>
+            commit("set_brightness", {
+              value: +e.currentTarget.value / 100,
+            }).then(() => (brightDrag = null))}
+        />
+        <span class="w-10 text-right text-xs text-neutral-300 tabular-nums"
+          >{bright}%</span
+        >
+        <Tip text={t("inspector.brightness.tip")} />
+      </div>
+    {/if}
+    <!-- what it does in the game, its textures, its preview: icons -->
+    {#if !isZone && isRender && n.mesh && !n.actor}
       <DecorBehavior id={n.id} />
     {/if}
-
-    <div class="mt-4 flex gap-1.5">
-      <button class={button} onclick={() => call("copy_selection")}
-        >{t("inspector.copy")}</button
-      >
-      <button class={button} onclick={() => call("duplicate_selection")}
-        >{t("inspector.duplicate")}</button
-      >
-      <button class={button} onclick={() => call("delete_selection")}
-        >{t("inspector.delete")}</button
-      >
-    </div>
-    <button
-      class="{button} mt-1.5 w-full"
-      onclick={() => windows.open("new_prefab")}
-      >{t("inspector.create_prefab")}</button
-    >
-    {#if isRender && n.mesh}
-      <h3 class={heading}>{t("inspector.mesh")}</h3>
-      <p class="break-all">{n.mesh.name}</p>
-      <p class={muted}>{t("inspector.triangles", n.mesh.triangles)}</p>
-      {#if info && info.copies > 1}<p class={muted}>
-          {t("inspector.copies", info.copies)}
-        </p>{/if}
+    {#if !isZone}
+      <SurfacePanel node={n} textures />
     {/if}
+    <div class="mt-3"><PreviewSection id={n.id} node={n} /></div>
+
+    <!-- the rest, folded -->
+    <details class="mt-4" bind:open={more}>
+      <summary
+        class="cursor-pointer text-xs font-semibold tracking-wide text-neutral-400 uppercase"
+        >{t("inspector.more")}</summary
+      >
+      <div class="mt-2 flex flex-col">
+        <!-- a structure's look -->
+        <StructureSection id={primary} more />
+        {#if isActor}
+          <p class={muted}>
+            {t("inspector.type", n.actor?.etype || n.extras?.etype || "?")}
+          </p>
+        {/if}
+        <!-- where it is -->
+        <div class="flex flex-col gap-1">
+          {#each axes as a}
+            <div class="flex items-center gap-1">
+              {#each [0, 1, 2] as i}
+                <DragNumber
+                  value={n[a.key][i]}
+                  step={a.step}
+                  min={a.min}
+                  max={a.max}
+                  digits={a.digits}
+                  unit={a.unit}
+                  oninput={(v) => setAxis(a.key, i, v, true)}
+                  onchange={(v) => setAxis(a.key, i, v, false)}
+                />
+              {/each}
+              <span class="w-16 shrink-0 truncate text-xs text-neutral-400"
+                >{t(a.label)}</span
+              >
+            </div>
+          {/each}
+        </div>
+        <div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+          <label class="flex items-center gap-1.5">
+            <input type="checkbox" class={check} bind:checked={uniform} />
+            {t("inspector.scale.uniform")}
+          </label>
+          <Tip text={t("inspector.scale.uniform.tip")} />
+          {#if isRender}
+            <!-- locked: clicks go through it to what is on it (the ground is, from the start) -->
+            <label class="flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                class={check}
+                checked={n.locked}
+                onchange={(e) =>
+                  commit("set_node", {
+                    id: n.id,
+                    locked: e.currentTarget.checked,
+                  })}
+              />
+              {t("inspector.locked")}
+            </label>
+            <Tip text={t("inspector.locked.tip")} />
+          {/if}
+        </div>
+        {#if actorScaled}
+          <p class="mt-1 text-xs text-amber-300">
+            {t("inspector.scale.actor")}
+          </p>
+        {/if}
+
+        {#if !isZone}
+          <SurfacePanel node={n} />
+        {/if}
+
+        {#if isRender && n.mesh}
+          <h3 class={heading}>{t("inspector.mesh")}</h3>
+          <p class="break-all">{n.mesh.name}</p>
+          <p class={muted}>{t("inspector.triangles", n.mesh.triangles)}</p>
+          {#if info && info.copies > 1}<p class={muted}>
+              {t("inspector.copies", info.copies)}
+            </p>{/if}
+          <!-- a zone is a box: no assembly, no topology -->
+          <div class="mt-1 flex flex-wrap gap-1.5" class:hidden={isZone}>
+            <button
+              class={small}
+              onclick={() => call("select_assembly", { id: n.id })}
+              >{t("inspector.select_assembly")}</button
+            >
+            <Tip text={t("menu.edit.select_assembly.tip")} />
+            {#if s.selection.topology_editable}
+              <button class={small} onclick={() => call("start_topology")}
+                >{t("toolbar.topology")}</button
+              >
+              <Tip guide="topology" />
+            {/if}
+          </div>
+        {/if}
+      </div>
+    </details>
   {/if}
 </div>

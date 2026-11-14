@@ -1,9 +1,11 @@
 <script lang="ts">
   // The menu bar (ui_menu in panels.cpp): every item of the C++ editor, its keys, when it can be used.
+  import { onMount } from "svelte";
   import IconCheck from "~icons/mdi/check";
   import IconChevronRight from "~icons/mdi/chevron-right";
   import {
     changeLanguage,
+    confirmDiscard,
     frameView,
     importModel,
     newLevel,
@@ -20,9 +22,9 @@
     gameTestTip,
     testInGame,
   } from "../../lib/game_test.svelte";
-  import { editedGame, games } from "../../lib/games";
+  import { gameName, games } from "../../lib/games";
   import { language, languages, t } from "../../lib/i18n";
-  import { call } from "../../lib/rpc";
+  import { call, onEngine } from "../../lib/rpc";
   import { windows } from "../../lib/windows.svelte";
   import { wip } from "../common/classes";
   import Tip from "../common/Tip.svelte";
@@ -46,25 +48,11 @@
     items: (Item | null)[];
   };
 
-  // the shapes of the Build menu (shape_presets in scene/shapes.cpp)
-  const shapes = [
-    "box",
-    "floor",
-    "wall",
-    "doorway",
-    "window",
-    "pillar",
-    "ramp",
-    "stairs",
-    "roof",
-    "roof-hip",
-    "cylinder",
-    "ground",
-  ];
-
   const s = $derived(engine.state);
   const sel = $derived(s.selection.count > 0);
   const doc = $derived(s.document.open);
+  // the game the level open is made for, else the one of the next levels
+  const game = $derived(doc ? s.document.game : s.default_game);
   const group = $derived(s.selection.group);
   const v = $derived(s.view);
   const view = (key: string, label: string, tip?: string): Item => ({
@@ -72,6 +60,18 @@
     checked: !!v[key],
     tip: tip && t(tip),
     run: () => toggleView(key),
+  });
+
+  // the projects (Projects menu): the files of <library>/projects that are projects of levels
+  type Project = { project: string; background: string; in_document: string };
+  let projects = $state<Project[]>([]);
+  async function readProjects() {
+    const r = await call<{ levels: Project[] }>("list_projects", {}, true);
+    projects = (r?.levels ?? []).filter((l) => l.project);
+  }
+  onMount(() => {
+    void readProjects();
+    return onEngine("jle:changed", (p) => (!p || p.document) && readProjects());
   });
 
   const menus: Menu[] = $derived([
@@ -122,6 +122,34 @@
         { label: t("menu.file.settings"), run: () => windows.open("settings") },
         null,
         { label: t("menu.file.quit"), run: quit },
+      ],
+    },
+    {
+      label: t("menu.projects"),
+      items: [
+        ...(projects.length
+          ? projects.map((p) => ({
+              label: p.project,
+              checked: p.in_document === "open",
+              tip: t("menu.projects.open.tip"),
+              run: () => openProjectFile(p.background),
+            }))
+          : [{ label: t("menu.projects.none"), enabled: false }]),
+        null,
+        {
+          label: t("menu.projects.new"),
+          tip: t("menu.projects.new.tip"),
+          run: () =>
+            confirmDiscard(() =>
+              windows.open("new_project", { mode: "project" }),
+            ),
+        },
+        {
+          label: t("menu.projects.add_level"),
+          enabled: doc && !!s.document.project,
+          tip: t("menu.projects.add_level.tip"),
+          run: () => (ui.leftTab = "levels"),
+        },
       ],
     },
     {
@@ -234,6 +262,40 @@
           enabled: sel && !!group,
           run: () => call("ungroup", { id: group }),
         },
+        {
+          label: t("menu.edit.groups"),
+          enabled: doc,
+          tip: t("menu.edit.groups.tip"),
+          run: () => windows.open("groups"),
+        },
+        null,
+        // the tools beside the gizmo: its axes, a mesh's points and faces, the collision
+        {
+          label: t("toolbar.local"),
+          checked: s.gizmo.local,
+          guide: "local",
+          run: () => call("set_gizmo", { local: !s.gizmo.local }),
+        },
+        {
+          label: t("toolbar.topology"),
+          checked: s.tool === "topology",
+          enabled: s.tool === "topology" || !!s.selection.topology_editable,
+          guide: "topology",
+          run: () =>
+            call(s.tool === "topology" ? "stop_topology" : "start_topology"),
+        },
+        {
+          label: t("toolbar.collision"),
+          checked: s.tool === "collision",
+          enabled: doc,
+          guide: "collision_tool",
+          run: () =>
+            call(
+              s.tool === "collision"
+                ? "stop_collision_tool"
+                : "start_collision_tool",
+            ),
+        },
       ],
     },
     {
@@ -273,7 +335,9 @@
         null,
         view("effects", "menu.view.effects", "menu.view.effects.tip"),
         view("actors", "menu.view.actors"),
-        view("ocean", "menu.view.ocean"),
+        view("gameplay", "menu.view.gameplay", "menu.view.gameplay.tip"),
+        view("zones", "menu.view.zones", "menu.view.zones.tip"),
+        view("ocean", "menu.view.ocean", "menu.view.ocean.tip"),
         view("fog", "menu.view.fog"),
         view("navmesh", "menu.view.navmesh"),
         view("collision", "menu.view.collision"),
@@ -301,23 +365,6 @@
         },
       ],
     },
-    // Build: the shapes, the palette of materials, a model of one's own
-    {
-      label: t("menu.create"),
-      enabled: doc,
-      items: [
-        ...shapes.map((p) => ({
-          label: t(`menu.create.${p}`),
-          run: () => call("start_shape_placement", { preset: p, once: false }),
-        })),
-        null,
-        {
-          label: t("menu.create.materials"),
-          run: () => (ui.leftTab = "build"),
-        },
-        { label: t("menu.file.import_model"), run: importModel },
-      ],
-    },
     // Level: the levels of the document, the one it replaces in the game, nav meshes, the export
     {
       label: t("menu.level"),
@@ -333,7 +380,7 @@
           label: t("menu.level.replace"),
           guide: "replace",
           run: () => {
-            call("select_only", { id: 0 });
+            ui.leftTab = "levels";
             ui.scrollToReplace = true;
           },
         },
@@ -373,16 +420,17 @@
         }),
       ),
     },
-    // the game whose levels are edited: Jak 3; the other games are planned
+    // the game the level is made for (the level open's, else the next levels'), changed here
     {
-      label: t("menu.game", editedGame.name),
+      label: t("menu.game", gameName(game)),
       right: true,
       items: games.map((g) => ({
         label: g.name,
-        checked: g.id === editedGame.id,
+        checked: g.id === game,
         enabled: g.ready,
         badge: g.ready ? undefined : t("wip"),
         tip: g.ready ? t("menu.game.tip") : t("menu.game.wip_tip", g.name),
+        run: () => call("set_game", { game: g.id }),
       })),
     },
   ]);

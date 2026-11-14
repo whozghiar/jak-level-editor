@@ -21,7 +21,7 @@
 //!                 settings), the extraction's help from the host
 //!   api.rs        `call`: every call by name
 //!   placement.rs  the Place tool, prefabs, Light like here, a level's style (actions.cpp)
-//!   catalog.rs    the catalog, the library's index, the palette, the game's prefabs: the panels'
+//!   catalog.rs    the catalog, the library's index, the palette, the prefabs: the panels'
 //!                 lists and the workers making them
 //!   thumbs.rs     the panels' pictures: what the interface draws, the PNGs it drew
 //!   remote.rs     the remote control (MCP server): a local port, one JSON line per request
@@ -32,13 +32,17 @@
 
 mod api;
 pub mod arrange;
+mod assembly;
 mod behaviors;
+pub mod build_tool;
 mod catalog;
 mod collision_tool;
 mod effects;
+mod eraser;
 pub mod export;
 pub mod extract;
 mod game_test;
+mod ground_details;
 mod groups;
 mod inspector;
 pub mod levels;
@@ -50,10 +54,14 @@ pub mod placement;
 mod preview;
 mod project;
 pub mod protocol;
+pub mod ramparts;
+mod regions;
 pub mod remote;
 mod remote_tools;
 mod selection;
+pub mod stairs;
 mod state;
+pub mod stretch;
 pub mod structures;
 mod surfaces;
 pub mod terrain_tool;
@@ -62,6 +70,7 @@ mod tests;
 pub mod thumbs;
 mod tools;
 mod topology_tool;
+mod variant;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
@@ -116,6 +125,10 @@ pub enum ToolMode {
   Terrain,
   /// the collision's faces: painted, deleted, moved, added (collision_tool.rs)
   Collision,
+  /// walls, gates, floors, stairs of a zone's kit drawn with the mouse (build_tool.rs)
+  Build,
+  /// what the cursor points at deleted with a click (eraser.rs)
+  Erase,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -172,7 +185,11 @@ pub struct ViewSettings {
   /// the particle effects of the levels
   pub effects: bool,
   pub actors: bool,
+  /// Haven's sea: the game's, and the water of its look (io/zones.rs view_shows)
   pub ocean: bool,
+  /// the gameplay elements: where Jak starts, the checkpoints, the death zones, the water, the
+  /// creatures' spawn points (io/zones.rs gameplay_kind)
+  pub gameplay: bool,
   /// the distance fog of the backdrops
   pub fog: bool,
   pub navmesh: bool,
@@ -181,6 +198,9 @@ pub struct ViewSettings {
   pub labels: bool,
   pub grid: bool,
   pub textures: bool,
+  /// the document's zones (levels loaded and let go, music, sounds, voice lines, camera): hidden,
+  /// they are neither drawn nor clicked, and still exported; the water goes with `gameplay`
+  pub zones: bool,
   /// the ground (locked) can be clicked and box-selected
   pub select_terrain: bool,
 }
@@ -194,12 +214,14 @@ impl Default for ViewSettings {
       effects: true,
       actors: true,
       ocean: true,
+      gameplay: true,
       fog: true,
       navmesh: true,
       collision: false,
       labels: true,
       grid: true,
       textures: true,
+      zones: true,
       select_terrain: false,
     }
   }
@@ -305,6 +327,8 @@ pub struct Editor {
   pub library: Arc<AssetLibrary>,
   /// Jak II's levels extracted next to Jak 3's (<library>/jak2), their decor brought into Jak 3's
   pub library_jak2: Arc<AssetLibrary>,
+  /// Jak 1's, the same way (<library>/jak1)
+  pub library_jak1: Arc<AssetLibrary>,
   /// the game's data, read once (None inside: missing)
   game_data: Option<Option<Arc<GameData>>>,
   // ---- levels being read on a worker
@@ -339,6 +363,8 @@ pub struct Editor {
   pub extraction: extract::Extraction,
   // ---- the Place tool, prefabs (placement.rs); the library's lists and workers (catalog.rs)
   pub(crate) placing: placement::PlacingState,
+  /// the Build tool (build_tool.rs)
+  pub(crate) build: build_tool::BuildState,
   pub(crate) catalog: catalog::CatalogState,
   /// a repeat of the selection being shown (arrange.rs)
   pub(crate) repeating: Option<arrange::Repeating>,
@@ -362,6 +388,12 @@ pub struct Editor {
   pub remote_session: Option<u16>,
   /// the interface's viewport listens (call `frontend_ready`): it can make the pictures of the view
   pub interface_ready: bool,
+  /// what a click and a box select, as the left tab open lets them (`set_selectable_only`): "gameplay"
+  /// (the Gameplay tab), "zones" (the Zones tab), "" anything
+  pub selectable_only: String,
+  /// the level of the document the Gameplay and Zones tabs place into (`set_target_level`): its
+  /// group, 0 the document's own level
+  pub target_level: u32,
   /// what the application hosting the editor gives it (crate::host): the default library, the
   /// games installed
   pub host: crate::host::Host,
@@ -395,6 +427,7 @@ impl Editor {
       library_root: String::new(),
       library: Arc::default(),
       library_jak2: Arc::default(),
+      library_jak1: Arc::default(),
       game_data: None,
       levels: levels::LevelJobs::default(),
       story: StoryView::default(),
@@ -416,6 +449,7 @@ impl Editor {
       extraction: extract::Extraction::default(),
       host: Default::default(),
       placing: Default::default(),
+      build: Default::default(),
       catalog: Default::default(),
       repeating: None,
       terrain: Default::default(),
@@ -430,6 +464,17 @@ impl Editor {
       remote: None,
       remote_session: None,
       interface_ready: false,
+      selectable_only: String::new(),
+      target_level: 0,
+    }
+  }
+
+  /// what View shows of the gameplay elements and the zones
+  pub(crate) fn shown(&self) -> crate::io::zones::Shown {
+    crate::io::zones::Shown {
+      gameplay: self.view.gameplay,
+      zones: self.view.zones,
+      sea: self.view.ocean,
     }
   }
 
@@ -590,6 +635,8 @@ impl Editor {
   /// After a change: the story shown again on the nodes the history brought (the C++ frame loop
   /// did it each frame the revision moved), then jle:changed with what changed since `before`.
   pub(crate) fn after_change(&mut self, before: &Watch) {
+    // a level of the game changed: a level of yours at once (<level>_custom)
+    self.keep_game_level_edits();
     if self.history.revision() != self.story_revision && !self.scene.nodes.is_empty() {
       self.apply_story_view();
     }
@@ -653,8 +700,18 @@ impl Editor {
     }
   }
 
-  /// The library folder (the extracted game in its jak3/, Jak II's in its jak2/), kept in the
-  /// preferences.
+  /// The library of a game's levels: "jak1", "jak2" (their decor brought into Jak 3's), else Jak
+  /// 3's
+  pub fn game_library(&self, game: &str) -> &Arc<AssetLibrary> {
+    match game {
+      "jak1" => &self.library_jak1,
+      "jak2" => &self.library_jak2,
+      _ => &self.library,
+    }
+  }
+
+  /// The library folder (the extracted game in its jak3/, Jak II's in its jak2/, Jak 1's in its
+  /// jak1/), kept in the preferences.
   pub fn set_library(&mut self, root: &str) {
     self.library_root = if root.is_empty() {
       String::new()
@@ -672,17 +729,21 @@ impl Editor {
       }
     }
     self.library = Arc::new(library);
-    // Jak II's structures, extracted to import them (<library>/jak2): the levels the game has, none
-    // of its actors (Jak 3's game data says nothing of them)
-    let mut jak2 = AssetLibrary::default();
-    let folder = format!("{}/jak2", self.library_root);
-    if !self.library_root.is_empty()
-      && std::path::Path::new(&folder).join("library.json").is_file()
-      && jak2.scan(&folder).is_ok()
-    {
-      jak2.set_listed(|l| listed(l, None));
-    }
-    self.library_jak2 = Arc::new(jak2);
+    // Jak II's and Jak 1's structures, extracted to import them (<library>/jak2, jak1): the levels
+    // each game has, none of their actors (Jak 3's game data says nothing of them)
+    let other = |game: &str| {
+      let mut lib = AssetLibrary::default();
+      let folder = format!("{}/{game}", self.library_root);
+      if !self.library_root.is_empty()
+        && std::path::Path::new(&folder).join("library.json").is_file()
+        && lib.scan(&folder).is_ok()
+      {
+        lib.set_listed(|l| listed(l, None));
+      }
+      Arc::new(lib)
+    };
+    self.library_jak2 = other("jak2");
+    self.library_jak1 = other("jak1");
     // the catalog, its index, the palette of materials, the prefabs (catalog.rs)
     self.library_changed();
     let root = self.library_root.clone();

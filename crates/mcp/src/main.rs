@@ -2,7 +2,7 @@
 //! 2.0, one message per line on stdin and stdout) that gives an assistant such as Claude the tools
 //! of the editor: open a level or start a new one, find what it holds, place objects of the
 //! catalog, decor parts and prefabs, move, turn, copy and delete elements, look through the
-//! camera, save the project (src/app/mcp.cpp).
+//! camera, save the project.
 //!
 //! It forwards each tool call to the editor running on this computer (its remote control,
 //! crates/core/src/editor/remote.rs), with the token the editor wrote to `remote.json` in its
@@ -118,7 +118,7 @@ fn tools() -> Value {
         ("near", str("a level: its neighbors in the game only")),
         (
           "game",
-          str("'jak2': Jak II's levels (once extracted), to open or add as decor")
+          str("'jak2', 'jak1': Jak II's, Jak 1's levels (once extracted), to open or add as decor")
         ),
       ],
       &[],
@@ -154,8 +154,9 @@ fn tools() -> Value {
         (
           "game",
           str(
-            "'jak2': a level of Jak II (list_levels with game 'jak2'): its decor alone, its \
-             textures renamed jak2-..., named jak2-<name> in the document",
+            "'jak2', 'jak1': a level of Jak II, of Jak 1 (list_levels with that game): its \
+             decor alone, its textures renamed jak2-... (jak1-...), named jak2-<name> \
+             (jak1-<name>) in the document",
           ),
         ),
       ],
@@ -186,13 +187,17 @@ fn tools() -> Value {
     ),
     tool(
       "merge_level",
-      "Makes a level added to the document (add_level, a level of Jak 3 or of Jak II) part of the \
+      "Makes a level added to the document (add_level, a level of Jak 3, Jak II or Jak 1) part of \
+       the \
        document's own level: no longer a level next to it, its pieces and its collision go with \
        the document's in export_level (also in place of a level of the game: replace_level). \
        Undoable.",
       vec![(
         "name",
-        str("the level added (as get_status lists it: jak2-<name> for Jak II's)"),
+        str(
+          "the level added (as get_status lists it: jak2-<name> for Jak II's, jak1-<name> for \
+             Jak 1's)"
+        ),
       )],
       &["name"],
     ),
@@ -205,15 +210,90 @@ fn tools() -> Value {
        endlessfall|burn|deadlyup|burnup|melt, mode: auto|ground|wall|obstacle, noedge, nocamera, \
        noentity, nolineofsight}; bounce {height: meters}: Jak landing on its top is thrown up (the \
        game's bouncer without a model); launch {distance, height (meters), yaw (degrees from the \
-       element's facing), time (seconds)}: Jak stepping on it is thrown along an arc. false for a \
-       part: back to the game's. Undoable.",
+       element's facing), time (seconds)}: Jak stepping on it is thrown along an arc; for a prop \
+       of a level of Jak 1 (its windmills, sails, crates...), motion {axis: x|y|z, turn \
+       (degrees a second), sway (degrees), period (seconds), animation (its animation's rate)}: it \
+       turns, swings or plays its animation (all 0: still), and break {strength: none|wood|iron|steel|darkeco, contents: \
+       default|none|orbs|health|eco-pills|eco-yellow|eco-red|eco-blue|eco-green, count}: Jak \
+       breaks it as a crate; their types' by default. false for a part: back to the game's. \
+       Undoable.",
       vec![
         ("ids", ids("elements of the decor")),
         ("collision", any("an object as above, or false")),
         ("bounce", any("{height} or false")),
         ("launch", any("{distance, height, yaw, time} or false")),
+        ("motion", any("{axis, turn, sway, period, animation} or false")),
+        ("break", any("{strength, contents, count} or false")),
       ],
       &["ids"],
+    ),
+    tool(
+      "set_zone",
+      "What a zone does while Jak is in it (place kind 'gameplay', name 'zone' or 'water'), \
+       written by export_level as regions of the level, the game's own way: water (swim: he \
+       wades and swims up to the box's top, or the waves of a water of the game in it; wade: \
+       never deeper), its surface drawn in the look `look` (city, sewer, oasis, palace, forest, \
+       ruins, nest: a water texture of those levels in the color of their water; ocean: Haven's \
+       sea, drawn by the game; the level's by default); voice (a voice line of the game with its hint on screen, when he enters); \
+       sound (an ambient loop of the game while he is inside: its sound bank is loaded where he \
+       starts, 3 banks a level); music (a music of the game while he is inside); Jak 1's and \
+       Jak II's musics and ambient loops too (jak1-<name>, jak2-<name>: export_level puts them \
+       in the level's own sound bank, to copy into the game's out/jak3/iso/); \
+       camera_distance and camera_height (the follow camera, meters behind and above him, 0 the \
+       game's); task (a task node of the story closed when he enters); loads and unloads (the \
+       levels loaded and let go when he enters); description (a few words saying what it is for, shown in the editor). \
+       '' or 0 removes one; the names are the game's: zone_choices. Undoable.",
+      vec![
+        ("id", integer("the zone")),
+        ("water", str("'swim', 'wade' or ''")),
+        (
+          "look",
+          str("the water's look: city, sewer, oasis, palace, forest, ruins, nest or ocean (Haven's sea, drawn by the game)"),
+        ),
+        ("voice", str("a voice line (zone_choices voices)")),
+        ("sound", str("an ambient loop (zone_choices sounds)")),
+        ("music", str("a music (zone_choices musics)")),
+        ("camera_distance", num("meters behind Jak (0: the game's)")),
+        ("camera_height", num("meters above Jak (0: the game's)")),
+        ("task", str("a task node of the story (zone_choices tasks)")),
+        (
+          "loads",
+          str(
+            "the levels the game loads and shows when Jak enters, names separated by spaces \
+             (the city's center 'ctywide-ff'); those it holds already stay, but the unloads, as \
+             many as it holds: 'ctywide-ff mydist'; '' none"
+          ),
+        ),
+        (
+          "unloads",
+          str(
+            "the levels the game lets go when Jak enters, names separated by spaces, to make \
+             room for those it loads: 'ctysluma ctyindb' in an airlock leaving the city; '' none"
+          ),
+        ),
+        (
+          "description",
+          str("what the zone is for, in a few words, shown in the editor (the game never reads it)"),
+        ),
+      ],
+      &["id"],
+    ),
+    tool(
+      "set_level",
+      "Settings of the document's level in the game, written by export_level: haze 0..1 (its fog \
+       nearer and never thin: a smoggy slum at 0.6 to 0.8; 0 the game's usual). Undoable.",
+      vec![("haze", num("0..1"))],
+      &[],
+    ),
+    tool(
+      "zone_choices",
+      "What set_zone can play: the game's musics, voice lines {name, who, text: the hint's text \
+       id}, ambient loops {name, level that plays it} (then Jak 1's and Jak II's musics and \
+       loops, named jak1-<name>, jak2-<name>, from their discs), the looks of water {id, tint} (`look`: \
+       the document's level's), task nodes; `filter` keeps those whose name, speaker, hint or \
+       level contains it.",
+      vec![("filter", str("e.g. 'daxter', 'jump', 'wind', 'forest'"))],
+      &[],
     ),
     tool(
       "replace_level",
@@ -252,8 +332,8 @@ fn tools() -> Value {
         (
           "game",
           str(
-            "'jak2': a level of Jak II (list_levels with game 'jak2'): its decor alone made Jak \
-             3's, the document's level named jak2-<name>",
+            "'jak2', 'jak1': a level of Jak II, of Jak 1 (list_levels with that game): its \
+             decor alone made Jak 3's, the document's level named jak2-<name> (jak1-<name>)",
           ),
         ),
         ("discard_changes", discard()),
@@ -342,14 +422,13 @@ fn tools() -> Value {
     ),
     tool(
       "list_prefabs",
-      "The prefabs: the user's (groups of elements saved together) and the game's (game_prefabs: \
-       ready-made assemblies of Jak 3's decor by category: buildings, houses, bridges, \
-       platforms, vents, generators, industrial structures; made from the extracted levels the \
-       first time, which this waits for). Place either with place kind 'prefab' and its name.",
-      vec![(
-        "rebuild",
-        boolean("make the game's prefabs again from the levels")
-      )],
+      "The prefabs: the user's (prefabs: groups of elements saved together), the game's \
+       (game_prefabs: the game's own assemblies of Jak 3 and Jak II rebuilt in Blender, solid, \
+       each with its game, level and type: house, building, structure, machine, furniture, \
+       nature, misc) and the custom ones (custom_prefabs: new prefabs in the style of a zone, \
+       named prefab-<zone>-..., zone e.g. j3-ctyind). Place any with place kind 'prefab' and its \
+       name.",
+      vec![],
       &[],
     ),
     tool(
@@ -357,7 +436,7 @@ fn tools() -> Value {
       "Puts in the document an object of the catalog (kind 'object', name from list_catalog), a \
        model (kind 'model', from list_models, or a .glb or .gltf file made elsewhere, Blender's, \
        with path: imported into the library's My models first, then in list_models), a decor \
-       part (kind 'decor', name and level from list_decor), a prefab (kind 'prefab') or a new \
+       part (kind 'decor', name and level from list_decor), a prefab (kind 'prefab'; a building of the game as a `variant` of it) or a new \
        shape (kind 'shape', name box, floor, wall, doorway, window, pillar, ramp, stairs, roof, \
        roof-hip, cylinder or ground, with size, and opening [width, height] for a doorway or a \
        window; its base's middle at the position; ramps and stairs rise towards +z before the \
@@ -365,7 +444,10 @@ fn tools() -> Value {
        'start' where Jak starts, one per level; 'checkpoint' where he continues from once he \
        passed by; 'creature' where a creature of the game appears, its type in `creature`, on a \
        nav mesh (generate_navmesh) or the export leaves it out; 'death_zone' an invisible box he \
-       falls to his death in, `size` like a shape's, under the level: the export writes them), at a position in meters (Y is up). Returns the \
+       falls to his death in, `size` like a shape's, under the level; 'water' an invisible box \
+       Jak wades and swims in up to its top, its surface drawn; 'zone' an invisible box changing \
+       the game while he \
+       is in it, set by set_zone: the export writes them), at a position in meters (Y is up). Returns the \
        new elements with their id. Undoable in the editor.",
       vec![
         (
@@ -374,6 +456,13 @@ fn tools() -> Value {
                  "enum": ["object", "model", "decor", "prefab", "shape", "gameplay"]}),
         ),
         ("name", str("the object, part, prefab or shape")),
+        (
+          "variant",
+          integer(
+            "kind 'prefab' (a building of the game): another variant of it, its structure as the game made it, its stains, vines, signs, lamps and awnings left out or moved, its roof plates turned: 1, 2, 3... each a different one (0: as it is)",
+          ),
+        ),
+        ("mirror", boolean("kind 'prefab': mirrored, left to right")),
         (
           "creature",
           str("kind 'gameplay', name 'creature': its type: grunt, kg-grunt, flitter or roboguard")
@@ -385,6 +474,12 @@ fn tools() -> Value {
         (
           "size",
           vec3("kind 'shape': [width, height, depth] in meters")
+        ),
+        (
+          "shape",
+          str(
+            "kind 'gameplay', 'water' or 'zone': 'cylinder' for a round one (a fountain's basin), a box else"
+          )
         ),
         (
           "tile",
@@ -425,6 +520,20 @@ fn tools() -> Value {
         (
           "bumps",
           num("kind 'shape', ground: meters its top goes up and down")
+        ),
+        (
+          "bump_size",
+          num("kind 'shape', ground: meters across a bump")
+        ),
+        ("seed", integer("kind 'shape', ground: another pattern of bumps")),
+        (
+          "sides",
+          integer("kind 'shape', cylinder: its number of sides"),
+        ),
+        (
+          "opening",
+          json!({"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2,
+                 "description": "kind 'shape', doorway or window: the opening [width, height] in meters"}),
         ),
         (
           "level",
@@ -577,15 +686,54 @@ fn tools() -> Value {
        ground, a curb, the seams of its paving, dirt patches and vents in its cells) or a 'house' \
        (build_house). A wall runs along x before the turn (its front +z), a floor lies in x and \
        z. Its bays and cells keep their details when it grows: a longer wall gets new bays, a \
-       larger floor new cells. One undo entry, one group '<kind>-<level>'.",
+       larger floor new cells. Or a 'rampart': a wall of a zone's kit of prefabs (kit, e.g. \
+       'j3-ctyind'; list_prefabs' custom prefab-<zone>-kit-*), corners every module and walls \
+       between, along x (size [length, 0, 0]) or round an enclosure (size [length, 0, depth]), \
+       or along `path`, the corners where it turns (meters from `position`; ending on its first \
+       corner closes it); gates: the bays that are gates, towers: the corners that are \
+       watchtowers (counted from the first, along the path or round the enclosure from its front \
+       left). It grows by whole modules, its pieces meet exactly. The kit's floor, ceiling and \
+       stairs prefabs (-kit-floor, -kit-ceiling, -kit-stairs) go with it (place). Or 'stairs': \
+       flights of the game's stairs (`level` and `piece`: e.g. 'ctyslumc' and \
+       'ctyslumc-road-stair', 'wascitya' and 'wascity-stadium-entrance-steps-01'), else of a kit's \
+       stairs (`kit`), repeated up their slope and side by side to size [width, height climbed, \
+       0], a block of their stone under each flight but the first; position is the middle of \
+       their footprint, \
+       they go up along +z turned by yaw_deg. One undo entry, one group '<kind>-<level, kit or \
+       piece>'.",
       vec![
         (
           "kind",
-          json!({"type": "string", "enum": ["wall", "floor", "house"]}),
+          json!({"type": "string", "enum": ["wall", "floor", "house", "rampart", "stairs"]}),
         ),
         (
           "level",
-          str("the level it looks like (e.g. 'ctyinda' the industrial zone)")
+          str("the level it looks like (e.g. 'ctyinda' the industrial zone); not for a rampart")
+        ),
+        (
+          "kit",
+          str(
+            "a rampart: its zone's kit (e.g. 'j3-ctyind', 'j2-ctygen', 'j1-village1'); stairs of the kit's stairs"
+          )
+        ),
+        (
+          "piece",
+          str(
+            "stairs: the game's stair piece of `level` its flights are (ctyslumc-road-stair, ctyslumc-road-stair2 of ctyslumb, wascity-stadium-entrance-steps-01 of wascitya, wstd-stands-stairs-a of wasstada, tpl-entry-stair-step of templea)"
+          )
+        ),
+        (
+          "gates",
+          json!({"type": "array", "items": {"type": "integer"}, "description": "a rampart: its bays that are gates"}),
+        ),
+        (
+          "towers",
+          json!({"type": "array", "items": {"type": "integer"}, "description": "a rampart: its corners that are watchtowers"}),
+        ),
+        (
+          "path",
+          json!({"type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+            "description": "a rampart: the corners where it turns, [x, z] meters from position (whole modules apart)"}),
         ),
         (
           "position",
@@ -624,14 +772,15 @@ fn tools() -> Value {
           boolean("false: at the position exactly; true (default): on the surface below"),
         ),
       ],
-      &["kind", "level", "position"],
+      &["kind", "position"],
     ),
     tool(
       "set_structure",
       "Makes a structure (any of its elements' id) again at another size or look, where it \
        stands: more or fewer of the level's pieces, never stretched (a wall twice as long gets \
        twice as many bays and pillars). Give what changes: size (or length, width, height, \
-       depth), floors, windows, roof, wear, seed. One undo entry.",
+       depth), floors, windows, roof, wear, seed; a rampart's gates and towers (the whole lists). \
+       One undo entry.",
       vec![
         ("id", integer("an element of the structure")),
         ("size", vec3("meters, as build_structure's")),
@@ -642,9 +791,27 @@ fn tools() -> Value {
           num("a floor's or a house's depth (a wall's thickness)")
         ),
         ("floors", integer("a house: 1 to 6")),
+        ("width", num("a house's width")),
+        (
+          "roof",
+          str("a house's roof: auto, gable, hip or flat"),
+        ),
+        (
+          "path",
+          json!({"type": "array", "items": {"type": "array", "items": {"type": "number"}},
+                 "description": "a rampart: its corners again, [[x, z], ...] in meters from where it stands"}),
+        ),
         ("windows", boolean("a wall: windows in some bays")),
         ("wear", num("0 to 1")),
         ("seed", integer("another look")),
+        (
+          "gates",
+          json!({"type": "array", "items": {"type": "integer"}, "description": "a rampart: its bays that are gates"}),
+        ),
+        (
+          "towers",
+          json!({"type": "array", "items": {"type": "integer"}, "description": "a rampart: its corners that are watchtowers"}),
+        ),
       ],
       &["id"],
     ),
@@ -687,6 +854,15 @@ fn tools() -> Value {
         str("a level name from list_levels (one of Jak II's: \"jak2/<level>\", e.g. jak2/castle)"),
       )],
       &["level"],
+    ),
+    tool(
+      "reference_image",
+      "Shows you a picture the user gives (a building, a street, a concept) to build it in a level: the picture itself and its main colors. Choose the level by what the picture shows (its architecture) and the user's words. Then list_prefabs gives that level's own buildings: place each one the picture shows (place kind 'prefab' with a `variant`, and `mirror`, so that no two look alike) where the picture has it, build_structure the walls and floors between, and capture_view from the picture's viewpoint to compare.",
+      vec![
+        ("path", str("the picture's file (.png, .jpg)")),
+        ("colors", integer("how many colors to read, 6 by default")),
+      ],
+      &["path"],
     ),
     tool(
       "find_nodes",
@@ -950,10 +1126,11 @@ fn tools() -> Value {
     ),
     tool(
       "export_level",
-      "Writes what the view shows as a custom level of OpenGOAL for Jak 3, in the project's \
-       export folder (<library>/exports/<project>/ by default) laid out like the jak-project \
-       checkout: custom_assets/jak3/levels/<name>/ (the .glb, the .jsonc and the .gd its level \
-       builder takes, level-info.gc), goal_src/jak3/levels/<name>/ (the behaviors' code) and \
+      "Writes what the view shows as a custom level of OpenGOAL for the document's game (Jak 3, \
+       Jak II or Jak and Daxter: get_status), in the project's export folder \
+       (<library>/exports/<project>/ by default) laid out like the jak-project checkout: \
+       custom_assets/<game>/levels/<name>/ (the .glb, the .jsonc and the .gd its level builder \
+       takes, level-info.gc), goal_src/<game>/levels/<name>/ (the behaviors' code) and \
        README.md (how to bring it into the game); notes says what changed or was left out, \
        densest the places of the floors where Jak would meet more collision than the game \
        gathers at once (461 triangles: he can fall through), the densest first. Hidden levels \
@@ -988,6 +1165,26 @@ fn tools() -> Value {
         (
           "actors",
           boolean("false: the decor alone (true by default)")
+        ),
+        (
+          "memory",
+          json!({"type": "string", "enum": ["large", "medium", "small-edge", "tiny"],
+                 "description": "how much of the game's level memory it takes: 'large' (the default: \
+                                 alone with a small level), 'small-edge' for a level loaded next to \
+                                 the city's levels (by a door)"}),
+        ),
+        (
+          "ocean",
+          json!({"type": "string", "enum": ["", "city"],
+                 "description": "'city': the level draws Haven's sea (Jak 3's ocean), for a level \
+                                 out at sea, beyond the city's districts that draw it; '': none \
+                                 (unset: the document's, kept by its last export)"}),
+        ),
+        (
+          "collision_heights",
+          any(
+            "[low, high] meters: the game's collision cut to those heights (a level of the city whose collision spans its walls under the sea and up to 60 m: the level builder's grid of it takes more memory than the level has; [-3, 44.5] keeps where                Jak goes), or false: all of it. Unset: the document's (kept with it)"
+          ),
         ),
         (
           "collision",
@@ -1151,11 +1348,14 @@ fn tools() -> Value {
        away; raise and dig move it `amount` meters at the square's middle, fading to its edges \
        (laying ground first where there is none); smooth evens it, flatten brings it to `height` \
        (amount 0..1); wall raises upright walls `amount` meters high (4 by default), unwall \
-       takes them down; generate makes hills over `area` [x, z] meters, `hills` high, \
-       `roughness` 0..1. The cells painted (paint, wall, new ground) take the style's look, each \
-       part of a terrain keeping its own: flat ground its floor texture, slopes, walls and edges \
-       its wall texture. id: the terrain to change (from a previous call), else a new one. \
-       Undoable.",
+       takes them down; generate makes the style's ground over `area` [x, z] meters: hills \
+       `hills` high, `roughness` 0..1, of that ground alone (its rocks, pebbles, a road's damage, \
+       craters are prefabs placed on it). A ground is one texture of a level's ground, never a mix: \
+       floor_texture chooses which (the name of a texture of the level's ground: its floor's by \
+       default). \
+       The cells painted (paint, wall, new ground) take the style's look, each part of a terrain \
+       keeping its own: flat ground its floor texture, slopes, walls and edges its wall texture. \
+       id: the terrain to change (from a previous call), else a new one. Undoable.",
       vec![
         (
           "mode",
@@ -1182,7 +1382,7 @@ fn tools() -> Value {
         (
           "floor_texture",
           str(
-            "a texture of the style's level for the ground instead of its floor's (list_textures)"
+            "one of the style's level's grounds instead of its floor's: a texture of its ground (list_textures)"
           ),
         ),
         (
@@ -1282,7 +1482,8 @@ fn tools() -> Value {
   ])
 }
 
-const K_INSTRUCTIONS: &str = "Tools of Jak Level Editor (levels of Jak 3), acting on the \
+const K_INSTRUCTIONS: &str = "Tools of Jak Level Editor (levels of Jak 3, Jak II or Jak and \
+  Daxter: the game chosen for the document), acting on the \
   editor window the user sees (started when needed). Positions are in meters, Y is up. A typical \
   session: get_status; open_level (or new_level); find_nodes / raycast to know where things are; \
   list_catalog, list_decor and list_prefabs to choose what to put; place; capture_view to check; \
@@ -1639,7 +1840,7 @@ mod tests {
       .answer(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#)
       .unwrap();
     let tools = list["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 55);
+    assert_eq!(tools.len(), 59);
     let place = tools.iter().find(|t| t["name"] == "place").unwrap();
     assert_eq!(
       place["inputSchema"]["required"],
