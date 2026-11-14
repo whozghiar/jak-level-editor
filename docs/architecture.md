@@ -1,16 +1,18 @@
 # Jak Level Editor: how it is built
 
-This page explains how the editor works on the inside, for someone who has never opened its code: a
-young developer, a curious player, someone who has never written a program nor used a 3D tool.
+This page explains how the editor works inside, for someone who has never opened its code: a young
+developer, a curious player, someone who has never written a program or used a 3D tool.
 
-- **[Part 1, the ideas](#part-1-the-ideas)** tells how the editor is made with examples you can
-  picture: a crate moved, a level read from the disc, an assistant building a street. You do not
-  need to read code to follow it; when a file is named, it is to show you where the idea lives.
+- **[Part 1, the ideas](#part-1-the-ideas)** shows how the editor is made with examples you can
+  picture: a crate moved, a level read from the disc, an assistant building a street. You can follow
+  it without reading code. When it names a file, it only shows you where the idea lives.
 - **[Part 2, the technical reference](#part-2-the-technical-reference)** gives the details you need
   once you change the code: the formats, the paths, the command line, the limits.
 
-How to use the editor is the [user guide](user-guide.md); how an AI assistant uses it is the
-[MCP tutorial](mcp.md); the checks GitHub runs on the code are [workflows.md](workflows.md).
+Other pages cover the rest. How to use the editor is in the [user guide](user-guide.md), how an AI
+assistant uses it in the [MCP tutorial](mcp.md), the Blender add-on in
+[blender-addon.md](blender-addon.md), and the checks GitHub runs on the code in
+[workflows.md](workflows.md).
 
 ## Contents
 
@@ -42,6 +44,7 @@ How to use the editor is the [user guide](user-guide.md); how an AI assistant us
   24. [The export for the game](#24-the-export-for-the-game)
   25. [The remote control and the MCP server](#25-the-remote-control-and-the-mcp-server)
   26. [Known limitations](#26-known-limitations)
+  27. [The Blender add-on and the editor](#27-the-blender-add-on-and-the-editor)
 
 # Part 1, the ideas
 
@@ -56,11 +59,11 @@ The editor is made of two halves that talk to each other:
   the engine tells it and passes on what you do. It is a web page (**Svelte** and **TypeScript**)
   shown in a desktop window.
 
-They exchange two kinds of messages: **calls**, the interface asking the engine to do or tell
-something (`open_level`, `select_only`, `transform_nodes`), and **events**, the engine telling the
+They exchange two kinds of messages. A **call** is the interface asking the engine to do or tell
+something (`open_level`, `select_only`, `transform_nodes`). An **event** is the engine telling the
 interface that something changed (`jle:changed`).
 
-Follow one action from beginning to end. In the industrial zone of Haven City (the level
+Let's follow one action from beginning to end. In the industrial zone of Haven City (the level
 `ctyinda`), you click a crate, then drag the red arrow of the gizmo to move it 2 meters to the left:
 
 ```mermaid
@@ -84,37 +87,37 @@ sequenceDiagram
   Note over UI: draws the crate there
 ```
 
-1. **The click.** The interface knows where the camera is and where the mouse points: together
-   they make a line going into the screen, a **ray**. It asks the engine, with the call `pick`,
-   what this ray meets first. The engine answers "the crate, node 1532", and the interface selects
+1. **The click.** The interface knows where the camera is and where the mouse points. Together they
+   make a line going into the screen, a **ray**. The interface asks the engine what this ray meets
+   first, with the call `pick`. The engine answers "the crate, node 1532", and the interface selects
    it with a second call, `select_only`.
 2. **The drag.** While you hold the button, the interface moves the crate on the screen by itself,
-   at every frame, without asking the engine: asking 60 times a second would be slow, and you have
+   at every frame, without asking the engine. Asking 60 times a second would be slow, and you have
    not decided yet.
-3. **The release.** Now the move is decided: the interface sends one call, `transform_nodes`, with
+3. **The release.** Now the move is decided. The interface sends one call, `transform_nodes`, with
    the crate's new place. The engine moves the crate and writes in its **history** how to put it
    back. **Ctrl+Z** undoes the whole move in one step, not the hundreds of small moves of the drag.
-4. **The event.** The engine sends the event `jle:changed`, saying what changed (here, the scene).
-   Every part of the interface that cares is listening: the 3D view asks what moved (only the crate,
-   not the whole level), the inspector shows the crate's new position, the Edit menu now offers
-   *Undo Move*.
+4. **The event.** The engine sends the event `jle:changed`, which says what changed (here, the
+   scene). Every part of the interface that cares is listening. The 3D view asks what moved (only
+   the crate, not the whole level), the inspector shows the crate's new position, and the Edit menu
+   now offers *Undo Move*.
 
 That is the whole editor, over and over: **the interface asks, the engine decides, the engine says
-what changed, the interface draws.** Placing a prefab, painting the terrain, an AI assistant
-building a street: they all take that path.
+what changed, the interface draws.** Placing a prefab, painting the terrain and an AI assistant
+building a street all take that path.
 
 Why split it in two?
 
 - **The engine can be tested without a window.** Its tests (`cargo test -p jak-level-editor-core`,
-  more than a hundred) open levels, move things, undo, export, with nothing on screen.
-- **The same engine is used from two places**: the editor's window, opened on its own or from the
-  OpenGOAL Launcher, and an AI assistant through the MCP server. They both send the same calls.
-- **Each half does what its language is good at**: Rust for the heavy work (reading gigabytes of
-  levels, casting rays, making nav meshes), the web for windows, buttons and drawing.
+  more than a hundred) open levels, move things, undo and export with nothing on screen.
+- **The same engine serves two users.** The editor's window (opened on its own or from the OpenGOAL
+  Launcher) and an AI assistant (through the MCP server) send it the same calls.
+- **Each half does what its language is good at.** Rust does the heavy work: reading gigabytes of
+  levels, casting rays, making nav meshes. The web does windows, buttons and drawing.
 
 ## 2. Words you will meet
 
-You do not need to learn these by heart: come back here when a word stops you.
+You don't need to learn these by heart. Come back here when a word stops you.
 
 **3D words**
 
@@ -176,16 +179,15 @@ You do not need to learn these by heart: come back here when a word stops you.
 | `ui/` | **the interface** (Svelte, TypeScript): `LevelEditor.svelte`, `components/` (menus, panels, inspector, windows), `render/` (the 3D view) | change a panel, a window, how the 3D view draws |
 | `src/`, `index.html` | the standalone app's page: it only shows `ui/LevelEditor.svelte` | rarely |
 | `lang/` | the interface's texts: `en.json`, `fr.json` | change the text of a button |
-| `data/` | what the editor knows of the games, read from OpenGOAL's decompiled code | nothing by hand: `tools/` makes it |
-| `tools/` | Python scripts: `data/` made again, the documentation's pictures | |
+| `data/` | what the editor knows of the games, read from OpenGOAL's decompiled code (`data/<game>/`); the recipes of the prefabs it ships (`data/prefabs/`, [21](#prefab-recipes-dataprefabsjson)) | nothing by hand: `tools/` and `prefab-recipes` make it |
+| `tools/` | Python scripts that make `data/` again, check a library, measure the levels and make the documentation's pictures; the prefabs' generator in Blender (`level_prefabs/`); the Blender add-on (`blender/`, [27](#27-the-blender-add-on-and-the-editor)) | make prefabs, change the add-on |
 | `docs/` | this documentation and its pictures | |
 | `.github/workflows/` | the checks GitHub runs ([workflows.md](workflows.md)) | |
-| `.agents/skills/` | the knowledge base for AI agents, [opengoal-modding-kb](https://github.com/whozghiar/opengoal-modding-kb) (a git submodule); the editor's own skills are in its `jak-level-editor-skills/`, and `npx yarn skills:link` links them all into `.claude/skills/` for Claude Code | change a skill of the editor (commit it in the submodule, on `main`) |
+| `.agents/skills/` | the knowledge base for AI agents, [opengoal-modding-kb](https://github.com/whozghiar/opengoal-modding-kb) (a git submodule); the editor's own skills are in its `jak-level-editor-skills/` ([10](#10-build-it-yourself-and-test-it) links them for Claude Code) | change a skill of the editor (commit it in the submodule, on `main`) |
 
-Why so many pieces for one editor? The engine knows nothing of windows, and it must not: it also
-runs in its tests and behind the MCP server. `crates/tauri-plugin` connects it to a Tauri window,
-which the app (`src-tauri/`) opens. The OpenGOAL Launcher starts that same app, downloaded from
-its releases, without a copy of the editor's code.
+Why so many pieces? The engine knows nothing of windows, because it also runs in its tests and
+behind the MCP server. `crates/tauri-plugin` connects it to the window that the app (`src-tauri/`)
+opens, on its own or started by the OpenGOAL Launcher ([7](#7-on-its-own-or-from-the-opengoal-launcher)).
 
 ```mermaid
 flowchart LR
@@ -206,86 +208,67 @@ flowchart LR
 ## 4. The engine: the document and its history
 
 **The document is a tree.** Open `ctyinda` and the engine holds a tree of nodes
-(`crates/core/src/scene/`): at its top a group for the level; under it the pieces of its shell (the
-ground, cut by texture: one piece holds all the cobblestones), its decor (a group per kind of thing:
-all its lamp posts), its collision, its actors (the doors, the crates). Your additions sit next to
-them: a prefab placed is a group whose children are its pieces.
+(`crates/core/src/scene/`). At its top is a group for the level. Under it are the pieces of its
+shell (the ground, cut by texture: one piece holds all the cobblestones), its decor (a group per
+kind of thing: all its lamp posts), its collision and its actors (the doors, the crates). Your
+additions sit next to them: a placed prefab is a group whose children are its pieces.
 
 **Copies share their shape.** The 40 lamp posts of a district are 40 nodes, each with its own
-matrix (its place), but one mesh: the shape is stored once. If you reshape one of them, it gets a
-copy of its own first, and the 39 others keep theirs (Rust's `Arc::make_mut`, "copy on write").
+matrix (its place), but they share one mesh: the shape is stored once. If you reshape one of them,
+it first gets a copy of its own, and the 39 others keep theirs. Rust calls this "copy on write"
+(`Arc::make_mut`).
 
-**Every change is undoable.** A change of the document goes through the history
-(`crates/core/src/history.rs`): an entry holds two recipes, how to undo and how to redo, and a
-label ("Move", "Delete"). Delete 3 trees and the entry remembers those 3 trees: undo puts them
-back. An entry is a recipe, not a copy of the whole level, so it costs little: the history keeps
-the last 200. Each change also counts one more **revision**: the interface compares revisions to
-know whether it is up to date.
+**Every change is undoable.** Each change of the document goes through the history
+(`crates/core/src/history.rs`). An entry holds two recipes, one to undo and one to redo, and a label
+("Move", "Delete"). Delete 3 trees and the entry remembers those 3 trees; undo puts them back.
+Because an entry is a recipe and not a copy of the whole level, it costs little: the history keeps
+the last 200. Each change also adds one to the **revision**, which the interface compares to know
+whether it is up to date.
 
-**The tools are the engine's.** Each tool has its file in `crates/core/src/editor/`: placing
-(`placement.rs`), the terrain brush (`terrain_tool.rs`), the topology tool (`topology_tool.rs`),
-the collision tool (`collision_tool.rs`: the levels' collision face by face, drawn by
-`ui/render/collision_tool.svelte.ts` from the triangles `collision_overlay` answers),
-the structures in a level's style (`structures.rs`: its building kit read from its decor, walls,
-floors and houses planned from it and made again when resized, prefab sets), arranging, repeating, the history list, the gameplay
-markers (start, checkpoints, creatures' spawn points, death zones) and the routes of moving objects
-(`arrange.rs`), groups, prefabs, the export. The terrain brush, for example: the interface sends
-the stroke's points, the engine raises the ground under them and answers with the new ground; the
-interface only shows the brush's circle.
+**The tools belong to the engine.** Each tool has its own file in `crates/core/src/editor/`
+([12](#12-who-does-what) lists them). Take the terrain brush: the interface sends the points of your
+stroke, the engine raises the ground under them and answers with the new ground. The interface only
+shows the brush's circle.
 
-**Structures that grow.** A structure is one group of pieces (the level's parts and shapes in its
-textures) whose anchor (`og_structure` in its extras: kind, level, size, look) says how it was made:
-a size changed in the inspector, `set_structure`, or the scale gizmo let go on it, and the engine
-plans it again (`plan_wall`, `plan_floor`, `plan_house`) and replaces its pieces in one undo step.
-The plans draw each bay's and cell's details from its number (`draw(seed, bay, ...)`), so a longer
-wall keeps the bays it had. The game's parts keep their level's light (`og_keep_light`); the anchor
-survives a prefab, so a placed structure prefab still grows. Their boxes are placed in segments
-(`box_segments`: no longer than 24 m across, 12 m high or six times their middle size): the game's
-level builder cannot split a collision fragment much longer than it is thick.
+**Structures remember how they were made.** A wall built from a level's own pieces keeps a note of
+its kind, level, size and look. Make it longer with the scale gizmo and the engine plans it again,
+in one undo step; each bay's details come from its number, so the wall keeps the bays it had
+([12](#12-who-does-what); using them: the [user guide](user-guide.md#structures-that-grow-walls-floors-houses)).
 
-**A level's building kit** (`building_kit`) sorts the parts of its decor by role from their names
-(`role_of`: windows, doors, pillars, pipes, beams, relief, roof plates). A kit with no relief named
-so takes the level's most used flat solid pieces hung on its walls, not glowing nor see-through
-(the nav meshes' rule), no lamp, sign, window or prop (`K_NOT_RELIEF`); a level of Jak II is named
-`jak2/<level>` (`kit_background`). `plan_wall` puts the kit's relief on each floor of each bay, a
-panel of 2.5 m or more in a grid of up to 3 x 3 when it fits several times (a taller wall gets more
-modules, not larger ones), and a kit without relief raised panels.
-
-**Finding what a ray meets** has to be fast: the interface asks at every move of the mouse what is
-under it, to light it up. Testing the ray against every triangle of a level would be far too slow.
+**Finding what a ray meets** has to be fast. The interface asks what is under the mouse at every
+move, to light it up, and testing the ray against every triangle of a level would be far too slow.
 So the engine sorts the triangles into boxes, the boxes into bigger boxes, and so on: a **BVH**
 (`crates/core/src/scene/bvh.rs`). The ray tests a big box first; if it misses it, everything inside
-is skipped at once. A ray cast at the sky above the slums misses the boxes of every house at the
-first tests, and no triangle of theirs is ever looked at.
+is skipped at once. A ray cast at the sky above the slums misses the boxes of every house in the
+first tests, and none of their triangles is ever looked at.
 
 ## 5. The interface: what you see and touch
 
-**Components.** `ui/LevelEditor.svelte` is the root: it holds the frame (`components/frame/`: the
-title bar, the menus, the bar of icons), the panels (`components/panels/`), the inspector
-(`components/inspector/`), the windows (`components/windows/`) and the guide (`components/guide/`).
-Each is a Svelte component: a file with its HTML, its code and its style, which redraws itself when
-its data changes.
+**Components.** `ui/LevelEditor.svelte` is the root. It holds the title bar, the frame
+(`components/frame/`: the menus, the toolbar, the story bar), the bar of icons on the left and the
+panel of its tab (`components/panels/`: Levels, Terrain, Prefabs, Catalog, Gameplay, Zones,
+Nav-mesh), the inspector (`components/inspector/`), the windows (`components/windows/`) and the
+guide (`components/guide/`).
+Each is a Svelte component: one file with its HTML, its code and its style, which redraws itself
+when its data changes.
 
 **A copy of what the engine says.** `ui/lib/engine.svelte.ts` keeps what the engine answered to
-`get_state`: the document, the selection, the tool, the history's labels, the jobs running. When
-`jle:changed` says the state changed, it asks again; every panel showing that state redraws on its
-own. The Groups panel never asks "has a group been added?": it shows the list it is given, and Svelte
-redraws it when the list changes.
+`get_state` ([13](#13-the-engines-api)). When `jle:changed` says the state changed, it asks again,
+and every panel showing that state redraws on its own. The Groups window never asks "has a group been added?". It shows the list it is given, and
+Svelte redraws it when the list changes.
 
-**The texts.** No text is written in the code: `t("menu.file.export_game")` reads
-`"Export for the game..."` in `lang/en.json`, or its French in `lang/fr.json`. Changing a word of
-the interface means changing those files, not the code.
+**The texts** are not in the code. `t("menu.file.export_game")` reads `"Export for the game..."`
+in `lang/en.json`, or its French in `lang/fr.json` ([Your first change](#your-first-change) edits it).
 
-**The 3D view** (`ui/render/`). `renderer.ts` draws with WebGL2: for every visible node, it gives
+**The 3D view** (`ui/render/`). `renderer.ts` draws with WebGL2. For every visible node, it gives
 the graphics card the node's mesh, its material and its matrix, and asks it to draw. The meshes and
-textures are read once from the engine and kept in the graphics card's memory: moving the crate
+textures are read once from the engine and kept in the graphics card's memory, so moving the crate
 sends a new matrix (16 numbers), not its triangles again. There are two ways of drawing:
 
 - **the editor's view**: simple light, so that every surface is visible;
 - **the game rendering** (`game_view.ts`, the **G** key): the decor drawn with the game's own
-  shader, its 8 palettes mixed by the hour and the weather. The engine cuts the level into chunks of
-  128 m and makes again only the chunks an edit touched: move the crate, and one chunk is rebuilt,
-  not the district.
+  shader, its 8 palettes mixed by the hour and the weather. The engine cuts the level into chunks
+  of 128 m: move the crate, and only its chunk is made again, not the whole district.
 
 **What the interface decides alone**: the camera, the gizmo while you drag, the box you draw, the
 previews while a button is held. Everything that changes the document goes to the engine as one
@@ -295,20 +278,18 @@ call.
 
 There are three channels.
 
-**1. Calls.** One Tauri command carries every call, a name and its arguments, answered
-with JSON:
+**1. Calls.** One Tauri command carries every call: a name and its arguments, answered with JSON.
 
 ```ts
 await call("open_level", { name: "ctyinda" });
 const state = await call("get_state", {});
 ```
 
-There are about 160 calls, listed in `crates/core/src/editor/api.rs`. Their names are checked:
-`ui/lib/api.ts` lists them all, so that a typo (`call("opne_level")`) is refused by TypeScript
-before the program even runs, and a test of the engine checks that this list is exactly the
-engine's.
+There are about 220 calls, all listed in `crates/core/src/editor/api.rs`. Their names are checked.
+`ui/lib/api.ts` lists them all, so TypeScript refuses a typo such as `call("opne_level")` before the
+program even runs, and a test of the engine checks that this list is exactly the engine's.
 
-**2. Events.** The engine speaks first only through events:
+**2. Events.** The engine only speaks first through events:
 
 | Event | When | Example |
 |---|---|---|
@@ -317,14 +298,14 @@ engine's.
 | `jle:log` | a line of the log | "Level ctyinda loaded (... actors)" |
 | `jle:request` | the engine needs the interface | the MCP server wants a picture of the 3D view |
 
-**3. `jle://` addresses.** Meshes and textures are big, and JSON is text: a
-vertex's position written `[123.456789, 4.000000, -35.500000]` is about 35 characters, the same
-position in binary is 12 bytes. For a level of many thousands of triangles that is several times
-more to send and far more to read. So the 3D view reads them like files from a web address that the
-plugin answers, `jle://localhost/mesh/42` (`http://jle.localhost/mesh/42` on Windows), and receives
-numbers ready for the graphics card. The scene itself comes the same way, and only **what changed
-since the last time**: after the crate moved, the answer holds one node (84 bytes: its id, its
-mesh, its 16 numbers), not every node of the level.
+**3. `jle://` addresses.** Meshes and textures are big, and JSON is text. A vertex's position
+written `[123.456789, 4.000000, -35.500000]` is about 35 characters; the same position in binary is
+12 bytes. For a level of many thousands of triangles, JSON would be several times more to send and
+far more to read. So the 3D view reads them like files, from a web address that the plugin answers
+(`jle://localhost/mesh/42`, `https://jle.localhost/mesh/42` on Windows), and receives numbers ready
+for the graphics card. The scene comes the same way, and only **what changed since the last time**:
+after the crate moved, the answer holds one node (84 bytes: its id, its mesh, its 16 numbers), not
+every node of the level.
 
 ## 7. On its own, or from the OpenGOAL Launcher
 
@@ -334,138 +315,140 @@ given without asking who started it:
 
 | | On its own (*Jak Level Editor*) | From the OpenGOAL Launcher |
 |---|---|---|
-| How you open it | its program | the *Level Editor* button of the sidebar |
-| Installed and updated | by you: an installer or the portable zip of a release | by the launcher: its *Settings > Level Editor* downloads a release's portable zip, and its header shows when a newer release is out |
-| The library, at first | `Documents/Jak Level Editor` | `<the launcher's install folder>/jak-level-editor` (`--default-library`) |
+| Installed and opened | by you: an installer or the portable zip of a release ([user guide](user-guide.md#download-it)) | by the launcher ([17](#17-in-the-launcher)) |
+| The library, at first (the host's `default_library`) | `Documents/Jak Level Editor` | `<the launcher's install folder>/jak-level-editor` (`--default-library`) |
 | Its preferences | `%APPDATA%/OpenGOAL/level-editor` | the same folder |
-| The game levels are extracted from and tried in | the folder chosen in *File > Settings* | the game the launcher installed with its active version (`--game-install`) |
-| Command line | yes ([19](#19-command-line)) | the launcher's ([17](#17-in-the-launcher)) |
+| The game levels are extracted from and tried in (`game_installs`) | the folder chosen in *File > Settings* (the preference `game_installs`) | the game the launcher installed with its active version (`--game-install`) |
+| Command line | yes ([19](#19-command-line)) | the launcher's |
 
-(The folders are Windows'; Linux and macOS have theirs: [16](#16-what-the-host-gives-the-editor).)
+These are the Windows folders ([16](#16-what-the-host-gives-the-editor) gives Linux's and macOS's).
+Because both ways share the preferences folder, the library, the language and the recent projects
+follow the editor however you open it. The launcher keeps no copy of the editor's code, so a new
+release of this repository reaches its users without a new release of the launcher
+([RELEASING.md](../RELEASING.md#5-the-opengoal-launcher)).
 
-Both keep their preferences in the same folder, so the library, the language and the recent
-projects follow the editor however it is opened. Neither installs or compiles the game: **F5** tries the level in the game installed
-([24](#24-the-export-for-the-game)), and the export writes the files to copy into a jak-project
-(OpenGOAL's sources), with a README giving the exact lines; the user guide's
-[section 14](user-guide.md#14-playing-it-in-the-game-try-it-export-it) goes through both.
-
-The launcher keeps no copy of the editor's code: a published release of this repository reaches its
-users without a release of the launcher ([17](#17-in-the-launcher),
-[RELEASING.md](../RELEASING.md#5-the-opengoal-launcher)).
+Neither way installs or compiles the game: **F5** tries the level in the game you installed, and the
+export writes files to copy into a jak-project, OpenGOAL's sources ([24](#24-the-export-for-the-game);
+for users, the guide's [section 15](user-guide.md#15-playing-it-in-the-game-try-it-export-it)).
 
 ## 8. Long work, and the assistant's remote control
 
-**One thing at a time.** The engine sits behind a lock: one thing at a time touches the document.
-If an assistant places a house while you move a tree, the two changes happen one after the other,
-never mixed, and each is one undo step.
+**One thing at a time.** The engine sits behind a lock, so only one thing at a time touches the
+document. If an assistant places a house while you move a tree, the two changes happen one after
+the other, never mixed, and each is one undo step.
 
 **Long work does not freeze the window.** Extracting a disc takes more than a minute, reading a big
-level a few seconds. If the engine did that while holding the lock, the whole window would wait. So
-a long job runs on a thread of its own (`Editor::run_job`): it reads what it needs, sends
+level a few seconds. If the engine held the lock all that time, the whole window would wait. So a
+long job runs on a thread of its own (`Editor::run_job`). It reads what it needs, sends
 `jle:progress` for the progress bar while it works, and takes the lock only at the end, to put its
 result in the document. Meanwhile you keep working.
 
-**A clock.** Every 50 ms (20 times a second), the plugin calls `Editor::tick`: the hour advancing in
-the game rendering, the lightning of a storm.
+**A clock.** Every 50 ms (20 times a second), the plugin calls `Editor::tick`. That is what moves
+the hour forward in the game rendering and flashes a storm's lightning.
 
 **The remote control.** When you let an assistant control the editor (**File > Settings >
 Assistant (MCP)**), the editor listens on `127.0.0.1:47821`. `127.0.0.1` means *this computer*:
-nothing on the network can reach it. It also writes a password, a random **token** of 128 bits,
-into `remote.json` in its preferences' folder, and refuses any request without it. Why a password
-on your own computer? A web page you visit could send requests to that port; it cannot read your
-files, so it cannot know the token. A request is one line of JSON:
+nothing on the network can reach it. The editor also writes a password, a random **token** of 128
+bits, into `remote.json` in its preferences' folder, and refuses any request without it. Why a
+password on your own computer? A web page you visit could send requests to that port, but it cannot
+read your files, so it cannot know the token. A request is one line of JSON:
 
 ```json
 {"id": 7, "tool": "place", "args": {"kind": "prefab", "name": "small-fountain", "position": [0, 0, 18]}, "token": "9f2c..."}
 ```
 
 **The MCP server** (`crates/mcp`) is the assistant's side: a small program the assistant starts,
-which reads `remote.json`, starts the editor if none is listening, and passes each tool call on.
-The tools run under the same lock as your clicks: you see them happen, and Ctrl+Z undoes them.
-[mcp.md](mcp.md) tells what an assistant can do with it.
+which passes each tool call on. The tools run under the same lock as your clicks, so you see them
+happen and Ctrl+Z undoes them ([mcp.md](mcp.md): what an assistant can do;
+[25](#25-the-remote-control-and-the-mcp-server): the protocol).
 
 ## 9. From your disc to the game
 
 Follow the industrial zone, `ctyinda`, from the disc to the game:
 
-1. **On the disc**, it is `CIA.DGO`, a file of the `DGO` folder of your Jak 3, which OpenGOAL
-   extracted into its installation (`iso_data/jak3/`). Nothing of the game is in this repository:
+1. **On the disc**, it is `CIA.DGO`, a file of the `DGO` folder of your Jak 3. OpenGOAL extracted
+   it into its installation (`iso_data/jak3/`). Nothing of the game is in this repository:
    everything comes from your copy.
-2. **The extraction** (File > Extract game assets): OpenGOAL's own extractor reads the DGO and
-   writes what its game draws (`ctyinda.fr3`), its objects and its models; the editor writes from
-   them into your library `jak3/ctyinda/decor/ctyinda-background.glb` (the shell, the decor, the
+2. **The extraction** (File > Extract game assets). OpenGOAL's own extractor reads the DGO and
+   writes what its game draws (`ctyinda.fr3`), its objects and its models. From them, the editor
+   writes into your library `jak3/ctyinda/decor/ctyinda-background.glb` (the shell, the decor, the
    collision and the actors, each piece with its 8 palettes), `jak3/ctyinda/models/` (the actors'
-   models) and `jak3/ctyinda/level.json` (what the folder holds). The whole game, 272 level files,
-   takes a few minutes and 3.9 GB ([20](#20-the-extraction)).
+   models) and `jak3/ctyinda/level.json` (what the folder holds). The whole game, 272 levels, takes
+   about half a minute on an SSD ([20](#20-the-extraction) has the measures).
 3. **What the disc does not say plainly** is in `data/`: which kinds of actors are creatures, what
-   settings each object's code reads, the order of the story's tasks. Python scripts of `tools/`
-   read it from OpenGOAL's decompiled code. It is how the inspector knows that a door can stay
+   settings each object's code reads, the order of the story's tasks. Python scripts in `tools/`
+   read it from OpenGOAL's decompiled code. That is how the inspector knows that a door can stay
    locked until a task of the story is done.
 4. **The export** (Level > Export for the game) writes into `exports/<your project>/` the files
-   OpenGOAL's level builder reads: the decor in the game's units (4096 per meter), the level's
-   description, the code of the behaviors you set, the nav meshes, and a README with the lines to
-   add to a jak-project. You copy them there and build: the level is then in the game.
+   OpenGOAL's level builder reads: the decor in the game's units, the level's description, the code
+   of the behaviors you set, the nav meshes, and a README with the lines to add to a jak-project.
+   You copy them there and build, and the level is in the game.
 
-The export also translates what the game cannot take as it is. An example: Jak's collision. Around
-Jak, the game keeps the collision of at most 461 triangles; the decor you see is far denser. So the
-game's own collision is kept where the level's decor is untouched, and a piece you placed gets a
-simpler collision made from its shape ([24](#24-the-export-for-the-game)).
+The export also translates what the game cannot take as it is. Take Jak's collision: around Jak,
+the game keeps the collision of at most 461 triangles, and the decor you see is far denser. So the
+export keeps the game's own collision where the level's decor is untouched, and gives a piece you
+placed a simpler collision made from its shape ([24](#24-the-export-for-the-game)).
 
-### One game today, others planned
+### The game a level is made for
 
-The editor edits Jak 3, and is made so that Jak and Daxter and Jak II can follow. What depends on
-the game, and where it lives:
+A level is made for one game (`LevelSettings::game`: `"jak1"`, `"jak2"`, `""` for Jak 3, which the
+projects of before the choice are), chosen at the start (`ui/components/windows/GameChoiceWindow.svelte`),
+by File > New level (`new_level {game}`) or the Game menu (`set_game`, undoable). The last choice is
+`Prefs::game`, the game of the levels opened or made next. Whatever the game, the editor builds with
+the levels of all three as Jak 3 draws them; the export and the try follow the level's game. What
+depends on the game, and where it lives:
 
 | What | Where | Today |
 |---|---|---|
-| Reading the levels | OpenGOAL's extractor, then `crates/core/src/io/extraction/` | Jak 3, and Jak II for its decor |
-| The extracted levels | `library/<game>/` | `jak3/`, `jak2/` |
-| What the editor knows of a game | `data/<game>/` | `data/jak3/` (objects, particles, story, prefabs, animated texture slots), `data/jak2/` (creatures, prefabs, animated texture slots) |
-| The game rendering | `crates/core/src/game/`, `ui/render/game_view.ts` | Jak 3's background shader and its hours and weathers |
-| The export | `crates/core/src/io/game_export/` | Jak 3's files: `goal_src/jak3/`, `custom_assets/jak3/` |
-| The interface | `ui/lib/games.ts` | Jak 3 `ready`; the others in the Game menu, marked *Work in progress* |
+| Reading the levels | OpenGOAL's extractor, then `crates/core/src/io/extraction/` | the three games; a level of Jak II or Jak 1 made decor of Jak 3 when it comes into a document (`levels.rs`: `make_game_level`: its textures renamed apart, Jak 1's collision converted) |
+| The extracted levels | `library/<game>/` | `jak3/`, `jak2/`, `jak1/` |
+| What the editor knows of a game | `data/<game>/` | `data/jak3/` (objects, story, particles and their sprite pages, animated texture slots, what a zone can play, the levels' zones), `data/jak2/` (creatures, animated texture slots, continue points), `data/jak1/` (continue points) |
+| The game rendering | `crates/core/src/game/`, `ui/render/game_view.ts` | Jak 3's background shader and its hours and weathers; Jak 1's palettes made Jak 3's when its levels come in (`scene/jak1_light.rs`) |
+| The export | `crates/core/src/io/game_export/` | Jak 3's files: `goal_src/jak3/`, `custom_assets/jak3/`, everything; Jak 1's and Jak II's (`other_games.rs`): decor, collision, continue points ([24](#24-the-export-for-the-game)) |
+| The try in the game | `crates/core/src/editor/game_test.rs` | the level's game, in its installation |
+| The interface | `ui/lib/games.ts` | the three `ready` |
 
-Making a game editable fills each line for it: its extraction, its data, its rendering (Jak and
-Daxter's background renderer is not Jak 3's), its export (what its level builder reads), then
-`ready: true` in `ui/lib/games.ts`, which lets the Game menu choose it.
+The objects of the catalog, their behaviors, the zones and the nav meshes are Jak 3's (its data, its
+code): bringing them to another game means that game's data in `data/<game>/` and its code in the
+export.
 
 ## 10. Build it yourself, and test it
 
-To build it yourself (to work on it, or a version not released yet), you need:
+You build the editor yourself to work on it, or to use a version not released yet. You need:
 
 - [Rust](https://rustup.rs), stable (1.89 or later). On Windows, rustup offers to install the
-  Visual Studio C++ build tools Rust links with: accept.
-- [Node.js](https://nodejs.org) 22. Yarn, the interface's package manager, comes through `npx`:
-  nothing more to install.
+  Visual Studio C++ build tools that Rust links with: accept.
+- [Node.js](https://nodejs.org) 22. Yarn, the interface's package manager, comes through `npx`, so
+  there is nothing more to install.
+- Git. On Windows, with [Scoop](https://scoop.sh) in a PowerShell window:
+  `scoop install git python`; or `winget`'s `Git.Git`.
 - On Linux, the system packages of a Tauri application:
   [Tauri's prerequisites](https://v2.tauri.app/start/prerequisites/) (webkit2gtk 4.1 and others).
 
-On **Windows**, step by step:
+Then, step by step:
 
-1. Install the tools once: Rust with [rustup](https://rustup.rs), Node.js 22, and Git (with
-   [Scoop](https://scoop.sh) in a PowerShell window `scoop install git python`, or `winget`'s
-   `Git.Git`).
-2. Get this repository (`git clone ...`, or the ZIP of the repository's page) and open a terminal
-   in its folder. For an AI agent working on the editor, also `git submodule update --init` (the
-   knowledge base and the editor's skills, in `.agents/skills/`), then `npx yarn skills:link`
-   (Claude Code's links to them, in `.claude/skills/`).
-3. Build the editor and start it (the first time takes a few minutes).
+1. Get this repository (`git clone ...`, or the ZIP from the repository's page) and open a terminal
+   in its folder.
+2. For an AI agent working on the editor, also run `git submodule update --init` (the knowledge base
+   and the editor's skills, in `.agents/skills/`), then `npx yarn skills:link` (Claude Code's links
+   to them, in `.claude/skills/`).
+3. Build the editor and start it. The first time takes a few minutes.
 
 ```bash
 npx yarn install     # the interface's packages, once
 npx yarn tauri dev   # build the editor and start it
 ```
 
-`npx yarn tauri dev` is for working on the editor (the interface reloads when its files change).
-To make the program itself and its installers:
+`npx yarn tauri dev` is for working on the editor: the interface reloads when its files change. To
+make the program itself and its installers:
 
 ```bash
 npx yarn tauri build
 ```
 
-It writes `target/release/jak-level-editor.exe` (`jak-level-editor` on Linux): next time,
-double-click it. The installers are in `target/release/bundle/` (`.msi`, `.deb`, `.AppImage`).
-The levels are read from a game installed with OpenGOAL ([The extraction](#20-the-extraction)).
+It writes `target/release/jak-level-editor.exe` (`jak-level-editor` on Linux); next time, just
+double-click it. The installers are in `target/release/bundle/` (`.msi`, `.deb`, `.AppImage`). The
+levels are read from a game installed with OpenGOAL ([The extraction](#20-the-extraction)).
 
 The tests:
 
@@ -476,27 +459,27 @@ cargo fmt --all --check                                      # the Rust code's f
 npx yarn check-format                                        # the interface's formatting (npx yarn format fixes it)
 ```
 
-The engine's tests need no game data (those that read the extracted levels skip themselves when
-`library/jak3/library.json` is missing) and check, among others: the scene, glTF round trips,
-prefabs and groups, the export for the game, the translations, the game view, the weathers, the terrain brush, the nav meshes.
-
-GitHub runs the same checks at every push: [workflows.md](workflows.md).
+The engine's tests need no game data: those that read the extracted levels skip themselves when
+`library/jak3/library.json` is missing. They check, among others, the scene, glTF round trips,
+prefabs and groups, the export for the game, the translations, the game view, the weathers, the
+terrain brush and the nav meshes. GitHub runs the same checks at every push
+([workflows.md](workflows.md)).
 
 ### Your first change
 
 Say you want the menu entry *Export for the game...* to read *Export to OpenGOAL...*:
 
-1. Find the text: it is in `lang/en.json`, under the key `menu.file.export_game`
+1. Find the text. It is in `lang/en.json`, under the key `menu.file.export_game`
    (`git grep "Export for the game" lang/` finds it).
 2. Change it there, and its French under the same key in `lang/fr.json`.
-3. `npx yarn tauri dev`: the editor starts with the new text. No code changed:
+3. Run `npx yarn tauri dev`: the editor starts with the new text. No code changed, because
    `ui/components/frame/MenuBar.svelte` asks for `t("menu.file.export_game")`, whatever it says.
 4. Run the checks above, then commit.
 
-A change of the engine goes the same way. Find the call: `crates/core/src/editor/api.rs` lists them
-all, and `"transform_nodes" =>` leads to `Editor::transform_nodes`. Change it, add or adjust a test
-next to it (the files `tests.rs`, or `crates/core/tests/`), then `cargo test -p
-jak-level-editor-core`.
+A change of the engine goes the same way. Find the call in `crates/core/src/editor/api.rs`, which
+lists them all: `"transform_nodes" =>` leads to `Editor::transform_nodes`. Change it, add or adjust
+a test next to it (the `tests.rs` files, or `crates/core/tests/`), then run
+`cargo test -p jak-level-editor-core`.
 
 # Part 2, the technical reference
 
@@ -510,15 +493,20 @@ crates/
   core/                           jak-level-editor-core (lib jle_core): the engine, no Tauri
     src/math.rs                   vectors, quaternions, matrices, boxes, rays
     src/history.rs, log.rs,       the undo history, the log, the translations (printf arguments),
-      i18n.rs, prefs.rs           the preferences
+      i18n.rs, prefs.rs, host.rs  the preferences, what the host gives (16)
     src/scene/                    the document: nodes, meshes, materials, the BVH and picking, the
                                   ground, the terrain, topology, shapes, the story, assemblies, the
-                                  light of what is placed (relight), particles, skeletons, a level's
-                                  style
-    src/io/                       glTF, the library and its index, the catalog, prefabs and the
-                                  game's prefab recipes, the game's data, the texture palette,
-                                  behaviors, the export for the game and its nav meshes, Jak II's
-                                  structures, the user's own models (user_models.rs: Blender's)
+                                  light of what is placed and its brightness (relight), Jak 1's
+                                  palettes made Jak 3's (jak1_light), particles, skeletons, a
+                                  level's style
+    src/io/                       glTF, the library and its index, the catalog, prefabs (the
+                                  user's, the game's, custom ones) and their recipes (recipes.rs),
+                                  the game's data, the texture palette, behaviors of objects and of
+                                  decor, zones (zones.rs), the export for the game and its nav
+                                  meshes, Jak 1's props as actors (prop_actors.rs), the games'
+                                  sounds (voices.rs, sound_banks.rs; Jak 1's and Jak II's:
+                                  game_audio.rs, music_render.rs), Jak II's structures, the user's
+                                  own models (user_models.rs: Blender's)
     src/game/                     the game view's chunks (view.rs), the game's mood: hour, weather,
                                   fog, lights (mood.rs)
     src/navmesh.rs, navmesh/      nav mesh generation (rerecast, a Rust port of Recast; recast.rs:
@@ -526,14 +514,14 @@ crates/
                                   decor shown, a game level's collision of ground mode instead of
                                   its decor (navmesh_surfaces)
     src/editor/                   the application without its interface: the Editor (mod.rs), the
-                                  dispatch of `call` (api.rs), get_state (state.rs), levels,
-                                  project, selection, groups, placement, the tools (terrain_tool,
-                                  topology_tool, collision_tool, preview), structures (a level's building kit and
-                                  its houses), arrange (arrange, repeat, the history, the gameplay
-                                  markers), inspector, panels, catalog, thumbnails,
-                                  export, extraction, effects, ocean, surfaces, behaviors, the
-                                  jle:// encoders (protocol.rs), the remote control and its tools
-                                  (remote.rs, remote_tools/)
+                                  dispatch of `call` (api.rs), get_state (state.rs), the tools (12),
+                                  levels, projects and their linked levels (project.rs,
+                                  assembly.rs), selection, inspector, panels, catalog, thumbnails
+                                  and sounds (thumbs.rs), extraction, effects, ocean, surfaces,
+                                  behaviors, the jle:// encoders (protocol.rs), the remote control
+                                  and its tools (remote.rs, remote_tools/)
+    src/bin/prefab-recipes.rs     the prefabs' recipes written and checked on the author's machine
+                                  (21)
     tests/                        tests of the whole engine
   tauri-plugin/                   tauri-plugin-jak-level-editor: the engine inside a Tauri app (its
                                   command, its events, the jle:// protocol, the remote control, the
@@ -541,50 +529,122 @@ crates/
   mcp/                            jak-level-editor-mcp: the MCP server (stdio) for AI assistants
 ui/                               the interface module: <LevelEditor/> and everything under it
   LevelEditor.svelte              the root component the app mounts
-  lib/                            rpc.ts (calls to the engine, jleUrl), engine.svelte.ts (its state
-                                  and events), i18n.ts, actions, shortcuts, windows
+  lib/                            rpc.ts (calls to the engine, jleUrl), api.ts (the calls' names),
+                                  engine.svelte.ts (its state and events), i18n.ts, actions,
+                                  shortcuts, windows, games.ts (the games), game_test (F5)
   render/                         the WebGL2 viewport: renderer, camera and controls, the game view,
-                                  the sky, particles, the gizmo, labels, overlays, the tools (select,
-                                  place, terrain, topology, preview), the panels' pictures; dev/: the
-                                  viewport alone on a mock engine (http://localhost:3001/ui/render/dev/
-                                  with `npx vite`)
-  components/                     frame/ (title bar, menus, toolbar, story bar), panels/, inspector/,
-                                  windows/, guide/, common/
+                                  the sky, particles, the gizmo, labels, overlays (routes, nav
+                                  meshes, the game's regions, coordinates), the tools (select,
+                                  place, terrain, topology, collision, build, stretch, eraser,
+                                  preview), the panels' pictures; dev/: the viewport alone on a mock
+                                  engine (http://localhost:3001/ui/render/dev/ with `npx vite`)
+  components/                     frame/ (menus, toolbar, story bar), panels/ (the left panel's
+                                  tabs: Levels, Terrain, Prefabs, Catalog, Gameplay, Zones,
+                                  Nav-mesh), inspector/, windows/, guide/, common/
 src/, index.html, package.json    the standalone app's frontend (mounts ui/LevelEditor.svelte), its
                                   fonts
 src-tauri/                        the standalone app (binary jak-level-editor): Tauri + the plugin,
                                   tauri.conf.json, its capability, its icons (from app-icon.svg)
-data/, lang/                      the game's tables, the interface's texts (en, fr)
-tools/                            Python: data/ made again from the game's code, the documentation's
-                                  pictures
-docs/                             this documentation: user-guide.md, mcp.md, architecture.md (this
-                                  page), workflows.md, captures/ (the pictures)
 third-party/                      where the third-party code is, and its licenses
-.agents/skills/                   the knowledge base for AI agents (submodule opengoal-modding-kb):
-                                  the editor's skills in jak-level-editor-skills/; .claude/skills/
-                                  holds links to them (npx yarn skills:link), never committed
+.claude/skills/                   links to .agents/skills/ (npx yarn skills:link), never committed
 .mcp.json                         the MCP server, for Claude Code started in this folder
 .github/workflows/                lint.yaml, build.yaml, release.yaml (workflows.md)
 ```
 
-The editor is all Rust and TypeScript: OpenGOAL's programs (its extractor, its compiler, its game)
-are the installation's, run as they are ([20](#20-the-extraction), [24](#the-try-in-the-game-f5)).
+`data/`, `lang/`, `tools/`, `docs/` and `.agents/skills/` are in the map of
+[3](#3-the-map-of-the-repository). The editor is all Rust and TypeScript: OpenGOAL's programs (its
+extractor, its compiler, its game) are the installation's, run as they are
+([20](#20-the-extraction), [24](#the-try-in-the-game-f5)).
 
 ## 12. Who does what
 
-- **The engine (Rust, `jle_core`)** owns the document and everything computed from it: nodes,
-  meshes, materials, textures, history, selection, tools, picking (BVH ray casts), the catalog,
-  prefabs, levels, story, nav meshes, export, extraction, the remote tools of the MCP
-  server. It never draws. It is tested with `cargo test -p jak-level-editor-core`.
-- **The interface (Svelte + TypeScript)** shows the engine's state and sends the user's actions.
-  Its viewport draws with WebGL2 what the engine gives it (the meshes, their world matrices, the
-  materials and textures, the game's palettes), and handles the mouse: the camera, the gizmo,
-  the box, the previews while a button is held. What it decides goes to the engine as one call
-  (a move: the matrices at the end of the drag, one undo step).
+The engine (`jle_core`) owns the document and everything computed from it ([1](#1-the-editor-in-one-example)).
+Each of its tools is a file of `crates/core/src/editor/`:
+
+| File | What it does |
+|---|---|
+| `placement.rs` | the Place tool: what is placed (a prefab, an object of the catalog, a model, a decor part of a level, a shape), where it goes, lit like the level around it; the prefabs made of the selection |
+| `variant.rs` | a game prefab placed as a variant: its stains, vines, awnings, signs and lamps left out (one in five), moved along their wall, resized and turned a little; its roof plates and beams turned a few degrees; the whole mirrored if asked. Variant 0 is the building as the game made it |
+| `terrain_tool.rs` | the terrain brush (the Terrain tab's Ground, the MCP's `terrain`): a ground of one texture of a level's ground (`floor_texture`), laid under a square with the level's relief, raised, dug, smoothed, flattened or erased, shown see-through until the button is let go; hills generated of that ground; upright walls raised from it (`wall`, `unwall`: the MCP's); drawn by `ui/render/terrain_tool.svelte.ts` |
+| `ground_details.rs` | the grounds the brush offers for a level (`terrain_ground`: its floor's texture and its other ground textures, each a ground of its own); the details older documents' brush strewed (`og_ground_detail`), kept on their ground when it is raised, dug or flattened, taken away with it when it is erased. The details are prefabs now (`tools/level_prefabs/recipes_details.py`) |
+| `topology_tool.rs` (with `scene/topology.rs`) | the points or the faces of one mesh, picked and moved, turned or scaled with the gizmo to fit a piece to the level. It makes no new faces: that is Blender's job ([27](#27-the-blender-add-on-and-the-editor)) |
+| `collision_tool.rs` | the levels' collision face by face, drawn by `ui/render/collision_tool.svelte.ts` from the triangles `collision_overlay` answers |
+| `structures.rs` | the structures in a level's style: its building kit read from its decor, walls, floors and houses planned from it and made again when resized, prefab sets |
+| `ramparts.rs` | ramparts: a zone's kit of custom prefabs (corner, wall, gate, tower) placed along a path of corners, made again when it grows or when a bay becomes a gate |
+| `build_tool.rs` | the Build tool (the Terrain tab's Walls and Door, a kit piece of the Prefabs tab): walls and raised walkways drawn with the mouse from a zone's kit (a press, a drag turning at right angles where the mouse turns aside, a release), a gate or a watchtower in place of a rampart's wall or corner, floor and ceiling tiles, stairs; drawn see-through by `ui/render/build_tool.svelte.ts` |
+| `stairs.rs` | stairs that grow (structure kind `stairs`): a flight of the game (`K_GAME_STAIRS`: the slums' road stairs, Spargus' stadium steps, the arena stands' stairs, the temple's steps) or a kit's stairs, repeated up its slope and side by side, a block of its stone under each flight but the first, made again with more or fewer flights when resized (each scaled by a third at most) |
+| `stretch.rs` | the stretch handles of any element in the Scale mode (R): a structure, a floor of a kit's tiles, a box made in the editor (a zone), else its box in its own frame (scaled along a side); `stretch_handles` says where they are and how far they go, `stretch` builds it again (or scales it) at the size a handle was dragged to, its other side kept; drawn and dragged by `ui/render/stretch_tool.svelte.ts` |
+| `regions.rs` | the game's regions of the document's levels (`level_regions`: spheres, faces, volumes, what their scripts do), one made a zone of the editor's (`region_to_zone`), the game's own then left out of the export of the level replaced (`LevelSettings::regions_replaced`); any left out or put back (`set_region_left_out`, one undo step) |
+| `eraser.rs` | the eraser: what a click takes away (`erase_target`: a group whole, a ground detail of an older document alone, never the locked ground) and the erasing, one undo step; `ui/render/eraser_tool.svelte.ts` outlines it red |
+| `arrange.rs` | arranging, repeating, the history list, the gameplay markers (start, checkpoints, creatures' spawn points, death zones), zones and water placed (their look: `water_material`), the routes of moving objects |
+| `groups.rs` | groups: elements kept together under a name (`og_group`) |
+| `preview.rs` | the inspector's preview of an object's animation or effect |
+| `export.rs`, `game_test.rs` | the export for the game, the try in the game ([24](#24-the-export-for-the-game)) |
+
+The other files of `editor/` serve the panels and the document: `levels.rs` (the levels opened and
+added; Jak II's and Jak 1's made decor of Jak 3, `make_game_level`), `project.rs` and `assembly.rs` (projects,
+[21](#21-files)), `selection.rs`, `inspector.rs` (its edits, the light slider: `set_brightness`),
+`behaviors.rs` and `surfaces.rs` (the inspector's sections), `catalog.rs` (the panels' lists, the
+recipes baked), `thumbs.rs` (the panels' pictures, the sounds heard), `extract.rs`, `ocean.rs`,
+`pick_calls.rs`, `state.rs`.
+
+**Structures that grow** (`structures.rs`). A structure is one group of pieces: the level's parts,
+and shapes in its textures. Its anchor keeps how it was made in its extras (`og_structure`: kind,
+level, size, look). When its size changes (its orange arrows in the view, `set_structure`, or the scale
+gizmo let go on it), the engine plans it again (`plan_wall`, `plan_floor`, `plan_house`) and
+replaces its pieces, in one undo step. The plans draw the details of each bay and cell from its
+number (`draw(seed, bay, ...)`), so a longer wall keeps the bays it had. The game's parts keep their
+level's light (`og_keep_light`). The anchor survives a prefab, so a placed structure prefab still
+grows. Its boxes are placed in segments (`box_segments`) no longer than 24 m across, 12 m high or
+six times their middle size, because the game's level builder cannot split a collision fragment
+much longer than it is thick.
+
+A **rampart** (`ramparts.rs`) is a structure of kind `rampart` made of prefabs rather than parts:
+the custom `prefab-<zone>-kit-*` files, whose metadata carry their module (`[U, T, L, H]`: the step
+between corners, the corner's width, the wall's length, the height). `plan_rampart` places a corner
+every U and a wall (or the gate) at U/2 after it, along x or round an enclosure, and swaps the
+corners listed in `towers` for the tower. Each placed root is tagged `og_rampart {piece, index}`,
+so a click on one tells the inspector which wall or corner it is. A corner prefab whose metadata
+say `"turn": "bisect"` (the port's buttresses) stands on the bisector where the path turns; a gate
+prefab's `objects` (`[type, x, y, z, yaw]`: an airlock's doors) are placed with each gate as actors
+of the catalog, their models loaded at once, in the rampart's group. The anchor also keeps its own
+matrix relative to the rampart's frame (`og_rampart.anchor`): a prefab's root carries its node's
+offset and turn, and the frame is found again from it when the rampart grows.
+
+A rampart's `path` holds the corners clicked, in its frame; without one, its `size` gives a line or
+an enclosure. A side of the path whole modules long gets corners every U; a side that ends on
+another corner (a join) has its bays a little shorter, so its walls overlap the corners rather than
+leave a gap. `bare` lists the corners that another rampart's corner stands on (no piece of their
+own). The **Build tool** (`build_tool.rs`) keeps where the button went down (`build_press`), plans
+what the cursor would build at each move (`build_hover`: the pieces' meshes and matrices, drawn
+see-through) and builds it when the button is let go (`build_release`): a new rampart, a rampart
+made longer from one of its ends (`extend_rampart`: its path turned round first when it grows from
+its start, its gates and towers renumbered), a rampart made again with a gate or a watchtower, or
+prefabs placed in one group tagged `og_build` (floors, ceilings, stairs), each with the matrix it
+was placed at (`og_build.at`): a floor's tiles know their cell, so its stretch handles add or take
+away whole rows.
+
+**Stretch handles** (`stretch.rs`). Each handle is a side of the structure's box in its frame (an
+axis, a side) or, on a rampart drawn corner by corner, one of its ends; it carries the size it
+changes, its step (0.5 m, a module, a tile, a storey) and its bounds. The view projects the mouse's
+ray onto the handle's line, snaps the size and shows the structure scaled from its other side
+(`store.setPreview`) with its box; on release, `stretch` makes it again (`set_structure`'s
+rebuilds) with its frame moved by half the growth, so the other side stays. A rampart's gates,
+watchtowers and bare corners are found again by where they stand in the world, whatever their new
+numbers.
+
+**A level's building kit** (`building_kit`) sorts the parts of its decor by role, from their names
+(`role_of`: windows, doors, pillars, pipes, beams, relief, roof plates). A kit with no part named as
+relief takes instead the level's most used flat solid pieces hung on its walls: not glowing nor
+see-through (the nav meshes' rule), and no lamp, sign, window or prop (`K_NOT_RELIEF`). A level of
+Jak II is named `jak2/<level>` (`kit_background`). `plan_wall` puts the kit's relief on each floor
+of each bay: a panel of 2.5 m or more is laid in a grid of up to 3 x 3 when it fits several times,
+so a taller wall gets more modules, not larger ones. A kit without relief gets raised panels.
 
 ## 13. The engine's API
 
-One Tauri command carries every call, so that the API is the engine's, testable without Tauri:
+One Tauri command carries every call, so the API belongs to the engine and can be tested without
+Tauri:
 
 ```ts
 invoke("plugin:jak-level-editor|call", { name: "open_level", args: { name: "ctyinda" } })
@@ -597,24 +657,23 @@ impl Editor {
 }
 ```
 
-`call` dispatches on `name` (snake_case, the names of the C++ editor's functions). Errors
-are translation keys with their arguments when the interface shows them (`"levels.no_library"`), or
-English text. `get_state` answers what the interface shows besides the scene (the document, the
-selection, the tool, the history's labels, the jobs, the log's last lines, the view's settings).
+`call` dispatches on `name`. The names are snake_case, the names of the C++ editor's functions. An
+error is a translation key with its arguments when the interface shows it (`"levels.no_library"`),
+else English text. `get_state` answers what the interface shows besides the scene: the document,
+the selection, the tool, the history's labels, the jobs, the log's last lines, the view's settings.
 
-The engine tells the interface something changed with **one event**, `jle:changed`, whose
-payload says what (`{"revision": 12, "scene": true, "selection": true, "state": true}`; also
-`document`, `materials`, `textures`, `gameview`): `call` compares the engine before and after
-(the history's revision, the scene, the selection, the state the interface shows) and emits it
-once, the queries (`get_state`, `node`, `pick`...) never. Besides it,
-`jle:log` (a line of the log), `jle:progress` (a job) and `jle:request` (the engine needs the
-interface: a capture of the view for the MCP server, a camera move; the interface answers with
-`call("frontend_reply", {id, ...})`).
+After a call, `call` compares the engine before and after (the history's revision, the scene, the
+selection, the state the interface shows) and emits `jle:changed` once, saying what changed:
+`{"revision": 12, "scene": true, "selection": true, "state": true}`, plus `document`, `materials`,
+`textures` and `gameview`. Queries (`get_state`, `node`, `pick`...) never emit it. The other events
+are in [6](#6-how-the-two-talk). When the engine sends `jle:request` (a capture of the view for the
+MCP server, a camera move), the interface answers with `call("frontend_reply", {id, ...})`.
 
 ## 14. The `jle://` protocol (binary data for the viewport)
 
-The plugin serves the viewport's data on a URI scheme (`jle://localhost/<path>` on Linux/macOS,
-`http://jle.localhost/<path>` on Windows; `ui/lib/rpc.ts` has `jleUrl(path)`). Little-endian.
+The plugin serves the viewport's data on a URI scheme of its own: `jle://localhost/<path>` on Linux
+and macOS, `https://jle.localhost/<path>` on Windows (WebView2 serves custom protocols that way).
+`ui/lib/rpc.ts` builds the address with `jleUrl(path)`. Numbers are little-endian.
 
 | Path | Answer |
 |---|---|
@@ -626,6 +685,8 @@ The plugin serves the viewport's data on a URI scheme (`jle://localhost/<path>` 
 | `preview/<kind>?...` | what a thumbnail draws: a mesh with its own materials and textures (`JLEP`) |
 | `palette?game=&background=&name=` | the image of a texture of the games, as `texture/<index>` |
 | `asset?path=` | a file of the library (a model's .glb for a preview, a sprite) |
+| `voice?name=` | a WAV: a voice line or a music of Jak 3, read from the game installed (`io/voices.rs`); a music of Jak 1 or Jak II played a minute (`io/game_audio.rs`) |
+| `sound?name=` | a WAV: an ambient loop, one turn of its sample, from the sound banks of the game installed (`io/sound_banks.rs`; Jak 1's and Jak II's: `io/game_audio.rs`) |
 
 `scene` (format `JLES` 1): `u32 magic "JLES"`, `u32 version`, `u32 full (1) or delta (0)`,
 `u32 count`, then per node `u32 id, u32 parent, u8 kind, u8 flags, u16 reserved, u32 mesh uid
@@ -645,15 +706,16 @@ cutoff, double_sided, translucent, water}`.
 
 ### The panels' pictures
 
-The catalog's and the prefabs' pictures are drawn by the interface (`ui/render/thumbnails.ts`, 128
-pixels, the C++ framing: a 3/4 view) in a WebGL2 context of its own, from `preview/<kind>`:
-`model?path=` (a model or a prefab of the library), `part?path=<a level's background>&node=<the node
-whose mesh it is>`, `level?path=<a level's background>` (all of it, from above, its textures
-shrunk), `icon?etype=&family=` (an object of the game without a model) or `shape?preset=`. The
-effects are drawn from the game's particles (`particle_thumb.ts`). A picture drawn is kept with
-`call("thumb_store", {name, png})` (base64), `name` being the FNV-1a 64 of its key in hexadecimal
-(`m:<path>@<stamp>`, `p:<path>#<node>@<stamp>`, `b:<path>@<stamp>` a level,
-`i1:<etype>#<family>`, `e2:<group>@0`, `s:<preset>`), and asked first as `thumb/<name>`.
+The interface draws the pictures of the catalog and the prefabs itself (`ui/render/thumbnails.ts`:
+128 pixels, a 3/4 view framed as the C++ editor framed them), in a WebGL2 context of its own. It
+reads what to draw from `preview/<kind>`: `model?path=` (a model or a prefab of the library),
+`part?path=<a level's background>&node=<the node whose mesh it is>`,
+`level?path=<a level's background>` (all of it, from above, its textures shrunk),
+`icon?etype=&family=` (an object of the game without a model) or `shape?preset=`. The effects are drawn from the game's particles
+(`particle_thumb.ts`). A picture drawn is kept with
+`call("thumb_store", {name, png})` (base64), and asked first as `thumb/<name>` next time. `name` is
+the FNV-1a 64 of its key in hexadecimal: `m:<path>@<stamp>`, `p:<path>#<node>@<stamp>`,
+`b:<path>@<stamp>` (a level), `i1:<etype>#<family>`, `e2:<group>@0`, `s:<preset>`.
 
 `preview/<kind>` (format `JLEP` 1): `u32 magic "JLEP"`, `u32 version`, `u32 json bytes`, the JSON
 (padded with spaces to 4 bytes: `{materials, textures: [{version}], bounds: {lo, hi}, draws:
@@ -662,16 +724,16 @@ effects are drawn from the game's particles (`particle_thumb.ts`). A picture dra
 materials indexing the package's), `u32 textures`, then each texture as `texture/<index>`: `u32
 width, u32 height`, RGBA bytes.
 
-`palette?...` waits while the engine reads the texture (a level's file once for all the textures
-asked of it); 404 when that level has no such texture.
+`palette?...` waits while the engine reads the texture (it reads a level's file once for all the
+textures asked of it), and answers 404 when that level has no such texture.
 
 ### Game view
 
 View > Game rendering (G) draws the decor as the game does (`ui/render/game_view.ts`, the game's
-TFragment shader): in chunks, the pieces sharing a palette (a tree of an extracted level, or the
-new geometry) in a cell of 128 m, made by `jle_core::game::view::GameViewChunks` from the document
-and made again only where an edit touched them. The mood (the palettes' weights, the fog, the sky)
-comes from the call `game_mood`.
+TFragment shader). The decor comes in chunks: the pieces sharing a palette (a tree of an extracted
+level, or the new geometry) in a cell of 128 m. `jle_core::game::view::GameViewChunks` makes them
+from the document, and makes them again only where an edit touched them. The mood (the palettes'
+weights, the fog, the sky) comes from the call `game_mood`.
 
 | Path | Answer |
 |---|---|
@@ -698,119 +760,90 @@ palette), `u16 0`; then `u32 idx[indices]`. The normal tree's draws come first.
 
 ## 15. Threads
 
-The plugin keeps the engine in an `Arc<Mutex<Editor>>`. Long work (a level read, the catalog's
-index, the game's prefabs, a nav mesh, an export, the extraction) runs on a worker thread that
-holds what it reads (`Arc`s of the library) and applies its result under the lock when done, then
-emits `jle:progress` while it goes and `jle:changed` when done (`Editor::run_job`). The remote
-control (MCP, `crates/core/src/editor/remote.rs`) runs its tools under the same lock: what an
-assistant does shows at once and can be undone; a tool that waits (a level loading, a job, a
-picture of the view) is asked again every few milliseconds, the lock let go in between. A timer of
-the plugin calls `Editor::tick` every 50 ms (the game view's hour passing, a storm's lightning).
-
-The remote control listens on `127.0.0.1` only while the user lets an assistant control the editor
-(the preference `remote_control`, File > Settings: `remote_state`, `set_remote_control {on}`) or for
-the session the MCP server started the editor for (`--remote-port <port>`); its port is 47821 by
-default. When it starts listening it writes `remote.json` (`{"port", "token"}`, a random token of
-128 bits) into the preferences' folder, and deletes it when it stops. Every request carries that
-token (`{"id", "tool", "args", "token"}`): one without it, or with another, is answered "refused"
-and its connection closed, and a line that is not a JSON object (a web page's HTTP request sent to
-the port) closes the connection unanswered. The MCP server reads the token from that file
-(`$JLE_PREFS_DIR`, else the editor's preferences' folder).
+The plugin keeps the engine in an `Arc<Mutex<Editor>>`, one lock around the whole editor
+([8](#8-long-work-and-the-assistants-remote-control) explains why, and the 50 ms clock). The jobs
+of `Editor::run_job` are a level read (opened or added), a nav mesh, an export, a try in the game
+and the land that hides the ocean. Each holds what it reads (`Arc`s of the library), emits
+`jle:progress` as it goes, applies its result under the lock, then emits `jle:changed`. The
+extraction, the library's index and the prefabs baked from their recipes run on threads of their
+own; the clock (`Editor::tick`) polls the last two (`poll_library_work`). The remote control's tools
+run under the same lock: one that waits (a level loading, a job, a picture of the view) is asked
+again every few milliseconds, the lock let go in between.
 
 ## 16. What the host gives the editor
 
 The application that hosts the editor (`src-tauri/`, the app) gives it a `Host`
-(`crates/core/src/host.rs`, `tauri_plugin_jak_level_editor::Builder::host`); an application
-starting the app fills the same fields with the command line's `--default-library` and
-`--game-install` ([19](#19-command-line)), as the OpenGOAL Launcher does. The editor never asks who
-gave them: it uses what it is given and hides what it is not. It installs no game of its own: the
-levels are extracted from the game installed, a level is tried in it or exported, the export's
-README and the guide's tutorial "Add your level to the game by hand" telling how to add it to the
-game.
+(`crates/core/src/host.rs`, passed with `tauri_plugin_jak_level_editor::Builder::host`) with two
+fields: `default_library`, where the library goes until the user chooses one, and `game_installs`,
+the games installed, by game (`jak3`: the launcher's installation folder). An application that
+starts the app, as the OpenGOAL Launcher does, fills them with the command line's
+`--default-library` and `--game-install` ([19](#19-command-line)); the table of
+[7](#7-on-its-own-or-from-the-opengoal-launcher) gives their values. The editor never asks who gave
+them: it uses what it is given and hides what it is not.
 
-| Field | The app on its own | Started by the OpenGOAL Launcher |
-|---|---|---|
-| `default_library` | `Documents/Jak Level Editor` | `<install>/jak-level-editor` |
-| `game_installs` | none: the folders of *File > Settings* (the preference `game_installs`) | by game, `<install>`: the games installed with the launcher's active version, whose levels are extracted and tried |
+**The preferences** (`crates/core/src/prefs.rs`) and the caches next to them (the panels' pictures
+in `thumbs/`, what the catalog read of the levels in `index/`, `remote.json`) are in `Prefs::dir()`,
+whoever started the editor: `$JLE_PREFS_DIR` when it is set (tests and captures, with fresh
+preferences), else `%APPDATA%/OpenGOAL/level-editor` on Windows, `~/.local/share/OpenGOAL/level-editor`
+on Linux, `~/Library/Application Support/OpenGOAL/level-editor` on macOS. The first time, the
+newest folder of the earlier editors becomes that one, its caches with it. The others are deleted,
+then and at every start: the standalone app's `OpenGOAL/jak-level-editor`, the OpenGOAL Launcher's
+`<its config folder>/OpenGOAL-Launcher/jak-level-editor` and the C++ editor's
+`OpenGOAL/open-goal-level-editor`.
 
-**The preferences** (`crates/core/src/prefs.rs`) and the caches next to them (thumbnails, the
-catalog's index, `remote.json`) are in `Prefs::dir()`: `$JLE_PREFS_DIR` when set (tests and
-captures, with fresh preferences), else `%APPDATA%/OpenGOAL/level-editor` (`~/.local/share/...` on
-Linux, `~/Library/Application Support/...` on macOS), whoever started the editor. The first time,
-the newest folder of earlier editors becomes that one, its caches with it, and the others are
-deleted, as they are at every start: the standalone app's `OpenGOAL/jak-level-editor`, the OpenGOAL Launcher's
-`<its config folder>/jak-level-editor` and the C++ editor's `OpenGOAL/open-goal-level-editor`.
-
-**The library** (`crates/core/src/editor/library.rs`): until the user chose one (the preference
-`library_chosen`; preferences of before it whose library holds an extracted game count as chosen),
-the interface shows the first-run assistant (`library_setup`, `choose_library {path}`) offering
-`default_library`; File > Settings changes it later (another folder is used as it is: nothing is
-moved or deleted). `default_library` falls back to `library/` of the editor's repository only when
-the program runs from it (a development build), never to the program's folder. The Extract
-window's game is the installation of `game_installs` (`extract_detect {game}`: its folder, the
-installation found or why not, its disc's serial, its levels; `extract_start {game, output}`).
-
-**The level builder and gk**: OpenGOAL's own builder lacks what the editor's levels need (a
-level without regions, nav meshes, flat collision fragments, translucent surfaces, collision on
-both sides per mesh, the list of everything visible). The export and the level's code make up for
-it ([24](#24-the-export-for-the-game)): the official tooling builds and plays the levels, a try in
-the game included. The user's fork `whozghiar/jak-project` fixes them in its builder instead; the
-level's code then leaves what the level already has.
+**The library** (`crates/core/src/editor/library.rs`). Until the user has chosen one (the
+preference `library_chosen`), the interface shows the first-run assistant (`library_setup`,
+`choose_library {path}`), which offers `default_library`. Preferences from before that preference
+whose library holds an extracted game count as chosen. File > Settings changes the library later;
+another folder is used as it is, and nothing is moved or deleted. `default_library` falls back to
+`library/` of the editor's repository only when the program runs from it (a development build),
+never to the program's folder.
 
 ## 17. In the launcher
 
-The launcher installs the editor the way it installs OpenGOAL's tools, and keeps no copy of its
-code. Its *Settings > Level Editor* lists this repository's releases, downloads a release's
+The launcher installs the editor the way it installs OpenGOAL's tools. Its *Settings > Level
+Editor* lists this repository's releases and downloads a release's
 `jak-level-editor-portable-<platform>.zip` (checked against GitHub's SHA-256 of it) into
-`<install>/versions/level-editor/<version>/`, and makes one version active; its header shows an
-icon when a newer release is out. Its sidebar's *Level Editor* button starts the active
-version:
+`<install>/versions/level-editor/<version>/`. One version is active; the header shows an icon when a
+newer release is out. The sidebar's *Level Editor* button starts the active version:
 
 ```text
 jak-level-editor --lang fr --default-library=<install>/jak-level-editor --game-install=jak3=<install> ...
 ```
 
-`--lang` is the launcher's language; there is one `--game-install` per game the launcher installed
-with its active version. A version of the editor that does not know an option written `--name=value` skips it
-whole (v1.0.0 does), so the launcher can start any release. The launcher's side is
-`src-tauri/src/commands/features/level_editor.rs` of
+`--lang` is the launcher's language. There is one `--game-install` per game the launcher installed
+with its active version. A version of the editor that does not know an option written
+`--name=value` skips it whole (v1.0.0 does), so the launcher can start any release. The launcher's
+side is `src-tauri/src/commands/features/level_editor.rs` of
 [whozghiar/open-goal-launcher](https://github.com/whozghiar/open-goal-launcher).
-
-The app gives the plugin its command line:
-`tauri_plugin_jak_level_editor::Builder::new().args(std::env::args()).build()`, which reads
-`[project.glb] --library <folder> --lang <code> --remote-port <port> --hidden --open-level <name>`
-(`--hidden`: no window, the preferences left unchanged; `--open-level`: a level of the library
-opened at the start). The plugin takes the translations and the game's tables from the app's
-resources (`lang/`, `data/`: `bundle.resources` of src-tauri/tauri.conf.json; a build copies them
-into `target/<profile>/`), else the repository's.
 
 ## 18. Conventions
 
-- The Rust code follows the C++ editor's file for file (`src/scene/terrain.cpp` ->
+- The Rust code follows the C++ editor file for file (`src/scene/terrain.cpp` ->
   `crates/core/src/scene/terrain.rs`), with the same names in snake_case, the same comments (they
-  explain the game) and the same behavior. The comments still name the C++ files they come from:
-  read them with `git show <commit>:src/...`, `<commit>` being the one before they were removed
-  (`git log -1 --format=%H --diff-filter=D -- src/main.cpp`, then its parent: `<hash>^`).
-- Shared data: `Arc<Mesh>` (copy on write with `Arc::make_mut`), meshes' derived data (bounds,
+  explain the game) and the same behavior. The comments still name the C++ files they come from.
+  To read one, find the commit that removed them
+  (`git log -1 --format=%H --diff-filter=D -- src/main.cpp`), take its parent (`<hash>^`), then
+  `git show <commit>:src/...`.
+- Shared data: `Arc<Mesh>` (copy on write with `Arc::make_mut`); meshes' derived data (bounds,
   BVH) computed lazily behind `OnceLock`/`RwLock`.
 - JSON: `serde_json::Value` for what the C++ kept in `nlohmann::json` (extras, game data).
-- Interface texts: `lang/<code>.json`, the same keys as the C++ editor; printf arguments (`%s`,
-  `%d`, `%zu`, `%.1f`) are formatted by `ui/lib/i18n.ts` (interface: `t("key")`) and
-  `jle_core::i18n` (log, MCP answers: `tr("key")`). A test checks every key of `en.json` in every
-  language, with the same arguments.
-- Tests: `cargo test -p jak-level-editor-core` (the C++ `--selftest`'s checks, as `#[cfg(test)]`
-  modules and `crates/core/tests/`; those needing the extracted game skip themselves when
-  `library/jak3/library.json` is missing), `cargo test -p jak-level-editor-mcp`, and for the
-  interface `npx svelte-check --tsconfig ./tsconfig.json` and `npx vite build`.
+- Interface texts: `lang/<code>.json`, with the same keys as the C++ editor. Their printf arguments
+  (`%s`, `%d`, `%zu`, `%.1f`) are formatted by `ui/lib/i18n.ts` for the interface (`t("key")`) and
+  by `jle_core::i18n` for the log and the MCP answers (`tr("key")`). A test checks that every key of
+  `en.json` is in every language, with the same arguments.
+- Tests: `#[cfg(test)]` modules and `crates/core/tests/`, run by the commands of
+  [10](#10-build-it-yourself-and-test-it); `npx vite build` builds the interface alone.
 - The interface's calls: `ui/lib/api.ts` holds `CallName`, the names of `api.rs`'s calls, which
-  `call()` takes; the test `the_interfaces_calls_are_the_engines` fails when it is not `api.rs`'s
-  (`JLE_WRITE_API=1 cargo test -p jak-level-editor-core the_interfaces_calls` writes it again).
+  `call()` takes. The test `the_interfaces_calls_are_the_engines` fails when the list differs from
+  `api.rs`'s; `JLE_WRITE_API=1 cargo test -p jak-level-editor-core the_interfaces_calls` writes it
+  again.
 - Formatting: `rustfmt.toml` (2 spaces), prettier for the interface (`npx yarn format`).
-- The games: `ui/lib/games.ts` lists the series' games and which are `ready`. What is planned shows
-  the class `wip` of `ui/components/common/classes.ts` with the text `wip` (*Work in progress*,
-  *Travaux en cours*): the Game menu (the games not ready), the Extract window (Jak and Daxter),
-  the Levels panel (Jak II's levels). A game's files go in `data/<game>/` and
-  `library/<game>/`.
+- The games: `ui/lib/games.ts` lists the series' games, which are `ready` (a level can be made and
+  exported for it) and `extractable` ([9](#the-game-a-level-is-made-for)); today all three are
+  both. What is planned shows the class `wip` of `ui/components/common/classes.ts` with the text
+  `wip` (*Work in progress*): in the Game menu (a game not ready), File > Extract game assets and
+  the Extract window (a game not extractable).
 
 ## 19. Command line
 
@@ -820,46 +853,43 @@ jak-level-editor [project.glb] [--library <folder>] [--lang <code>] [--remote-po
 jak-level-editor-mcp [--remote-port <port>]
 ```
 
-- `project.glb` is opened at the start; `--open-level` opens a level of the library instead
+- `project.glb` is opened at the start. `--open-level` opens a level of the library instead
   (`--open-level ctyinda`).
-- `--library` chooses the library folder (instead of the one chosen at the first start, else the
-  host's default: `Documents/Jak Level Editor`, `library/` of the repository when the program runs
-  from it; no first-run assistant then), `--lang` the language, for one session.
-- `--remote-port` starts the editor's remote control on that port for the session (what the MCP
-  server does when it starts the editor; without it, the remote control listens on 47821 only when
-  File > Settings lets an assistant control the editor; `0`: as the preferences say);
-  `--hidden` runs the editor without a window and without touching the preferences (scripts).
-- `--default-library=<folder>` and `--game-install=<game>=<folder>` (once per game: `jak3`,
-  `jak2`) are what an application starting the editor gives it, as a host does
-  ([16](#16-what-the-host-gives-the-editor)): the library the first-run assistant offers, the
-  folder of a game installed (the launcher's installation folder), whose levels are extracted and
-  tried; *File > Settings* shows it without letting it change.
-- `JLE_PREFS_DIR` (environment) puts the preferences in another folder (tests and captures with
-  fresh ones; for the MCP server, the folder of the editor's `remote.json`).
-- `jak-level-editor-mcp` is the MCP server ([25](#25-the-remote-control-and-the-mcp-server)).
-- The OpenGOAL Launcher starts the editor with `--lang`, `--default-library` and `--game-install`
+- `--library` chooses the library folder and `--lang` the language, for one session. The library
+  replaces the one chosen at the first start (else the host's default), and no first-run assistant
+  shows.
+- `--remote-port` starts the remote control on that port for the session, as the MCP server does
+  when it starts the editor; `0` means "as the preferences say" ([25](#25-the-remote-control-and-the-mcp-server)).
+- `--hidden` runs the editor without a window and without touching the preferences (scripts).
+- `--default-library=<folder>` and `--game-install=<game>=<folder>` (once per game: `jak3`, `jak2`,
+  `jak1`)
+  fill the host's two fields ([16](#16-what-the-host-gives-the-editor)); *File > Settings* shows a
+  game given this way without letting it change. The OpenGOAL Launcher gives these and `--lang`
   ([17](#17-in-the-launcher)).
+- `JLE_PREFS_DIR` (environment) puts the preferences in another folder
+  ([16](#16-what-the-host-gives-the-editor)); for the MCP server, it is the folder of the editor's
+  `remote.json`.
+- `jak-level-editor-mcp` is the MCP server ([25](#25-the-remote-control-and-the-mcp-server)).
 - The C++ editor's other modes have their equivalents: `--selftest` is
   `cargo test -p jak-level-editor-core`, `--mcp` is `jak-level-editor-mcp`, and the pictures of
   `--screenshot` are taken through the remote control and the web view's DevTools
   ([captures](captures/README.md)).
-- The preferences, the panels' pictures (`thumbs/`), what the catalog read of the levels
-  (`index/`) and, while the remote control listens, its `remote.json` are in
-  `%APPDATA%/OpenGOAL/level-editor` on Windows (`~/.local/share/OpenGOAL/level-editor` on
-  Linux, `~/Library/Application Support/...` on macOS), whether the editor runs on its own or from
-  the OpenGOAL Launcher. The first time, the newest folder of earlier editors
-  (`OpenGOAL/jak-level-editor`, the launcher's `jak-level-editor`, the C++ editor's
-  `OpenGOAL/open-goal-level-editor`) becomes that one; the others are deleted, at every start.
-- The translations (`lang/`) and the game's tables (`data/`) are read from the application's
-  resources (`bundle.resources` of `src-tauri/tauri.conf.json`; a build copies them next to the
-  program in `target/<profile>/`: build again after changing them), else from the repository.
+
+The app hands its command line to the plugin
+(`tauri_plugin_jak_level_editor::Builder::new().args(std::env::args()).host(host()).build()`). The
+plugin takes the translations (`lang/`) and the game's tables (`data/`) from the app's resources
+(`bundle.resources` of `src-tauri/tauri.conf.json`), else from the repository. A build copies them
+next to the program, in `target/<profile>/`: build again after changing them.
 
 ## 20. The extraction
 
 **File > Extract game assets** reads the levels of a game installed with OpenGOAL and writes them
 into the library (`crates/core/src/io/extraction/`, run on a thread of its own by
 `crates/core/src/editor/extract.rs`). Only OpenGOAL's own programs read the game: nothing of it is
-compiled into the editor, and nothing is written in the installation.
+compiled into the editor, and nothing is written in the installation. The Extract window's game is
+the installation of `game_installs` ([16](#16-what-the-host-gives-the-editor)):
+`extract_detect {game}` answers its folder, the installation found or why not, its disc's serial
+and its levels; `extract_start {game, output}` starts the extraction.
 
 | Step | Who | What |
 |---|---|---|
@@ -872,40 +902,43 @@ compiled into the editor, and nothing is written in the installation.
 | What the folder holds | `mod.rs` | `level.json`; `library.json`; the particles' textures (`common/sprites/`, from `data/jak3/sprite-pages.json`) |
 
 A run reads the common file once for its 34 levels, which it reads in parallel, and the streamed
-art (`JAEXTERN.STR`: the common models' animations). The editor writes the models, not
-OpenGOAL's extractor:
+art (`JAEXTERN.STR`: the common models' animations). It uses up to 2.5 GB of memory and 0.3 GB of
+disk, deleted once its levels are written. The `.fr3` format follows OpenGOAL's `TFRAG3_VERSION`
+(common/custom_data/Tfrag3Data.h): when a tooling writes another version, the extraction refuses
+it, naming the version, until `fr3.rs` reads it.
 
-- Its models lose all their animations at random: `add_merc` (fr3_to_gltf.cpp) keeps a reference
-  to the model's node, the skeleton's nodes added after it move the node list, and the test that
-  writes the animations reads the freed memory. Some models of every run lose them (35 of Jak 3's
-  in the library ogle-extract wrote, from the same code), more when several levels are read at
-  once.
-- Each of its models holds the whole level's vertices: 16 GB written for Jak 3.
+The editor writes the models itself, not OpenGOAL's extractor, for two reasons:
 
-`models.rs` writes them as `add_merc` does: the same files bit for bit, but every model with all its
-animations, and the same from one extraction to the next. The `.fr3` does not keep which level
-vertex a blend shape's vertex is (`mod_to_global_vertex_idx`): it is found again from the
-modifiable draws, matched strip by strip with the draws they come from.
+- The extractor's models lose all their animations at random. `add_merc` (fr3_to_gltf.cpp) keeps a
+  reference to the model's node; the skeleton's nodes added after it move the node list, and the
+  test that writes the animations then reads freed memory. Some models of every run lose them (35
+  of Jak 3's in the library ogle-extract wrote, from the same code), more when several levels are
+  read at once.
+- Each of the extractor's models holds the whole level's vertices: 16 GB written for Jak 3.
 
-Two more fixes on the fly: a level two DGOs hold (Jak II's `nest`, in `NES.DGO` and `NESTT.DGO`) is
-read again alone, as the extractor names a `.fr3` after its level; and the actors' scripts take the
-line breaks of the extractor's `entities/<level>-actors.json` around the editor's values (it prints
-a list's integers times 8). A run uses up to 2.5 GB of memory and 0.3 GB of disk, deleted once its
-levels are written. The `.fr3` format follows OpenGOAL's `TFRAG3_VERSION`
-(common/custom_data/Tfrag3Data.h): a tooling writing another is refused with its version until
-`fr3.rs` reads it.
+`models.rs` writes them as `add_merc` does, the same files bit for bit, but every model keeps all
+its animations, and one extraction gives the same files as the next. The `.fr3` does not keep which
+level vertex a blend shape's vertex is (`mod_to_global_vertex_idx`). The editor finds it again from
+the modifiable draws, matched strip by strip with the draws they come from.
+
+Two more fixes on the fly. A level that two DGOs hold (Jak II's `nest`, in `NES.DGO` and
+`NESTT.DGO`) is read again alone, because the extractor names a `.fr3` after its level. The actors'
+scripts take the line breaks of the extractor's `entities/<level>-actors.json` around the editor's
+values (the extractor prints a list's integers times 8).
 
 Measured with Jak 3 (SCES-52460), OpenGOAL v0.3.9, on a 16-core processor and an SSD: 272 levels in
-31 seconds, 3.6 GB (Jak II: 147 levels in 28 seconds, 2.6 GB); a library on a hard disk takes about
-two minutes per game, writing the files. The test
-`extracts_from_the_installation` (ignored: it needs the game) runs it:
+31 seconds, 3.6 GB (Jak II: 147 levels in 28 seconds, 2.6 GB). A library on a hard disk takes about
+two minutes per game, writing the files. The test `extracts_from_the_installation` (ignored: it
+needs the game) runs it:
 
 ```bash
 JLE_GAME_INSTALL="<OpenGOAL Launcher folder>" JLE_EXTRACT_OUT=<library folder> \
   cargo test -p jak-level-editor-core --lib extracts_from_the_installation -- --ignored --nocapture
 ```
 
-`JLE_EXTRACT_LEVELS=CIA.DGO,CTA.DGO` extracts these only; `JLE_GAME=jak2`, Jak II.
+`JLE_EXTRACT_LEVELS=CIA.DGO,CTA.DGO` extracts only these; `JLE_GAME=jak2` extracts Jak II, `jak1`
+Jak and Daxter (its configuration's objects' map, `goal_src/jak1/build/`, copied with it:
+`copy_referenced`).
 
 ## 21. Files
 
@@ -919,37 +952,144 @@ library/jak3/<level>/decor/<level>-background.glb  a level: decor, collision and
 library/jak3/<level>/models/<model>-lodN.glb       the models of its actors
 library/jak3/<level>/level.json                    what the folder holds (DGO, actors, models, regions)
 library/jak2/...                                   Jak II's levels, the same way
-library/prefabricated/*.glb                        the user's prefabs
-library/prefabricated/game/*.glb                   the game's prefabs (game/jak2/: Jak II's)
+library/jak1/...                                   Jak and Daxter's levels, the same way (its collision converted to Jak 3's surfaces when a level comes in: levels.rs jak1_pat_to_jak3; its palettes made Jak 3's: scene/jak1_light.rs; its waters and props kept as decor: levels.rs waters_as_decor, props_as_decor)
+library/prefabricated/*.glb                        the user's prefabs, and those the editor ships, baked from their recipes (data/prefabs/*.json)
+library/prefabricated/game/<game>/<level>/*.glb    the game's prefabs, baked from their recipes (data/prefabs/game/)
+library/prefabricated/custom/prefab-<zone>-*.glb   custom prefabs in a zone's style, baked from their recipes (data/prefabs/custom/)
+library/prefabricated/custom/prefab-jak<n>-<place>-<what>.glb   the same, named after their game and place: a level's ground details (tools/level_prefabs/recipes_details.py), Main Town's streets (recipes_maintown2.py)
 library/models/<name>/<name>.glb                   the user's own models (Blender's: io/user_models.rs)
 library/projects/<name>/                           a saved project
+library/projects/<group>/<name>/                   a project of a folder of projects (the levels of one world)
 library/exports/<project>/                         a level exported for the game
+library/exports/<group>/<project>/                 one of a folder of projects (the try finds both)
+library/textures-index.json, building-patterns.json   the Blender add-on's measures (tools/game_textures.py, tools/game_buildings.py: 27)
 ```
+
+A level of Jak 1 opened or added (`make_game_level`) keeps its look under Jak 3's lights: Jak 1's 8
+palettes are times of day mixed two at a time, Jak 3's add up as layers, so Jak 3's are made from
+Jak 1's by a matrix fitted once per channel (`scene/jak1_light.rs`, `JAK1_TO_JAK3`: noon within 15 %
+of Jak 1's). Its waters (`water-anim` actors, the looks of Jak 1's table) become visible water decor
+(`waters_as_decor`), its other actors decor of their model (`props_as_decor`): the bridges,
+platforms and machines Jak walks on collide by their shape, the solid ones by their box, the spring
+pads bounce Jak (`jak1_prop_decor`). A type drawing a model not named after it finds it in
+`JAK1_PROP_MODELS` (the beach's buckets: crate-bucket; springbox: bounceytarp; the jungle's elevator: plat-button; a periscope: its
+base and its mirror). Crates, orbs, power cells, scout flies, eco and living beings are left out
+(`JAK1_NOT_DECOR`).
 
 ### Project (`.glb`)
 
 A regular glTF binary. Each node carries its kind in its extras (`og_kind`: `render`, `collision`,
-`actor`, `group`, `navmesh`); instancing is kept (the copies of an element share its mesh).
+`actor`, `group`, `navmesh`). Instancing is kept: the copies of an element share its mesh.
 
 | Extra | On | What it is |
 |---|---|---|
 | `og_level`, `og_companion`, `og_layer`, `og_reference` | groups | a level added, a level shown with it, a mission layer, the original a level replaces |
+| `og_project` | root groups | a level linked: its project's `.glb`, relative to the library (below) |
 | `og_group` | root elements | the group they are in: `{id, name, prefab}` (a prefab placed: `prefab` true) |
 | `og_navmesh` | nav meshes | `verts` (relative to the node), `polys` (3 or 4 corners), `adj` (the polygon across each edge, -1 a border) |
 | `etype`, `aid`, `game_task`, `bsphere`, `lump`, `lump_types` | actors | the game's data of the actor; its model is a `render` child marked `og_actor_visual` |
-| `og_behavior` | actors | what it does: `open` (approach, locked, always, when), `when`, `distance`, `loads`, `active`, `leave`, `present` (conditions: `{when: always|never|task|pressed|gone, arg}`) |
-| `og_decor` | decor | its collision, ground material, effect on Jak, bounce, launch |
+| `og_behavior` | actors | what it does: `open` (approach, locked, always, when), `when`, `distance`, `loads`, `active`, `leave`, `present` (conditions: `{when: always|never|task|pressed|gone, arg}`); `partner`, set by the export: the doors of an airlock's other end |
+| `og_decor` | decor | its collision, ground material, effect on Jak, bounce, launch; a prop of Jak 1's `motion` and `break` ([decor-in-the-game.md](decor-in-the-game.md#jak-1s-props)) |
+| `og_prop_of` | decor | the Jak 1 type a prop of a level of Jak 1 was drawn by (`props_as_decor`) |
+| `og_zone` | zones | what a zone does while Jak is in it (`io/zones.rs`): `water`, `look`, `sound`, `music`, `voice`, `camera_distance`, `camera_height`, `task`, `loads`, `unloads`, `description` |
+| `og_spawn` | actors | a creature's spawn point: the editor draws its flag, never the creature |
+| `og_structure` | a structure's anchor | how it is made (`StructureParams`: kind `wall`, `floor`, `house`, `rampart`, `stairs`; level, size, look; a rampart's kit, gates, watchtowers and path; stairs' flight); `og_rampart` on a rampart's pieces (`{piece, index}`, the anchor's place), `og_stairs` on stairs' first flight, `og_build` on what the Build tool placed outside a rampart (`{what, kit, at}`) |
+| `og_brightness` | decor | the inspector's light slider: its palettes and colors times this against the light it gets (0.25 to 2.5), kept when it is lit again |
+| `og_ground_detail` | decor | a detail an older document's terrain brush strewed: its terrain, its height above the ground |
 | `og_shape` | shapes | kind, size, texture repeat, steps, bend, corners, bumps |
 | `og_import` | Jak II's | the game, level and part it comes from, its checks |
 | `og_tod` | decor | the game's lighting: `palette` (8 RGBA per color) and `index` (per primitive, per vertex); `local`: lit like the level around it (`og_lit_here`) |
 | `og_translucent`, `og_blend` | materials | drawn without its depth; the PS2 blend (`add`, `add_alpha`, `subtract`, `half`) |
 
-The level the project comes from and the level it replaces are in `asset.extras.ogle.settings`.
+The level the project comes from and the level it replaces are in `asset.extras.ogle.settings`,
+with the options of its last export (`export`: name, nickname, replaces, memory, ocean...).
+
+**Projects of several levels** (`crates/core/src/editor/assembly.rs`). A root group with
+`og_project` links another project: the project's file holds the group alone (`ExportOptions::bare`);
+opening it reads the linked project into the group (`read_linked_levels`, the group back at the
+origin, the level's settings kept on it as `og_project_settings`). Saving writes each linked level
+back into its own project (`linked_scene`: its nodes at the root where they are in the world, its
+settings; `save_linked_levels`), then the project's file. **Export** exports each linked level with
+its own last options into its own folder (`linked_export_work`, one after the other:
+`export_all`); **F5** tries the linked level of the selection, else the first, with the others
+exported again into `<prefs>/game-test/jak3/linked/<level>/` and built with it (those replacing a
+level of the game in its place). The levels a linked level holds itself (`og_level` under it) are
+part of it: not listed as the document's. A project's file has its name in its settings
+(`project`, read from the file's header by `project_title`: the Projects menu lists those files,
+Levels > Custom the others); `set_level_replaces` sets the level of the game a linked level
+replaces (in `og_project_settings`, saved into its project).
+
+**Projects as folders.** `create_project` makes `projects/<name>/<name>.glb` (a project's file,
+no level yet), `new_level_in_project` an empty level in its folder linked into it,
+`gather_into_project` saves the document, moves the folders of its levels (the one open, the
+linked ones) into a project's (unlinked from the project they were in) and links them. A level of
+the game changed is saved at once as `<level>_custom` (`keep_game_level_edits`, run by
+`after_change`: the first change of a document opened from the library).
+
+**The Gameplay and Zones tabs.** `io/zones.rs gameplay_kind` sorts the elements: the gameplay
+elements (start, checkpoint, creature, death zone, water) and the zones; `view_shows` gives View's
+choice (Gameplay elements, Zones, Ocean for the water of Haven's sea) to the snapshot, the picks, the
+box selection and the game view's chunks. The tab open sets `selectable_only` (`set_selectable_only`:
+picks and boxes keep only its kind) and the level it works on (`set_target_level`): `place_at` puts
+the gameplay elements and zones placed into that level's group (`placing_level`), one start a level.
+Crates and precursor orbs of the three games (`is_pickup`: their actors, and Jak 1's crates kept as
+props that break) are never shown nor picked: they stay in the document and are exported.
+
+**The game's regions and continue points** (`editor/regions.rs`,
+`ui/render/regions_overlay.svelte.ts`). `level_regions` lists the regions of the document's levels
+and their continue points (Jak 3's from the game data, Jak 1's and Jak II's from
+`data/<game>/continues.json`), drawn as flags with the gameplay elements: blue where Jak enters a
+level, green where he comes back.
 
 ### Prefab (`.glb`)
 
 The same format, holding only the prefab's elements, around a pivot at the bottom center of their
-bounds. Placed, its roots become a group named after it (the groups it was made of are forgotten).
+bounds. Once placed, its roots become a group named after it (the groups it was made of are
+forgotten).
+
+### Prefab recipes (`data/prefabs/**/*.json`)
+
+A prefab of the game, a custom one or one of the few My prefabs the editor ships is made of the
+game's meshes and textures, which the editor cannot ship. It ships a recipe instead,
+`data/prefabs/<the prefab's path>.json` (`io/recipes.rs`; `game/<game>/<level>/`, `custom/`, or
+at the root for `prefabricated/*.glb`), and bakes the `.glb` on the user's machine from the user's
+extracted levels:
+
+| Field | What it holds |
+|---|---|
+| `sources` | the levels it takes from, `[game, level]` |
+| `nodes` | the prefab's hierarchy: name, parent, kind, matrix, extras |
+| a node's `piece` | a level's mesh by node name and `nth`, moved by `offset`, cut by a `crop` box or a `keep` list of triangles, its `colors` kept, neutral, lit or listed (`col`: derived values), thickened (`solidify`), its pictures swapped (`tex`), its lighting a level node's (`tod`) or its own (`light`) |
+| a node's `parts` | level meshes moved and turned into it (pieces joined into one mesh in Blender): a level node, a matrix, the triangles kept, its lighting when the prefab's own |
+| a collision's `boxes`, `copies` | the boxes the Blender add-on gives drawn nodes (the bounds of their vertices) and copies of their triangles, by node |
+| a node's `mesh` | the prefab's own triangles (roofs, modelled parts, the collision's other shapes), their materials' textures by name |
+| `materials` | the own meshes' materials: a texture is a level's (by name), or one made for the editor's prefabs (`src: -1`, named `custom-` or `jle-`, or 64 x 64 at most), the file `data/prefabs/textures/<name>.png` |
+
+`solidify` is Blender's Solidify as `tools/level_prefabs/blender_fill.py` thin() sets it, to
+Blender's rounding: Newell face normals, quality normals, even thickness, computed in Blender's
+Z-up frame, and the rim's quads cut as Blender cuts them. Where a quad's two triangles face
+opposite ways, their normals cancel and the last bits decide where the shell goes, so anything
+less exact gives other triangles.
+
+The catalog bakes the recipes when the library changes (`ensure_baked`, from
+`editor/catalog.rs`): a prefab missing, or baked from an older recipe (the `.glb`'s asset extras
+hold the recipe's hash, `jle_recipe`), is baked again; a `.glb` without that mark (made by hand or
+in Blender) is never overwritten. A recipe of a game the user has not extracted waits; the Prefabs
+panel says which games it waits for.
+
+`prefab-recipes` (`crates/core/src/bin/prefab-recipes.rs`, run from the repository's root with
+`cargo run -p jak-level-editor-core --bin prefab-recipes -- <command>`; `--library`, `--recipes`)
+writes the recipes on the author's machine: `update [<filter>...]` finds each prefab's elements in
+the levels (by name, then by their triangles), writes its recipe, bakes it into
+`target/recipe-check/` and compares the bake with the prefab (nodes, triangles, textures by name, lighting); a prefab whose bake differs, or whose own
+elements have the shapes of the game's meshes, gets no recipe and the command says why. `check`
+lists the prefabs without a recipe and the recipes without a prefab; `bake` does what the editor
+does. `audit` lists the elements told by their own triangles whose shapes are the game's (pieces
+scaled, or edited past recognition): the game's geometry a recipe would carry.
+
+A prefab changed or deleted in the library takes its recipe with it: run `update` on it, or delete
+its recipe (a recipe left alone bakes the prefab again where it is missing). The editor reads
+`data/` from the copy a build puts next to the program ([19](#19-command-line)).
 
 ### Nav meshes for the game (`.json`)
 
@@ -961,15 +1101,15 @@ for the game's nav meshes are the game's, byte for byte.
 ### Extracted level
 
 `<level>-background.glb` holds the level's shell (tfrag) in pieces (the large ones, the terrain,
-marked `og_terrain`, with `og_measure`), its decor (a group per prototype whose instances share the
-mesh), its collision (a node per surface: `collide_pat`) and its actors. Every piece keeps the
+marked `og_terrain`, with `og_measure`), its decor (a group per prototype, whose instances share
+the mesh), its collision (a node per surface: `collide_pat`) and its actors. Every piece keeps the
 game's lighting in `og_tod`. `level.json` lists the actors by type with the data of one of each
 (the catalog's templates) and the level's regions (`region_trees`).
 
 ### Ground and decor
 
-When a level opens, its ground is locked (clicks and boxes go to what stands on it; **Select the
-ground** reaches it). The shell's pieces are cut by texture, so a piece named `city-port-grnd-cobl`
+When a level opens, its ground is locked: clicks and boxes go to what stands on it, and **Select the
+ground** reaches it. The shell's pieces are cut by texture, so a piece named `city-port-grnd-cobl`
 holds every triangle of that cobblestone, the walls built with it included. A piece marked
 `og_terrain` is ground when:
 
@@ -977,24 +1117,25 @@ holds every triangle of that cobblestone, the walls built with it included. A pi
 2. its texture is not a structure's: `roof`, `bridge`, `pillar`, `palace`, `tower-side`, `monitor`,
    `beam`, `pipe`, `brace` are never ground;
 3. its texture is natural ground (`sand`, `grass`, `rock`, `dirt`, `mud`, `snow`, `beach`, `mount`,
-   `dune`, `cliff`, `lava`, `ground`), or nothing lies under it: down rays from 64 points of its flat
-   surfaces, whichever way their triangles face, meet another piece (not a backdrop) more than 1 m
-   below for less than half of them. A roof, a ceiling, a bridge, a slab of debris lying on the
-   ground, a water surface over its bed have something under them;
+   `dune`, `cliff`, `lava`, `ground`), or nothing lies under it. To check, down rays are cast from
+   64 points of its flat surfaces, whichever way their triangles face; nothing lies under it when
+   fewer than half of them meet another piece (not a backdrop) more than 1 m below. A roof, a
+   ceiling, a bridge, a slab of debris lying on the ground and a water surface over its bed all
+   have something under them;
 4. it is not a long narrow piece (under 12 m wide, 8 times as long) standing more than 10 m over the
    level's ground (the floor under a quarter of the ground's area): a wall's top, a walkway.
 
-A ground keeping walls more than 3 m above its floor (40 % of what stands there upright) has them
-moved to a piece of their own, `<name>-walls`, selected like the rest. Projects saved before get the
+When a ground keeps walls more than 3 m above its floor (40 % of what stands there upright), they
+move to a piece of their own, `<name>-walls`, selected like the rest. Projects saved before get the
 same when they are opened.
 
 Over the 94 levels of Jak 3 with a shell (9 130 large pieces), this leaves 446 grounds of the 647 the
-first rule alone gives: 201 pieces are selected like decor again (59 of the far views of the city,
-53 floors, plates and rubble lying on others, 34 roofs and ceilings, 28 pieces of the palace, pillars,
-beams, braces and bridges, 24 water surfaces, the 3 tops of the farms' walls), and 33 grounds had
-walls split off. In the city's levels, what stays ground is the ground of the streets (5 to 9 m:
-cobblestones, pavement, the slums, the ditches, the outposts' yards, the farms' grass). The upper
-floors of interiors (caves, the Precursor levels) stay ground too: they are walked on.
+first rule alone gives. The 201 others are selected like decor again: 59 of the far views of the
+city, 53 floors, plates and rubble lying on others, 34 roofs and ceilings, 28 pieces of the palace,
+pillars, beams, braces and bridges, 24 water surfaces, and the 3 tops of the farms' walls. 33
+grounds had walls split off. In the city's levels, what stays ground is the ground of the streets
+(5 to 9 m: cobblestones, pavement, the slums, the ditches, the outposts' yards, the farms' grass).
+The upper floors of interiors (caves, the Precursor levels) stay ground too: they are walked on.
 
 ## 22. Game data
 
@@ -1016,42 +1157,49 @@ and rules read in OpenGOAL's decompiled code, no asset.
 | File | Made by |
 |---|---|
 | `data/jak3/game-data.json` | `python tools/gen_game_data.py <jak-project>/goal_src` (with `tools/object_categories.json`) |
-| `data/jak3/particles.json` | `python tools/gen_particles.py <jak-project>/goal_src` |
-| `data/jak2/creatures.json` | `python tools/gen_jak2_creatures.py` |
+| `data/jak3/particles.json`, `data/jak3/sprite-pages.json` (the texture pages the extraction writes to `common/sprites/`) | `python tools/gen_particles.py <jak-project>/goal_src` |
+| `data/jak3/zones.json` (what a zone can play: musics, voice lines, ambient loops and their sound banks) | `python tools/gen_zone_data.py <jak-project>/goal_src <library>` (the loops from the extracted levels' regions) |
+| `data/jak3/level_zones.json` (the zone of each level with decor of its own: the Terrain tab's zones) | `python tools/gen_level_zones.py` (from the table of the skill `skill-zone-design`, `levels-jak3.md`) |
+| `data/jak1/continues.json`, `data/jak2/continues.json` (the continue points of their levels, drawn as flags) | `python tools/game_continues.py --jak-project <jak-project>` (each game's `level-info.gc`) |
+| `data/jak2/creatures.json` | `python tools/gen_jak2_creatures.py <jak-project>/decompiler/config/jak2/all-types.gc` |
 | `data/jak2/texture-slots.json`, `data/jak3/texture-slots.json` | `python tools/gen_texture_slots.py <jak-project>/common/texture/texture_slots.cpp` |
-| `data/jak3/prefabs.json`, `data/jak2/prefabs.json` | `python tools/gen_prefab_recipes.py library --game jak3` (`jak2`); `tools/prefab_review.json` keeps the review |
+| `data/prefabs/**/*.json` (the prefabs' recipes, [21](#prefab-recipes-dataprefabsjson)) | `prefab-recipes update` |
 
-Read a checkout of the game's own code (read only), then build the editor again: it reads the
-copy of `data/` a build puts next to its program (the engine's tests read `data/` itself).
+`python tools/check_levels.py [--library <library>]` checks that a library holds every level the
+extractor lists, and for Jak 3 every layer the story lends a level.
+
+The scripts read a checkout of the game's own code (read only). Build the editor again afterwards,
+since it reads the copy a build puts next to it ([19](#19-command-line)); the engine's tests read
+`data/` itself.
 
 ## 23. The game rendering
 
-- **The renderer**: the shader of OpenGOAL's background renderer (`TFragment`'s `tfrag3`, ported
-  to WebGL2 in `ui/render/game_view.ts`) draws the decor as the level builder makes it of the export
-  (`crates/core/src/game/view.rs`), with the game's camera. The level is made in chunks (the pieces
-  sharing a palette in a cell of 128 m); an edit makes again the chunks it touched.
-- **The time of day and the weather** (`crates/core/src/game/mood.rs`): Jak 3's mood code
-  (`init-weather!` and `update-mood-exterior`): the 9 fog tables (no cloud: haze, clear, smog;
+- **The renderer**: the shader of OpenGOAL's background renderer (`TFragment`'s `tfrag3`), ported
+  to WebGL2 in `ui/render/game_view.ts`, draws the decor as the level builder makes it of the export
+  (`crates/core/src/game/view.rs`), with the game's camera. Its chunks are in
+  [14, Game view](#game-view).
+- **The time of day and the weather** (`crates/core/src/game/mood.rs`) follow Jak 3's mood code
+  (`init-weather!` and `update-mood-exterior`). The 9 fog tables (no cloud: haze, clear, smog;
   overcast: fog, clear, rain; storm: fog, clear, rain), the 3 color tables and the 3 channel groups
-  of `mood-tables.gc` mixed for the weather's `cloud` and `fog`, then the two snapshots of the hour
-  (`*mood-interp-table*`) mixed: the 8 palettes' weights, the fog, the sky color, the models' lights.
-  The level's lamps follow the city's (palette 5 at night).
-- **The sky** (`ui/render/sky.ts`): drawn behind the level: the mood's sky color high up, its
-  fog color at the horizon, the sun and the moon moving along an arc through the day (from the
-  morning's light direction, +x, to the evening's), stars at night, procedural clouds drifting,
-  covering as much of the sky as the weather's `mood-clouds` (`cloud-min` .. `cloud-max`), lit by
-  the ambient light and the sun as `sky-tng` lights its clouds, darker in a storm; a lightning flash
-  lights them. The Game rendering window shows half a turn of it in a texture.
-- **Rain and lightning**: rain streaks fall around the camera (`rain` 0..1); a storm (cloud above
+  of `mood-tables.gc` are mixed for the weather's `cloud` and `fog`. Then the two snapshots of the
+  hour (`*mood-interp-table*`) are mixed: the 8 palettes' weights, the fog, the sky color, the
+  models' lights. The level's lamps follow the city's (palette 5 at night).
+- **The sky** (`ui/render/sky.ts`) is drawn behind the level: the mood's sky color high up and its
+  fog color at the horizon; the sun and the moon moving along an arc through the day (from the
+  morning's light direction, +x, to the evening's); stars at night. Procedural clouds drift,
+  covering as much of the sky as the weather's `mood-clouds` (`cloud-min` .. `cloud-max`). They are
+  lit by the ambient light and the sun as `sky-tng` lights its clouds, darker in a storm, and a
+  lightning flash lights them. The Game rendering window shows half a turn of the sky in a texture.
+- **Rain and lightning**: rain streaks fall around the camera (`rain` 0..1). A storm (cloud above
   0.75) flashes every 5 to 10 seconds (`gen-lightning-and-thunder!`), brightening the light from
   above.
 - **Effects**: the particle effects run by the game's rules (`data/jak3/particles.json`,
-  `ui/render/particles.ts`; `crates/core/src/scene/particles.rs` is the reference its tests prove);
-  some parts launch only at some hours; in the game rendering they fade in the fog by their
-  distance. A particle mixes with what is behind it as the game sets it (`sp-cpuinfo-flag-3` and
-  glows added: fire, sparks, lights; `-4` subtracted; the others mixed), and fire, flames and lava
-  take their color, alpha and size over their life from the game's curves (`birth-func-curve`,
-  `live-func-curve`: the `curves` of `particles.json`).
+  `ui/render/particles.ts`; `crates/core/src/scene/particles.rs` is the reference its tests prove).
+  Some parts launch only at some hours, and in the game rendering they fade in the fog with
+  distance. A particle mixes with what is behind it as the game sets it: added for
+  `sp-cpuinfo-flag-3` and glows (fire, sparks, lights), subtracted for `-4`, mixed for the others.
+  Fire, flames and lava take their color, alpha and size over their life from the game's curves
+  (`birth-func-curve`, `live-func-curve`: the `curves` of `particles.json`).
 
 ## 24. The export for the game
 
@@ -1060,114 +1208,339 @@ What **Export for the game...** and `export_level` write, in `library/exports/<p
 | File | What it is |
 |---|---|
 | `custom_assets/jak3/levels/<name>/<name>.glb` | the decor in the game's space (its vertices at their world place, the nodes without a matrix: each coordinate one the builder can pack, `packable`), lit with the 8 palettes, the builder's extras (collision); the game's collision, a node per surface |
-| `.../<name>.jsonc` | the level for the builder: names, `base_id`, art groups, actors (typed lumps), regions of a level replaced |
+| `.../<name>.jsonc` | the level for the builder: names, `base_id`, art groups, actors (typed lumps), regions of a level replaced and of the zones |
 | `goal_src/jak3/levels/<name>/<name>-obs.gc` | the level's code: the behaviors set in the editor |
+| `custom_assets/jak3/models/custom_levels/j1-<model>.glb` | the models of the props of Jak 1 that move or break (`io/prop_actors.rs`): the library's model files with one animation kept, listed in the `.jsonc`'s `custom_models` (drawn from the `.fr3`), built by `(build-actor "j1-<model>")` into art groups the `.gd` lists ([decor-in-the-game.md](decor-in-the-game.md#jak-1s-props)) |
 | `.../<name>.gd`, `<name>-nav.json`, `level-info.gc` | its DGO, its nav meshes, its definition for `level-info.gc` |
+| `.../JLE<hex>.SBK` | the level's own sound bank, when a zone plays a music or an ambient loop of Jak 1 or Jak II (`io/game_audio.rs`, below) |
 | `README.md` | how to bring it into the game, what the export changed |
 
-**Far from the origin.** The builder packs each vertex of the decor in float around a fixed
-offset, then checks it gets it back within 7 units (4096 a meter); beyond 4.4 km from the origin
-(the temple of Jak 3 reaches 4384.4 m) the rounding fails that check now and then, and the build
-stops. The export writes the vertices where the builder reads them (no node matrix for it to
-multiply, in its own rounding), each coordinate moved by the few units, 2 mm at most, that let it
-pass (`gltf::packable`, the builder's computation done again).
+A prop of Jak 1 that moves or breaks (its decor's `motion` or `break`, by default its type's) is
+not written into the decor: `export_props` (`io/prop_actors.rs`) makes it an actor of the level's
+code drawing its model, the library's file of it (`LevelExportOptions::prop_models`, found by
+`export_work` in Jak 1's library: the model of the node's name, in the level it came from).
 
-**Collision.** Jak 3 gathers the collision around Jak in a cache of 461 triangles; the decor's
+The zones (`io/zones.rs`, a node's `og_zone`) are boxes the export never draws (but a water's
+surface, below; none for the look `ocean`, K_OCEAN_LOOK: Haven's sea, which the game's ocean draws):
+each becomes a
+volume region of 6 faces (outward normals, their distance from the origin) in the tree the game
+reads for it. A face's 4 corners are written as a strip (A B D C), as the game's own faces:
+`region.gc` tests where Jak crosses a face in the triangles (p0 p1 p2) and (p1 p2 p3), so corners
+going round would leave a quarter of each face that never fires. Water goes in the tree `water`
+(`(water height <top> (swim wade))`, Haven's sea too, or `water-anim` when a water of the game
+stands in it: `water.gc` reads it), its volume reaching `K_WATER_REGION_ABOVE` (10 m) above the
+water as the game's own reach 10 to 80 m higher: Jak's water is looked up from points above him,
+and a region ending at its surface loses the water a frame in two (a board bobs on it). The city's
+own sea regions are `(water ocean 0 ...)`: not used, a board bobs on them too and there is no water
+where the ocean is not drawn (along the city's walls). The rest goes in the tree `target`, run
+against Jak's position by `region.gc`: `talker-spawn` and `task-close!` on entering,
+`sound-play-loop`, `setting-pers music` and the camera's `string-min/max-length/height` while
+inside (the settings drop when he leaves). The ambient loops' sound banks go into the continue
+points' `:want-sound`. A zone's `loads` and `unloads` (levels separated by spaces) become a function of the
+level's code (`jle-<level>-zone-f<n>`, the level's helper `jle-<level>-zone-levels`) its region's
+`on-enter` calls with `(apply ...)`: a region script runs only the game's script forms, and `apply`
+calls a function of no argument. The function wants the zone's levels first, then those the game
+wants already but the unloads, as many as it holds (3, or as many as the zone loads), and shows the
+zone's. Each level has its own functions: a function of a level let go is gone with it. The try in
+the game reads the levels an exported level's zones load from that code.
+
+A zone of the look `ocean` (Haven's sea) where the city's ocean map has holes (along its walls the
+game draws no sea and finds no water) gets the level's code `jle-<level>-ocean-fill`, run when the
+level loads: a 96 m cell the map has nothing of (its `ocean-trans-indices` parent -1) takes the
+open sea's cell and its bit of land in its 768 m block's mid mask is cleared (else it is not
+drawn), a 24 m cell left out (near index #xffff) a mask of sea all over.
+
+A level replacing one of the game's is declared by a line after the game's definition
+(`(set! (-> <level> nickname) '<its nickname>)`, and its ocean), the game's own definition left as
+it is: the README's step, and what the try evaluates.
+
+The decor that bounces or launches Jak is an actor of the level's code each, its type named after
+its unique actor name (`pad-bounce`, `pad-bounce-2`: elements of the same name, Jak 1's spring
+pads, would define one type twice).
+
+A door whose behavior `loads` a level (`io/behaviors.rs`) asks for it from its
+`destination-loaded?` while Jak comes towards it (his velocity towards the door): in place of the
+levels he is not in, the door's own level and a level's layers (`ctywide-ff`) kept. Walking away
+from it, back from that level, he leaves the loads to the zones; asking every frame, the door undid
+the zone that brought the city back behind it.
+
+The doors of an airlock (doors deriving `com-airlock` 12 to 50 m apart: one at each end, or Jak
+II's two) get the names of the other end's in their behavior's `partner` (`write.rs`): each door's type overrides
+`want-cross-airlock?`, so that it opens only while Jak is nearer its end than the other's and the
+other's doors are shut. One end is open at a time, the levels behind loading meanwhile, as the
+game's own airlocks do.
+
+A zone's voice line is heard in the editor (`ui/components/common/SoundPlayer.svelte`): the route
+`voice?name=` of the plugin's protocol (`editor/thumbs.rs`) reads it from the game installed,
+without extracting anything (`io/voices.rs`): Jak 3's `VAG/VAGDIR.AYB` (8-character names packed
+in 42 bits, base 38) gives where the stream starts in `VAGWAD.<language>` (`VAGWAD.INT` for the
+international ones), its 48-byte VAG header its size and rate, and its PS2 ADPCM (stereo in chunks
+of 0x2000 bytes, 0x1000 in a directory of version 3) is decoded into a WAV, as OpenGOAL's extractor
+does (`streamed_audio.cpp`). Jak 3's musics are streams of the same files (`city1`, stereo). An
+ambient loop (`sound?name=`, `io/sound_banks.rs`) is read from the sound banks its zone loads
+(`SBK/<bank>.SBK`, an `SBlk` block as 989snd's `SFXBlock::ReadBlock` reads it): its name in the
+bank's hashed names (`CAN_FIRE` for `can-fire`), its first tone's sample decoded until its end mark
+(one turn of the loop) at the rate its tone plays it at note 60 (48 kHz at its center note, 44.1 kHz
+for a PS1 note).
+
+Jak 1's and Jak II's musics and ambient loops (a zone's `music` or `sound` named `jak1-<name>`,
+`jak2-<name>`) come from those games' discs (`io/game_audio.rs`; the disc of a game's folder in the
+settings or the host's, else of another game's folder: the Launcher's holds them all). The choices
+are each disc's `MUS/*.MUS` and the named sounds of its `SBK/*.SBK` whose sample loops (Jak 1's
+names are in a list before its bank, with their falloff; Jak II's in the bank). Jak 3's engine
+cannot play them as they are: its overlord plays sounds by name only, and a music bank's sound has
+none (989snd's `MusicBank`); its musics are VAG streams found in `VAGDIR.AYB`/`VAGWAD`, files of the
+game an export must not change. So the export writes the level's own bank, `jle<5 hex digits of the
+level's name>` (`<BANK>.SBK` in the level's folder), an `SBlk` of version 1 with names and user data
+as OpenGOAL's 989snd reads it: an ambient loop is copied with its grains (version 2's turned into
+version 1's), its samples and the sounds it starts; a music is played into PCM by
+`io/music_render.rs` (a port of OpenGOAL's 989snd sequencer: MIDI and AME scripts at 240 ticks a
+second, the SPU's voices, ADSR and pitch at 48 kHz, its loop found where the sequencer comes back
+to a state it was in at a sequence's start) and written as two tones of PS2 ADPCM (left, right)
+looping from there, at full scale (the overlord plays a sound on the square of its group's volume,
+Jak 3's own musics, streams, on the volume itself: they stay a little quieter), in the sound group
+music, its falloff curve 10 (the overlord neither pans nor
+lowers it with distance). Each is named `jle<8 hex digits>` of its zone name. The zone's regions
+play them as Jak 3's (`sound-play-loop`, a music with `(setting-pers music mode #f)` stopping the
+game's); the continue points want the bank first, and the `on-enter` of such a zone calls the
+level's `jle-<level>-bank`, which puts it in a free place of `*load-state* want-sound` (else the
+last) for a Jak coming by another way. The README says to copy the bank into `out/jak3/iso/`, the
+try copies it there with its DGO (taken out when it stops). Heard in the editor: an ambient loop's
+first tone's sample, a music's first minute played.
+
+A water's surface is drawn: its `look` (`K_WATER_LOOKS`) names a water texture of a level of the
+game (a .glb of the library and the image in it), the color of that place's water and how
+see-through it is; the editor copies the image with that color and alpha into the document
+(`water_material`: the game lights the level's vertex colors, not the editor's), and the export
+writes the zone's top (`water_surface`, in cells of 8 m; a round zone's own top, `water_surface_of`)
+as a mesh of the level without collision, see-through (the level's translucent tree).
+
+**Far from the origin.** The builder packs each vertex of the decor in float around a fixed offset,
+then checks that it gets it back within 7 units (4096 a meter). Beyond 4.4 km from the origin (the
+temple of Jak 3 reaches 4384.4 m), the rounding fails that check now and then, and the build stops.
+So the export writes the vertices where the builder reads them (no node matrix for it to multiply,
+in its own rounding), and moves each coordinate by the few units, 2 mm at most, that let it pass
+(`gltf::packable` does the builder's computation again).
+
+**Collision.** Jak 3 gathers the collision around Jak in a cache of 461 triangles, and the decor's
 shape is far denser than the game's collision. So the export writes the game's collision where the
-levels' own decor is still in place, none where a piece was deleted or moved (the collision nearer
+level's own decor is still in place, none where a piece was deleted or moved (the collision nearest
 to a piece taken out goes with it), and a collision made from the shape for the pieces placed (4 m
-across or more, and every shape of the editor); the report lists the places still too dense.
+across or more, and every shape of the editor). The report lists the places still too dense.
+A piece is in place when its faces are where the level as extracted (`o.originals`) has them, once
+moved as its level's collision group was (a level moved or turned as a whole keeps the game's
+collision, which moved with it; the box of its faces, so that a piece whose origin the editor moved
+to its middle stays in place), or when nine in ten of its points are (`mostly_in_place`: a few points
+moved with the Topology tool). The game's collision near a piece taken out is cut down to 2 m
+triangles (`keep_parts`; finer, the cut's edge alone filled the 461 triangles Jak gathers). The
+collision's heights (`LevelSettings::collision_heights`, the export's `collision_heights`) cut every
+collision mesh written (`clip_band`). The builder's grid of the collision (`collision_grid_bytes`: a cell every
+30000 units, 7.3 m, 255 at most along an axis, 4 bytes each however empty) goes into the level's
+memory: the report says when it passes 1 MB. ctywide's collision spans its mountains, 255 x 214 x
+255 cells (55 MB), where its slot in the city holds about 4 MB.
 
-**Lighting.** Each piece's 8 palettes as the game has them; the pieces made in the editor get
-palettes made from their color, in the proportions of the level's. A new level is lit by the city's
-mood (`:mood-func 'update-mood-ctyindb`, in the game's common code) and has the sky
-(`:level-flags (level-flags sky)`): its palettes 5 to 7 (the lamps at night, the lights always on,
-the flickering ones) are lit as the editor shows them. With the default mood they stay off, and the
-pieces of indoor levels, lit by them alone, are black.
+**Lighting.** Each piece keeps its 8 palettes as the game has them. The pieces made in the editor
+get palettes made from their color, in the proportions of the level's. A new level is lit by the
+city's mood (its mood function is `update-mood-ctyindb`, in the game's common code) and has the sky
+(the level flag `sky`). Its palettes 5 to 7 (the lamps at night, the lights always on, the
+flickering ones) are then lit as the editor shows them. With the default mood they stay off, and
+the pieces of indoor levels, lit by them alone, are black.
 
-**Gameplay.** The editor's start flag (an actor of type `jak-start`) gives the start; each
+**Gameplay.** The editor's start flag (an actor of type `jak-start`) gives the start. Each
 checkpoint flag (type `checkpoint`) becomes a continue point `<name>-checkpoint-<n>` in
-`level-info.gc` and an actor of the level's code that calls `set-continue!` with it when Jak passes
-within 4 m (a level replacing one of the game's keeps the game's continue points: the report says
-so). The flags themselves are never written. A death zone is a shape whose collision is invisible,
-with the event `endlessfall`.
+`level-info.gc`, and an actor of the level's code that calls `set-continue!` with it when Jak passes
+within 4 m. Each continue point wants its level and the levels of the zone loading that level
+nearest to it, the one holding it first (`levels_with`): the game loads them when Jak starts or comes
+back there, as the districts' continue points want the city's center (a district beyond an airlock
+comes back with `ctywide-ff` and the levels its airlock loads). A level replacing one of the game's keeps the game's
+continue points, and the report says so. The flags themselves are never written. A death zone is a shape whose collision is
+invisible, with the event `endlessfall`.
 
-**What changes**: Jak 3's surfaces are written with the first game's fields the builder reads
-(the nearest material; rails, slides and shocks lost and counted); the actor types the game lacks
-are left out; actors' scripts are left out (their behavior is the level's code); paths move with
-their actor; links between actors by id become links by name.
+**What changes.** Jak 3's surfaces are written with the first game's fields, which the builder reads
+(the nearest material; rails, slides and shocks are lost and counted). The actor types the game
+lacks are left out. The actors' scripts are left out too: their behavior is the level's code. Paths
+move with their actor, and links between actors by id become links by name.
 
-**Into the game**: copy `custom_assets` and `goal_src` into jak-project, add the lines of
-`README.md` to `goal_src/jak3/game.gp` and `level-info.gc` (or the one `:nickname` to change for a
-replacement), build with `(mi)`, start `gk -g jak3 -- -boot -fakeiso -debug`, then in the REPL
-`(lt)` and `(start 'play (get-continue-by-name *game-info* "<name>-start"))`.
+**What the official builder lacks.** OpenGOAL's own level builder lacks what the editor's levels
+need: a level without regions, nav meshes, flat collision fragments, translucent surfaces,
+collision on both sides per mesh, the list of everything visible. The export and the level's code
+make up for it, so the official tooling builds and plays the levels, a try in the game included.
+(The user's fork `whozghiar/jak-project` fixes these in its builder instead; the level's code then
+leaves what the level already has.)
 
-### The try in the game (F5)
+The export writes (`write.rs`):
 
-A try (`crates/core/src/editor/game_test.rs`, the job `game_test`) does the same without touching
-the game's sources, in the game the user installed (`crates/core/src/io/game_install.rs` finds it:
-a Launcher installation, an OpenGOAL release, a jak-project):
-
-| Step | What | Where |
-|---|---|---|
-| export | the document exported as the level `jle-test` (nickname `jlt`) | `<prefs>/game-test/jak3/work/` |
-| goalc | the game's `goalc`, kept between tries: a fresh goalc knows no type, so it compiles the engine once (`(make "$OUT/obj/entity-debug.o")`, about 15 s), in a project of its own: links to the installed game's `goal_src`, `iso_data` and `decompiler_out/jak3/raw_obj`, a copy of its `decompiler/config/jak3/`, an `out/` of its own | `<prefs>/game-test/jak3/goalc/` |
-| build | goalc loads `jle-test.gp`: the game's `game.gp`, then the lines the export's README adds to it (`build-custom-level`, the level's code as a `goalc` step, `custom-level-cgo`), the level linked into the project's `custom_assets/jak3/levels/`. Its `inputs.jsonc` lists `GAME.CGO` and the fewest DGOs holding the level's art groups, as the game's `goal_src/jak3/dgos/*.gd` list them (`art_group_dgos`): the builder reads no other. `(make "$OUT/iso/JLT.DGO")` builds the level, compiles its code and packs it | `goalc/out/jak3/` |
-| put | the DGO and the `.fr3` copied next to the game's | the game's `out/jak3/iso/JLT.DGO`, `out/jak3/fr3/jle-test.fr3` |
-| start | `gk -- -boot -fakeiso -debug` (the last try's closed first: it scans `out/jak3/iso` when it starts), goalc connected (`(lt)`) once Jak is there | |
-| load | the level declared to the running game (the `level-load-info` of `level-info.gc`, then `cons!` onto `*level-load-list*`: `lookup-level-info` and `get-continue-by-name` read that list), `(start 'play ...)` at `jle-test-start`, until the level is `active` | |
-
-What the official builder lacks, the export writes (`write.rs`): one region that does nothing
-when the level has none (the builder dies without one), the collision of the decor colliding by
-its shape as invisible meshes from both sides (`-collision-shape-*`: the builder makes one side,
-and the decor faces either way), the flat triangles of the collision meshes moved by 1/64 m
-(`lift_flat`: the builder loses some of a flat fragment's), a face giving the builder's grid a cell
-along a side under 7.3 m.
+- one region that does nothing when the level has none (the builder dies without one);
+- the collision of the decor colliding by its shape as invisible meshes seen from both sides
+  (`-collision-shape-*`): the builder makes one side, and the decor faces either way;
+- the flat triangles of the collision meshes moved by 1/64 m (`lift_flat`): the builder loses some
+  of a flat fragment's;
+- a face that gives the builder's grid a cell along a side under 7.3 m;
+- for a level colliding nowhere (a backdrop seen from afar), a face 200 m under its start
+  (`<name>-collision-under`): the builder writes an empty collision then, and the game crashes
+  when the level loads.
 
 What the builder does not write in the level, the level's code sets (`level_login_code` in
-`builder.rs`, `<name>-login` at the end of `<name>-obs.gc`): the level's definition calls it at its
-callback slot 33, which the game calls in `birth` of a level after its bsp's birth, before the
-birth of the nav meshes of `(-> bsp nav-meshes)`; its actors are born in the frames after. Each part
-only when the level lacks it:
+`builder.rs`, `<name>-login` at the end of `<name>-obs.gc`). The level's definition calls it at its
+callback slot 33. The game calls that slot in `birth` of a level, after its bsp's birth and before
+the birth of the bsp's nav meshes (`nav-meshes`); its actors are born in the frames after. Each part
+runs only when the level lacks it:
 
 | Part | What the code does |
 |---|---|
 | visibility | `all-visible-list`: 2048 bytes set, in the level's heap (`malloc 'loading-level`); the game copies it into the level's `vis-bits` every frame (`cam-update.gc`): with `ps2-actor-vis?`, on by default, an actor not in them is never born (`entity.gc`) |
 | translucent surfaces, when an exported material is (`translucent_in_game`) | a `drawable-tree-tfrag-trans` made like the level's `drawable-tree-tfrag` (its arrays shared), added to a new `drawable-tree-array`: the game draws the TRANS trees of the level's `.fr3` through it (`draw-drawable-tree-tfrag-trans`) |
-| nav meshes | the blob of `navmesh_blob` as static data of the code (`*<name>-nav-words*`, `*<name>-nav-links*`), copied into the level's heap 16-aligned and linked there: its pointers, its type tags (`(the-as uint <type>)`), symbols, empty lists; `(-> bsp nav-meshes)` a boxed array of its roots |
+| nav meshes | the blob of `navmesh_blob` as static data of the code (`*<name>-nav-words*`, `*<name>-nav-links*`), copied into the level's heap 16-aligned and linked there: its pointers, its type tags (as `uint`), symbols, empty lists; the bsp's `nav-meshes` a boxed array of its roots |
 
-Compiled by the official goalc (checked on demo-ruins and ironworks, 8 nav meshes); not yet seen in
-the game.
+The official goalc compiles this code (checked on two levels, 8 nav meshes), and the try in the
+game builds it with the rest of the level's code.
 
-goalc is driven through its nREPL port (a free one): each form is followed by
-`(seval (fmt #t "jle-done-<n>\n"))`, whose text says the form is done (goalc prints its prompt
-before its answers; goos' `print` would stay in its buffer). gk takes port 8114 for Jak 3 whatever its `--port` says (`game/runtime.cpp`): a try
-refuses to start while another program holds it, and stops when gk says it could not take it, so
-that goalc never talks to another game. `stop_game_test` (the window closing) kills gk and goalc
-(killed: a goalc that quits resets its game) and removes the two files; `goalc.log` and `gk.log`
-are written next to `work/` after each try.
+**Into the game** by hand: the export's `README.md` gives the exact lines (for a replacement, the
+one `:nickname` to change), and the user guide's [Export it](user-guide.md#export-it) walks through
+the copy, the build (`(mi)`) and the start (`gk -g jak3 -- -boot -fakeiso -debug`).
+
+### For Jak and Daxter and Jak II
+
+A level made for Jak 1 or Jak II (`LevelExportOptions::game`, from `LevelSettings::game`) is
+written by the same `export_level`, under that game's folders (`custom_assets/jak1/levels/<name>/`,
+`custom_assets/jak2/...`), for that game's level builder (`goalc/build_level/jak1`, `jak2`: the
+tools `build-level` and `build-level2` of its `game.gp`'s `build-custom-level`). The three builders
+share the decor's reading (`gltf_mesh_extract`: the 8 palettes, the collision's extras in Jak 1's
+fields, which Jak II's and Jak 3's convert), so the `.glb` is written as for Jak 3. The rest is
+`other_games.rs`, after the game's test-zone:
+
+| File | Jak 1 | Jak II |
+|---|---|---|
+| `<name>.jsonc` | `ambients` (the builder requires it), no `cameras` (with no actor, the builder reads past the end of its list of ids), no regions (it reads none); Sandover's sky as the test-zone: `sky` and `tex_remap` `village1`, `textures` `[["village1-vis-alpha"]]` (the builder reads them from `VI1.DGO`) | `base_region_id` and the region that does nothing (without regions, the builder's region array keeps an unset pointer to the actors) |
+| `<name>.gd` | village1's texture pages in its order (`tpage-398` ... `tpage-1470`), then the level | the level |
+| `level-info.gc` | a `level-load-info` of Jak 1 (`:mood '*village1-mood*`, `update-mood-village1`, `:sky #t`, `:ocean #f`), continue points with `:lev0` | a `level-load-info` of Jak II (`update-mood-default`, `:sky #t`, its `load-buffer-mode` from the export's memory, the haze as `fog-mult` and `min-fog`), continue points wanting the level alone (6 `level-buffer-state`) |
+| `README.md` | the lines for `goal_src/jak1/game.gp`, `goalc -g jak1`, `gk -g jak1` | the same for `jak2` |
+
+Both builders write `actors` as given, an empty list here: what only Jak 3's export makes is left
+out, each with a note (`export.note.game_*`): the objects of the catalog (Jak 3's types and data),
+the decor that bounces or launches Jak (an actor of the level's code), Jak 1's props that move or
+break (written as still decor), the zones and their water, sounds and loads, the nav meshes, the
+trigger of the checkpoints (their continue points stay), a level replaced, Haven's sea, the level's
+code and its login slot. With Jak 3's `GameData` set aside (`export_level`'s `data`), the names are
+not checked against that game's levels.
+
+Checked: Jak II's, built by its official goalc and played (F5: Jak on the ground placed in the
+editor, under the default mood's sky); Jak 1's, built by the official goalc's `build-level` (its sky
+left out: no Jak 1 disc here) and its definition compiled after Jak 1's engine, not yet played.
+
+### The try in the game (F5)
+
+A try (`crates/core/src/editor/game_test.rs`, the job `game_test`) does the same without touching
+the game's sources, in the game the user installed (the level's game; Jak 3's steps below). `crates/core/src/io/game_install.rs` finds it: a
+Launcher installation, an OpenGOAL release, a jak-project.
+
+| Step | What | Where |
+|---|---|---|
+| export | the document exported as the level `jle-test` (nickname `jlt`) | `<prefs>/game-test/jak3/work/` |
+| goalc | the game's `goalc`, kept between tries (not when the last try's game closed on its own: a goalc left connected to a crashed game hung on its next `make`): a fresh goalc knows no type, so it compiles the engine once (`(make "$OUT/obj/entity-debug.o")`, about 20 s), in a project of its own: links to the installed game's `goal_src`, `iso_data` and `decompiler_out/jak3/raw_obj`, a copy of its `decompiler/config/jak3/`, an `out/` of its own | `<prefs>/game-test/jak3/goalc/` |
+| build | goalc loads `jle-test.gp`: the game's `game.gp`, then the lines the export's README adds to it (`build-custom-level`, the level's code as a `goalc` step, `custom-level-cgo`), the level linked into the project's `custom_assets/jak3/levels/`. Its `inputs.jsonc` lists `GAME.CGO` and the fewest DGOs holding the level's art groups, as the game's `goal_src/jak3/dgos/*.gd` list them (`art_group_dgos`): the builder reads no other. `(make "$OUT/iso/JLT.DGO")` builds the level, compiles its code and packs it | `goalc/out/jak3/` |
+| put | the DGO and the `.fr3` copied next to the game's | the game's `out/jak3/iso/JLT.DGO`, `out/jak3/fr3/jle-test.fr3` |
+| start | `gk -- -boot -fakeiso -debug` (the last try's closed first: it scans `out/jak3/iso` when it starts), goalc connected (`(lt)`) once Jak is there | |
+| load | the level declared to the running game (the `level-load-info` of `level-info.gc`, then added to the front of `*level-load-list*`: `lookup-level-info` and `get-continue-by-name` read that list), `(start 'play ...)` at `jle-test-start`, until the level is `active` | |
+
+The steps are those of the level's game (`LevelSettings::game`): its installation, its folders
+(`game-test/<game>/`, `out/<game>/`), `goalc -g <game>` and `gk --game <game>`, which boots when
+it prints `calling play` (Jak 1's `calling play`, Jak II's and Jak 3's `calling play-boot!`).
+`entity-debug.o` comes after `level-info.o` and the target's code in the three games' `game.gd`, so
+the same `make` teaches goalc the types the level's definition and `start` need. Jak 1's and Jak
+II's level is `active` for `(level-status *level* '<name>)`, Jak 3's for `level-status?` and its
+second argument. A level for Jak 1 or Jak II is tried alone (the cases below are Jak 3's), without
+`K_VISIBLE_OBJECTS` (it has no object); Jak 1's `inputs.jsonc` lists `DGO/VI1.DGO` too, where its
+builder reads Sandover's sky.
+
+Two cases change the steps:
+
+- **A replacement** (the document's `replaces`, set in the export window): the try builds the same
+  `JLT.DGO`, but declares nothing new: it sets the game's level's `nickname` to `jlt`, so that the
+  game's own definition (its continues, its neighbours, its memory) loads the try's DGO. It starts
+  at the document's checkpoint or `jle-test-start`, else at the game's nearest continue whose
+  `shows` lists the replaced level (`replaced_continue`), and waits for that level to be `active`.
+  With the export's `ocean` `city` (kept in `LevelSettings::ocean`) it sets that definition's
+  `ocean` too: `ctywide` draws no sea of its own, the districts by the water do.
+- **Levels added and replaced**: a level added to the document that an export replaces (its
+  `level-info.gc` starts with `;; <name> replaces <level> in the game.`; the latest one) is built
+  with the try like the linked levels below, and loaded in place of the game's by its nickname
+  (`replaced_added_levels`).
+- **Models of props**: the models of the props of Jak 1 that move or break, of the try's level and
+  of the linked levels (their `.jsonc`'s `custom_models`), are copied into the project's
+  `custom_assets/jak3/models/custom_levels/` (`copy_prop_models`), where `build-actor` and the
+  level builder read them, and built (`(build-actor "<model>" :force-run #t)`: the copy keeps its
+  file's time) before the DGOs that list them.
+- **Objects born**: `K_VISIBLE_OBJECTS`, a process of the try's game, sets the visibility bits of
+  every level without visibility data each frame: with the option PS2 actor visibility on, the game
+  births only the objects whose bit is set (`is-object-visible?` in `actors-update`).
+- **Linked levels**: an element whose behavior `loads` a level the user exported before (a door
+  that loads `hjungle`), or a zone whose `loads` lists one, brings that export into the try
+  (`linked_levels`: the `custom_assets/jak3/levels/<name>/` of `<library>/exports/*/`), and the
+  levels the `want-load` of that export's own zones list, in turn (a district loading the level
+  beyond it). Its folder is linked into the
+  project next to the try's, its art groups join the ones whose DGOs `inputs.jsonc` lists, its code
+  and its DGO (the name its `.gd` gives) are built the same way, copied into the game, and declared
+  after the try's level. The game loads it when Jak opens the door, as it would once installed.
+
+When a `make` stops on a type or a global goalc does not know yet ("Type squad-control is
+unknown", "The symbol *race-state* was looked up as a global variable, but it does not exist"), the
+try makes the file of the game's sources that defines it, then the target again (`make` in
+`game_test.rs`). The game's project gives each file of the game's code the files before it in its
+DGO's list as dependencies, which `game.gp` itself calls "slightly wrong": a file listed by two DGOs
+belongs to the first one only. A level of the slums lists the burning bush (`des-burning-bush`),
+which comes after `was-squad-control` in Spargus' list; that list names `squad-control-h` too, but an
+earlier list took it, so nothing builds it before `was-squad-control`, which derives from it.
+The engine's own `make` (`entity-debug.o`) goes through it too: Jak 1's `pad.gc` reads
+`*pc-settings*`, defined by `pc/pckernel-impl.gc`, which its chain of dependencies never reaches.
+
+goalc is driven through its nREPL port (a free one). Each form is followed by one that prints
+`jle-done-<n>` (with `seval` and `fmt`), whose text says the form is done: goalc prints its prompt
+before its answers, and goos' `print` would stay in its buffer. The editor keeps the last megabytes of goalc's
+output; a form's mark counts from the start of the whole output, so that a long build (a world's
+levels) dropping the front of it does not hide the form's end.
+
+gk takes 8111 + the game's number (8114 for Jak 3) whatever its `--port` says (`game/runtime.cpp`,
+`deci2_runner`). In its code that is `mov edi, 8111` then `add edi, [g_game_version]` (the bytes
+`bf af 1f 00 00 03 3d`): `gk_on_port` copies the installation's gk to `game-test/jak3/gk-<port>/`
+with 8111 changed, so that it listens on the first free port from 8130, and goalc connects there
+(`listen-to-target "127.0.0.1" <port>`). Two tries, or a try and another session's game, run at
+once; the installation is never written. A gk whose code is not that (another build) runs as it
+is, on 8114. `tools/gk_on_port.py` makes the same copy for games started by hand. A try refuses to
+start while another program holds its port, and stops when gk says it could not take it: goalc
+never talks to another game. `stop_game_test` (the window closing) kills gk and goalc (killed,
+because a goalc that quits resets its game) and removes the two files. `goalc.log` and `gk.log` are
+written next to `work/` after each try.
 
 ## 25. The remote control and the MCP server
 
-The editor listens on 127.0.0.1:47821 when File > Settings lets an assistant control it, or on the
-port the command line gives for the session (`--remote-port`); one JSON line per request:
-`{"id", "tool", "args", "token"}`, one per answer: `{"id", "ok", "result" | "error", "image"}`
-(`crates/core/src/editor/remote.rs`). `token` is the one the editor wrote into `remote.json`
-(`{"port", "token"}`, in its preferences' folder) when it started listening: a request without it is
-refused and its connection closed, and so is a line that is not a JSON object. Its tools are the MCP server's, carried out under the
-engine's lock like the user's actions: they show at once and can be undone. `capture_view` asks the
-interface for a picture of its 3D view (the event `jle:request`, answered with `frontend_reply`).
+The editor listens on `127.0.0.1` only (`crates/core/src/editor/remote.rs`), in two cases:
 
-`jak-level-editor-mcp` (`crates/mcp`) speaks MCP on its standard input and output and forwards each
-tool call to the editor with the token of its `remote.json` (`$JLE_PREFS_DIR`, else the editor's
-preferences' folder), and starts `jak-level-editor --remote-port <port>` (found next to it,
-else in `target/release/` or `target/debug/`) when none listens. The tools, their arguments and the rules of
-an agent: [the MCP tutorial](mcp.md#9-every-tool).
+- while the user lets an assistant control the editor (the preference `remote_control`, File >
+  Settings; the calls `remote_state` and `set_remote_control {on}`), on port 47821;
+- for the session the MCP server started the editor for, on the port of `--remote-port <port>`.
+
+When it starts listening, it writes `remote.json` (`{"port", "token"}`, a random token of 128 bits)
+into the preferences' folder, and deletes it when it stops. The protocol is one JSON line per
+request, `{"id", "tool", "args", "token"}`, and one per answer,
+`{"id", "ok", "result" | "error", "image"}`. A request without the token, or with another, is answered "refused" and its connection
+closed. A line that is not a JSON object (a web page's HTTP request sent to the port) closes the
+connection unanswered.
+
+The tools are the MCP server's. They run under the engine's lock like the user's actions
+([15](#15-threads)), so they show at once and can be undone. `capture_view` asks the interface for
+a picture of its 3D view (the event `jle:request`, answered with `frontend_reply`).
+
+`jak-level-editor-mcp` (`crates/mcp`) speaks MCP on its standard input and output. It reads the
+token from `remote.json` (in `$JLE_PREFS_DIR`, else the editor's preferences' folder) and forwards
+each tool call with it. When no editor listens, it starts `jak-level-editor --remote-port <port>`,
+found next to it, else in `target/release/` or `target/debug/`. The tools, their arguments and the
+rules of an agent are in [the MCP tutorial](mcp.md#9-every-tool).
 
 The C++ editor's `ui_input` (mouse and key events, pictures of the whole window) is gone: the
 interface is a web page now. Its tests and the documentation's pictures drive it through the
-DevTools protocol of its web view: start the editor with
-`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<port>` (Windows), then
+DevTools protocol of its web view. Start the editor with
+`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<port>` (Windows), then use
 `Page.captureScreenshot`, `Input.dispatchMouseEvent`, and
 `window.__TAURI_INTERNALS__.invoke("plugin:jak-level-editor|call", {name, args})` for any call of
 the engine ([captures](captures/README.md)).
@@ -1176,7 +1549,7 @@ the engine ([captures](captures/README.md)).
 
 - **The editor's own view** lights every surface with the brightest of its palettes; the game
   rendering lights as the game does.
-- **The game rendering** draws the background with the game's renderer; the actors' models, the
+- **The game rendering** draws the background with the game's renderer. The actors' models, the
   ocean (waves of its own), the effects and the sky are the editor's: the sky imitates the game's
   colors and clouds, not its textures, its sun's exact orbit nor its cloud mesh. The weather stays
   where it is set (the game moves it slowly on its own); the desert's sandstorms are not offered.
@@ -1189,10 +1562,10 @@ the engine ([captures](captures/README.md)).
 - **Collision**: the game's collision of a piece moved goes away with it; small pieces placed
   collide only when told to.
 - **Several levels**: each is loaded whole; one ocean map is drawn.
-- **The ocean** is left out where the ground of the levels around (the game's neighbors, the city
-  seen from afar) stands above it, in squares of 3 m: land thinner than 27 m (a sea wall) keeps its
-  water, water closed in by that land (not reaching the map's edge nor the document's own levels)
-  goes too; inside the box of the document's own levels, their pieces alone hide it.
+- **The ocean** is left out, in squares of 3 m, where the ground of the levels around (the game's
+  neighbors, the city seen from afar) stands above it. Land thinner than 27 m (a sea wall) keeps its
+  water; water closed in by that land (not reaching the map's edge nor the document's own levels)
+  goes too. Inside the box of the document's own levels, only their pieces hide it.
 - **Nav meshes**: the meshes of a large ground are not linked; they do not follow the decor.
 - **Behaviors**: the generated code compiles and the level builds; "the object is there" is
   checked when the level loads.
@@ -1200,8 +1573,63 @@ the engine ([captures](captures/README.md)).
 - **Jak II's structures** have no collision of their own (made from their shape) and no behavior.
 - **The light of what you place** is copied from the nearest lit surfaces facing the same way, not
   baked like the artists' (no shadows).
-- **The export**: the cameras and ambient sounds of levels are not exported; objects whose code
-  gets their own level by its name (`GameData::needs_levels`, from `level-get`) are left out of a
-  level of another name, and battles always (their creatures' models are not in the level). The code files of the DGO are ordered by `GameData::order_code`: each
-  original DGO's order kept, every type after its parent's file (game data `actors.parents`, all the
-  types outside KERNEL.CGO and GAME.CGO).
+- **The export** leaves out the levels' cameras. Of the game's regions (its ambient loops, its
+  loads), it keeps only those of a level replaced; a level of its own plays sounds through its
+  zones. Objects whose code gets their
+  own level by its name (`GameData::needs_levels`, from `level-get`) are left out of a level of
+  another name, and battles always are (their creatures' models are not in the level). The code
+  files of the DGO are ordered by `GameData::order_code`: each original DGO's order kept, every
+  type after its parent's file (game data `actors.parents`, all the types outside KERNEL.CGO and
+  GAME.CGO).
+
+## 27. The Blender add-on and the editor
+
+The Blender add-on Jak Structure Creation Helper (`tools/blender/jak_structure_creation_helper/`,
+[its page](blender-addon.md)) and the editor share the library and nothing else: no code, no
+process. One rule draws the line between them: **the editor places and arranges what the game
+has; Blender shapes what the game lacks.**
+
+| The editor (Rust) | The add-on (Python, in Blender) |
+|---|---|
+| the extraction, the levels, their light (`og_tod`), the game's collision, actors, gameplay | the textures of the extracted levels, listed and laid as the game lays them (`core.py`, `textures-index.json`) |
+| the game's prefabs and the custom ones (built in Blender by `tools/level_prefabs/`, shipped as recipes baked from the user's levels: `io/recipes.rs`; listed from their asset extras: `io/prefabs.rs`) and their variants (`editor/variant.rs`: details left out, moved, turned; mirrored), placed at once | parts at the game's sizes, the levels' own pieces and buildings to model next to or from (`core.add_piece`, `core.add_building`) |
+| walls, floors and houses of a level's pieces that grow (`structures.rs`); ramparts, walkways, floors and stairs of a zone's kit, drawn with the mouse (`ramparts.rs`, `stairs.rs`, `build_tool.rs`) | new faces: extruding, cutting, UV mapping (Blender's own tools) |
+| fitting a piece to the level: its points moved (`topology_tool.rs`) | collision models, one per surface (`core.make_collision`) |
+| the user's prefabs and models, placed, lit like their surroundings, exported for the game | the prefab the editor reads (`og_kind`, `og_model`, `og_decor`: `core.export_prefab`) |
+| the MCP server: `reference_image` shows a picture (`remote_tools/picture.rs`); the picture route places the level's own buildings as variants | the measures of each level's buildings (`patterns.py` → `building-patterns.json`): texture rules, piece lists, `--compare` |
+
+They agree through files: the prefab `.glb` ([21](#prefab-glb)), the two JSON files of measures,
+and the editor's preferences, where the add-on finds the library (`core.editor_library`, the folder
+`prefs.rs` uses). The editor reads the prefabs folder again when its window comes back (the Prefabs
+panel) and when the MCP lists or places prefabs; it reads a prefab again when its file changed.
+
+### How the shipped prefabs are made
+
+The prefabs the editor ships are built in Blender from the author's extracted levels, then told as
+recipes ([21](#prefab-recipes-dataprefabsjson)):
+
+| Step | Script | What it does |
+|---|---|---|
+| compose | `tools/level_prefabs/recipes_<set>.py` (on `engine.py`) | a set's prefabs as pieces of a level placed by matrices, arranged as the level arranges them (dressed facade modules, bays and corners, clusters lifted whole), into `.cache/level-prefabs/recipes-<set>.json`; `recipes_kits.py` the zones' kits with their module (`jle_prefab.module`: `[U, T, L, H]`, a corner's `turn`, a gate's `objects`), `recipes_details.py` the grounds' details, `recipes_stairs.py` stairs in five zones' textures |
+| build | `run_build.py <set> all` sends `blender_build.py` to Blender (its MCP on port 9877, or `--headless`: `blender -b`) | each level imported once, its meshes copied (`crop`: a chunk's faces in a box, `all` or `not-all` of them; `reuv`: textures repeated k times along u where the game stretches one), lit (`tod.py`: the game's palettes back on each piece), made solid (`blender_fill.py`), its collision made by the add-on, exported to `library/prefabricated/custom/` |
+| the game's | `game_build.py` (entries of `game_prefabs.json`) | the game's own assemblies, the level's nodes where the level has them, to `library/prefabricated/game/<game>/<level>/` |
+| look | `editor.py start`, `review.py <set>`, `study.py` | a private editor (its own preferences and port) photographs each prefab, or a level before its recipes are written |
+| ship | `prefab-recipes update <filter>` | the recipe written into `data/prefabs/`, checked by baking it again |
+
+### What moved, and why
+
+| Was | Now | Why |
+|---|---|---|
+| buildings generated in Blender (`plan.py`: from facade modules; `vary_building`: variants) and sent back by the MCP tool `build_in_blender`, which ran Blender without a window | variants made by the editor when it places a game prefab (`variant`, `mirror`); custom sizes by `build_house` / `build_structure` | a round trip through Blender for pieces the editor already has: seconds per building, copies of the game's meshes in a prefab, and a Blender install needed for the picture route |
+| the topology tool extruded, subdivided, flipped and deleted faces | it moves, turns and scales points and faces | making faces is modeling: Blender does it better |
+| `reference_image` ranked levels by color from the add-on's measures | it shows the picture and its colors | the colors told levels apart badly, and the editor read a file only the add-on writes |
+
+### What still overlaps
+
+| Overlap | Where | Next step |
+|---|---|---|
+| What a level's buildings are made of | the editor's `building_kit` (`structures.rs`, measured on the open level) and the add-on's `patterns.py` (the game's prefabs) | one measure: the editor reads `<library>/building-patterns.json`, which `patterns.py` writes from the game's prefabs (built in Blender by `tools/level_prefabs/game_build.py`) |
+| The roles of a piece or a texture | `structures.rs` (`K_ROLES`), `tools/game_textures.py` (`ROLES`), `patterns.py` (`ROLES`) | one table in `data/` read by both languages |
+| The prefab format | `og_decor` written by hand in `core._decor`; the editor corrects an unknown value silently (an unknown material becomes `stone`) | the editor logs what it corrected; a schema of `og_decor` in `data/` |
+| The library's folder | `core.editor_library` repeats `prefs.rs`'s folder | the editor writes the library's path where both read it |
+| The game's alpha | the add-on doubles a texture's alpha, the editor halves a model's own (the PS2's 128 is opaque) | one place: the editor's importer, with a flag the add-on sets |

@@ -1,13 +1,13 @@
 # GitHub Actions workflows
 
-What the three workflows of [`.github/workflows/`](../.github/workflows/) do, when they run, and how
-to run the same checks on your computer before you push.
+This page explains the three workflows of [`.github/workflows/`](../.github/workflows/): what each
+one checks, when it runs, and how to run the same checks on your computer before you push. To make
+a release, follow [RELEASING.md](../RELEASING.md).
 
-A **workflow** is a list of jobs that GitHub runs on its own computers (the *runners*: Windows,
-Linux and macOS machines started for the occasion and thrown away afterwards), written in a YAML
-file. Their
-runs are in the **Actions** tab of the repository. A green tick next to a commit means they all
-passed; a red cross means one failed: click it, then the job, to read its log.
+A **workflow** is a list of jobs, written in a YAML file, that GitHub runs on its own computers.
+These computers are the *runners*: Windows, Linux and macOS machines started for the run and thrown
+away after it. The runs are in the **Actions** tab of the repository. A green tick next to a commit
+means every workflow passed. A red cross means one failed: click it, then the job, to read its log.
 
 | Workflow | File | Runs | Answers |
 |---|---|---|---|
@@ -15,8 +15,8 @@ passed; a red cross means one failed: click it, then the job, to read its log.
 | **Build** | [`build.yaml`](../.github/workflows/build.yaml) | the same | does it build and pass its tests on Windows, Linux and macOS? |
 | **Release** | [`release.yaml`](../.github/workflows/release.yaml) | by hand, with `patch`, `minor` or `major` | the next version `vX.Y.Z`, tagged, and its installers and zips in a draft release |
 
-Lint and Build run side by side and independently: a formatting mistake does not hide whether the
-code builds, and the other way round.
+Lint and Build run side by side, independently. A formatting mistake does not hide whether the code
+builds, and the other way round.
 
 ## Lint
 
@@ -27,77 +27,69 @@ Two jobs, on Linux:
 | **Rust formatting** | `cargo fmt --all --check` | a Rust file is not formatted as `rustfmt.toml` says (2 spaces) | `cargo fmt --all` |
 | **Interface (formatting, types)** | `yarn install --frozen-lockfile`, `yarn check-format`, `yarn typecheck` | `yarn.lock` does not match `package.json`; a file is not formatted as Prettier wants; svelte-check finds a type error | `npx yarn install`, `npx yarn format`, the error's file and line |
 
-Prettier checks the interface (`ui/`, `src/`), `src-tauri/`, these workflows and the configuration
-files at the root ([`.prettierignore`](../.prettierignore) lists what it leaves alone: the Rust code,
-the C++, the game data, the translations, the docs). svelte-check checks the TypeScript and the
-Svelte components: a wrong property, a missing argument, or a call the engine does not have.
+Prettier, a code formatter, checks the interface (`ui/`, `src/`), `src-tauri/`, these workflows and
+the configuration files at the root. [`.prettierignore`](../.prettierignore) leaves everything
+else alone: the Rust code, the game data and the prefabs' recipes (`data/`), the translations, the
+docs, the tools and the library. svelte-check checks
+the types of the TypeScript code and the Svelte components: a wrong property, a missing argument, a
+call the engine does not have.
 
-Two examples of failures, and what they mean:
+Two failures, and what they mean:
 
 - *Rust formatting*: `Diff in .../crates/core/src/editor/groups.rs:42:`, followed by the lines as
-  they are and as rustfmt wants them: the code is right, only its layout differs. Run
+  they are and as rustfmt wants them. The code is right; only its layout differs. Run
   `cargo fmt --all` and commit the result.
 - *Interface*: `ui/components/panels/GroupsPanel.svelte:40:12 Error: Argument of type '"selec"' is
-  not assignable to parameter of type 'CallName'`: a call's name is misspelled; `ui/lib/api.ts`
+  not assignable to parameter of type 'CallName'`. A call's name is misspelled; `ui/lib/api.ts`
   lists the right ones.
 
 ## Build
 
-One job, on Windows, Linux and macOS (an Apple Silicon Mac; `fail-fast: false`: a failure on one
-system does not stop the others), **Editor**:
+One job, **Editor**, runs on Windows, Linux and macOS (an Apple Silicon Mac). It sets
+`fail-fast: false`, so a failure on one system does not stop the others. The job:
 
-1. installs Rust (stable) and Node.js 22, and on Linux the system packages of a Tauri application
-   (webkit2gtk and others); the Rust build is cached between runs
-   ([`Swatinem/rust-cache`](https://github.com/Swatinem/rust-cache)), so that a run does not compile
+1. installs Rust (stable) and Node.js 22, and on Linux the system packages a Tauri application
+   needs (webkit2gtk and others). The Rust build is cached between runs
+   ([`Swatinem/rust-cache`](https://github.com/Swatinem/rust-cache)), so a run does not compile
    every dependency again;
-2. `cargo test -p jak-level-editor-core -p jak-level-editor-mcp`: the engine's and the MCP server's
-   tests. The runners have no game: the tests that read extracted levels skip themselves;
-3. `yarn install --frozen-lockfile`, then `yarn tauri build --no-bundle`: the interface (Vite) and
-   the program, without making installers (the releases make them).
-
-The OpenGOAL Launcher does not build the editor: it downloads the portable zip of a published
-release.
+2. runs `cargo test -p jak-level-editor-core -p jak-level-editor-mcp`, the tests of the engine and
+   of the MCP server. The runners have no game, so the tests that read extracted levels skip
+   themselves;
+3. runs `yarn install --frozen-lockfile`, then `yarn tauri build --no-bundle`. This builds the
+   interface (with Vite) and the program, but no installers: only a release makes them.
 
 ## Release
 
-Runs by hand only (**Actions > Release > Run workflow**, on the branch to release), with what the
-release changes: `patch`, `minor` or `major`. The workflow counts the version itself: **v1.0.0**
-for the first release, then from the last tag `vX.Y.Z` (after v1.2.3: `patch` v1.2.4, `minor`
-v1.3.0, `major` v2.0.0). It never publishes anything: it makes a **draft** release, which you
-check, then publish by hand. [RELEASING.md](../RELEASING.md) gives the steps.
+It runs by hand only, and it never publishes anything: it makes a draft release that you check,
+then publish yourself. [RELEASING.md](../RELEASING.md) gives the steps, how the version is counted
+and the list of files in the draft. The workflow has two jobs:
 
-1. **Version and draft release** (Linux) counts the next version from the repository's tags,
-   writes it into `package.json`, `Cargo.toml`, `Cargo.lock` and `src-tauri/tauri.conf.json`,
-   checks the three versions, commits them to the branch (*chore: release vX.Y.Z*), tags that
-   commit and pushes both at once; then creates the draft release on that tag, its notes written
-   by GitHub from the commits. One release runs at a time (`concurrency: release`): two would take
-   the same number.
+1. **Version and draft release** (Linux) counts the next version from the repository's tags and
+   writes it into `package.json`, `Cargo.toml`, `Cargo.lock` and `src-tauri/tauri.conf.json`. It
+   checks that the three versions match, commits them to the branch, tags that commit and pushes
+   both at once. Then it creates the draft release on that tag, with notes GitHub writes from the
+   commits. Only one release runs at a time (`concurrency: release`), because two would take the
+   same number.
 2. **Build** (`windows-x64`, `linux-x64` and `macos-universal`):
-   - the editor and its installers with [`tauri-apps/tauri-action`](https://github.com/tauri-apps/tauri-action)
-     and `src-tauri/tauri.release.conf.json` (the installers' kinds; on macOS the app signed ad hoc,
-     `signingIdentity: "-"`, there being no Apple developer account); the action uploads the
-     installers to the draft;
-   - the MCP server, `cargo build --release -p jak-level-editor-mcp`;
-   - on macOS both programs for Apple Silicon and Intel in one (`universal-apple-darwin`: the
-     editor by the action's `--target`, the MCP server built twice and joined by `lipo`);
-   - the two zips, uploaded with `gh release upload --clobber` (a job run again replaces them).
+   - builds the editor and its installers with
+     [`tauri-apps/tauri-action`](https://github.com/tauri-apps/tauri-action) and
+     `src-tauri/tauri.release.conf.json`, which lists the kinds of installers. On macOS the app is
+     signed ad hoc (`signingIdentity: "-"`), because there is no Apple developer account. The
+     action uploads the installers to the draft;
+   - builds the MCP server, `cargo build --release -p jak-level-editor-mcp`;
+   - on macOS, makes each program a single one for Apple Silicon and Intel
+     (`universal-apple-darwin`). The action's `--target` does it for the editor; the MCP server is
+     built twice and the two are joined by `lipo`;
+   - makes the two zips and uploads them with `gh release upload --clobber`, so a job run again
+     replaces them.
 
-   On Windows, `RUSTFLAGS=-C target-feature=+crt-static` puts the C runtime inside the programs:
-   they run on a Windows without the Visual C++ redistributable.
+   On Windows, `RUSTFLAGS=-C target-feature=+crt-static` puts the C runtime inside the programs.
+   They then run on a Windows without the Visual C++ redistributable.
 
-The draft then holds, per platform:
-
-| Asset | Content |
-|---|---|
-| `*_x64-setup.exe`, `*_x64_en-US.msi` | the Windows installers (NSIS, for the current user; MSI): the editor, `lang/` and `data/` in its folder |
-| `*_amd64.deb`, `*_amd64.AppImage` | the Linux packages, the same resources |
-| `*_universal.dmg` | macOS: the disk image of the app (`lang/` and `data/` in its `Contents/Resources/`) |
-| `jak-level-editor-portable-<platform>.zip` | at its root: `jak-level-editor(.exe)`, `lang/`, `data/` (the editor finds them next to itself); the OpenGOAL Launcher downloads `https://github.com/whozghiar/jak-level-editor/releases/download/v<version>/jak-level-editor-portable-<platform>.zip` |
-| `jak-level-editor-mcp-<platform>.zip` | `jak-level-editor-mcp(.exe)`, the MCP server ([mcp.md](mcp.md)): it starts the editor found next to it |
-
-The workflow has the permission `contents: write` (to push the version's commit and its tag, create
-the release and upload to it), with the run's own token: no secret to set up. Its commit and tag
-start no other workflow (GitHub does not run workflows for what a run's own token pushes).
+The workflow has the permission `contents: write`, to push the version's commit and its tag,
+create the release and upload to it. It uses the run's own token, so there is no secret to set up.
+Its commit and tag start no other workflow, because GitHub does not run workflows for what a run's
+own token pushes.
 
 ## The same checks on your computer
 
@@ -107,12 +99,12 @@ start no other workflow (GitHub does not run workflows for what a run's own toke
 | Build | `cargo test -p jak-level-editor-core -p jak-level-editor-mcp`, `npx yarn tauri build --no-bundle` |
 | Release | `npx yarn tauri build --config src-tauri/tauri.release.conf.json` (on Windows with `RUSTFLAGS=-C target-feature=+crt-static`) |
 
-Running Lint before you push saves a round trip: it takes seconds.
+Run Lint before you push: it takes seconds and saves a round trip.
 
 ## Changing a workflow
 
 - The files are YAML, formatted by Prettier like the interface (`npx yarn format`).
-- Try a change on your branch: push it (Lint and Build run on every branch), or **Run workflow** in
-  the Actions tab.
-- Keep the editor's tests runnable without the game: GitHub's runners have none, and the game's
+- Try a change on your branch: push it (Lint and Build run on every branch), or click **Run
+  workflow** in the Actions tab.
+- Keep the editor's tests runnable without the game. GitHub's runners have none, and the game's
   files must never be in the repository.
