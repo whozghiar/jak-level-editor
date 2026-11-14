@@ -1,0 +1,10 @@
+{
+ "format": 1,
+ "file": "custom/prefab-j3-ctyslum-street-lamp.glb",
+ "asset": {"jle_prefab":{"description":"A street lamp of the rebuilt slums, 13 m","game":"jak3","kind":"custom","level":"ctyslumc","name":"prefab-j3-ctyslum-street-lamp","zone":"j3-ctyslum"}},
+ "sources": [["jak3","ctyslumc"]],
+ "nodes": [
+  {"name":"ctyslumc-light-single","parent":-1,"kind":"render","matrix":[3.5762787e-7,0.0,0.99999994,0.0,0.0,1.0,0.0,0.0,-0.99999994,0.0,3.5762787e-7,0.0,0.01037994,0.9593799,5.081345,1.0],"extras":{"jsc_role":"light","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyslum-street-lamp"},"piece":{"src":0,"node":"ctyslumc-light-single.mb-0"}},
+  {"name":"ctyslumc-light-single-stand","parent":-1,"kind":"render","matrix":[3.5762787e-7,0.0,0.99999994,0.0,0.0,1.0,0.0,0.0,-0.99999994,0.0,3.5762787e-7,0.0,0.0,-1.3125,5.324905,1.0],"extras":{"jsc_role":"light","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyslum-street-lamp"},"piece":{"src":0,"node":"ctyslumc-light-single-stand.mb-0"}}
+ ]
+}

@@ -1,0 +1,18 @@
+{
+ "format": 1,
+ "file": "custom/prefab-j3-ctyport-quay-ramp-up.glb",
+ "asset": {"jle_prefab":{"description":"A quay section climbing from the lower quay, with its sea wall","game":"jak3","kind":"custom","level":"ctyport","name":"prefab-j3-ctyport-quay-ramp-up","zone":"j3-ctyport"}},
+ "sources": [["jak3","ctyport"]],
+ "materials": [
+  {"name":"jle-collision","texture":"jle-collision","src":-1,"alpha":1,"cutoff":0.149,"base":[1.0,1.0,1.0,1.0],"double_sided":true}
+ ],
+ "nodes": [
+  {"name":"city-port-seawall-section-basic-down2flat-02","parent":-1,"kind":"render","matrix":[3.575742e-7,0.0,0.9998499,0.0,0.0,1.0,0.0,0.0,-0.9998499,0.0,3.575742e-7,0.0,0.5108506,7.4427447,23.960352,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyport-quay-ramp-up"},"piece":{"src":0,"node":"city-port-seawall-section-basic-down2flat-02.mb-0","colors":"neutral:0.36"}},
+  {"name":"city-port-seawall-section-seam","parent":-1,"kind":"render","matrix":[0.049329676,0.0,0.99851006,0.0,0.0,1.0,0.0,0.0,-0.99851006,0.0,0.049329676,0.0,-17.57465,7.296875,23.979723,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyport-quay-ramp-up"},"piece":{"src":0,"node":"city-port-seawall-section-seam.mb-0","colors":"neutral:0.36"}},
+  {"name":"city-port-seawall-section-seam-large-02","parent":-1,"kind":"render","matrix":[-0.041290127,0.0,0.9990799,0.0,0.0,1.0,0.0,0.0,-0.9990799,0.0,-0.041290127,0.0,19.877571,10.909994,-2.6417675,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyport-quay-ramp-up"},"piece":{"src":0,"node":"city-port-seawall-section-seam-large-02.mb-0","colors":"neutral:0.36"}},
+  {"name":"city-port-seawall-section-seam.001","parent":-1,"kind":"render","matrix":[-0.043370027,0.0,0.9989,0.0,0.0,1.0,0.0,0.0,-0.9989,0.0,-0.043370027,0.0,18.985489,10.806404,23.992002,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyport-quay-ramp-up"},"piece":{"src":0,"node":"city-port-seawall-section-seam.mb-0","colors":"neutral:0.36"}},
+  {"name":"JSC_Collision_Metal.023","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,-0.23903942,0.14586496,-0.23127747,1.0],"extras":{"jsc_collision":"metal","og_decor":{"collision":{"event":"none","kind":"invisible","material":"metal","mode":"auto"}},"og_model":"prefab-j3-ctyport-quay-ramp-up-collision-metal"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[2]},
+  {"name":"JSC_Collision_Stone.015","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,-0.23903942,0.14586496,-0.23127747,1.0],"extras":{"jsc_collision":"stone","og_decor":{"collision":{"event":"none","kind":"invisible","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyport-quay-ramp-up-collision-stone"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[0]},
+  {"name":"JSC_Collision_Wood.020","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,-0.23903942,0.14586496,-0.23127747,1.0],"extras":{"jsc_collision":"wood","og_decor":{"collision":{"event":"none","kind":"invisible","material":"wood","mode":"auto"}},"og_model":"prefab-j3-ctyport-quay-ramp-up-collision-wood"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[1,3]}
+ ]
+}

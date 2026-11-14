@@ -1,0 +1,10 @@
+{
+ "format": 1,
+ "file": "custom/prefab-j2-ctygen-banner-post.glb",
+ "asset": {"jle_prefab":{"description":"A market banner on its pole, 17 m","game":"jak2","kind":"custom","level":"ctymarka","name":"prefab-j2-ctygen-banner-post","zone":"j2-ctygen"}},
+ "sources": [["jak2","ctymarka"]],
+ "nodes": [
+  {"name":"city-mark-verticle-banner-01","parent":-1,"kind":"render","matrix":[0.74316,0.0,0.0,0.0,0.0,0.74316,0.0,0.0,0.0,0.0,0.74316,0.0,-0.53257775,6.3720193,-0.083687656,1.0],"extras":{"jsc_role":"awning","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_import":{"game":"jak2","level":"ctymarka"},"og_model":"prefab-j2-ctygen-banner-post"},"piece":{"src":0,"node":"city-mark-verticle-banner-01.mb-0","colors":"neutral:0.36","jak2":true}},
+  {"name":"city-mark-verticle-banner-pole-01","parent":-1,"kind":"render","matrix":[0.71069,0.0,0.0,0.0,0.0,0.71069,0.0,0.0,0.0,0.0,0.71069,0.0,1.8433523,0.022209063,-0.08045766,1.0],"extras":{"jsc_role":"awning","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_import":{"game":"jak2","level":"ctymarka"},"og_model":"prefab-j2-ctygen-banner-post"},"piece":{"src":0,"node":"city-mark-verticle-banner-pole-01.mb-0","colors":"neutral:0.36","jak2":true}}
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "format": 1,
+ "file": "custom/prefab-j3-ctyslum-fountain.glb",
+ "asset": {"jle_prefab":{"description":"The plaza's fountain alone","game":"jak3","kind":"custom","level":"ctyslumc","name":"prefab-j3-ctyslum-fountain","zone":"j3-ctyslum"}},
+ "sources": [["jak3","ctyslumc"]],
+ "materials": [
+  {"name":"jle-collision","texture":"jle-collision","src":-1,"alpha":1,"cutoff":0.149,"base":[1.0,1.0,1.0,1.0],"double_sided":true}
+ ],
+ "nodes": [
+  {"name":"ctyslumc-road-fountain","parent":-1,"kind":"render","matrix":[1.02979,0.0,0.0,0.0,0.0,1.02979,0.0,0.0,0.0,0.0,1.02979,0.0,-0.008045644,0.77234256,0.0,1.0],"extras":{"jsc_role":"other","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyslum-fountain"},"piece":{"src":0,"node":"ctyslumc-road-fountain.mb-0","colors":"neutral:0.36"}},
+  {"name":"ctyslumc-road-fountain-water","parent":-1,"kind":"render","matrix":[1.02979,0.0,0.0,0.0,0.0,1.02979,0.0,0.0,0.0,0.0,1.02979,0.0,0.0022743642,0.8418325,0.019889683,1.0],"extras":{"jsc_role":"other","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyslum-fountain"},"piece":{"src":0,"node":"ctyslumc-road-fountain-water.mb-0","colors":"neutral:0.36"}},
+  {"name":"JSC_Collision_Wood.015","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,-0.41673565,-1.5546075,0.41057968,1.0],"extras":{"jsc_collision":"wood","og_decor":{"collision":{"event":"none","kind":"invisible","material":"wood","mode":"auto"}},"og_model":"prefab-j3-ctyslum-fountain-collision-wood"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[0,1]}
+ ]
+}

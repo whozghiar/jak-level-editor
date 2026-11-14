@@ -1,0 +1,12 @@
+{
+ "format": 1,
+ "file": "custom/prefab-jak3-spargus-cracked-ground.glb",
+ "asset": {"jle_prefab":{"description":"Spargus' cracked ground: dirt patches and cracks","game":"jak3","kind":"custom","level":"wascitya","name":"prefab-jak3-spargus-cracked-ground","zone":"j3-wascity"}},
+ "sources": [["jak3","wascitya"]],
+ "nodes": [
+  {"name":"wascity-ground-dirt-01","parent":-1,"kind":"render","matrix":[0.66304666,0.08272763,0.4776057,0.0,-0.04349245,0.81616414,-0.08099109,0.0,-0.4828446,0.040098906,0.663374,0.0,-4.938631,0.4402636,1.1840013,1.0],"extras":{"jsc_role":"wear","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-jak3-spargus-cracked-ground"},"piece":{"src":0,"node":"wascity-ground-dirt-01.mb-0","colors":"neutral:0.36","tod":"wascity-ground-dirt-01.mb-98"}},
+  {"name":"wascity-ground-dirt-01.001","parent":-1,"kind":"render","matrix":[0.7902597,0.07566362,0.44632867,0.0,-0.044936456,0.9067447,-0.07415189,0.0,-0.4504013,0.042308133,0.7902984,0.0,-1.4840412,0.62548363,-0.021218687,1.0],"extras":{"jsc_role":"wear","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-jak3-spargus-cracked-ground"},"piece":{"src":0,"node":"wascity-ground-dirt-01.mb-0","colors":"neutral:0.36","tod":"wascity-ground-dirt-01.mb-98"}},
+  {"name":"wascity-ground-dirt-01.002","parent":-1,"kind":"render","matrix":[0.41409478,-0.005239435,-0.8110217,0.0,-0.08701959,0.90526,-0.05027907,0.0,0.80641645,0.10035073,0.4110951,0.0,4.7813387,1.3065636,2.4557114,1.0],"extras":{"jsc_role":"wear","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-jak3-spargus-cracked-ground"},"piece":{"src":0,"node":"wascity-ground-dirt-01.mb-0","colors":"neutral:0.36","tod":"wascity-ground-dirt-01.mb-98"}},
+  {"name":"wascity-ground-dirt-01.003","parent":-1,"kind":"render","matrix":[0.62374216,0.082397416,0.52789384,0.0,-0.058232855,0.8171386,-0.058738742,0.0,-0.53118694,0.007181174,0.6265123,0.0,-4.184721,0.18882361,-2.5984387,1.0],"extras":{"jsc_role":"wear","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-jak3-spargus-cracked-ground"},"piece":{"src":0,"node":"wascity-ground-dirt-01.mb-0","colors":"neutral:0.36","tod":"wascity-ground-dirt-01.mb-98"}}
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "format": 1,
+ "file": "custom/prefab-j2-ctygen-kit-ceiling.glb",
+ "asset": {"jle_prefab":{"description":"A ceiling tile of Main Town's canal wall, 11 x 11 m, on the walls' top: the next storey's floor. Kit of Main Town's canal wall: floor tiles 11 x 11 m on the walls' grid (corners every 11 m), storeys 13.7188 m high","game":"jak2","kind":"custom","level":"ctygenb","module":[11.0,3.0,8.0,13.71875],"name":"prefab-j2-ctygen-kit-ceiling","zone":"j2-ctygen"}},
+ "sources": [["jak2","ctygenb"]],
+ "materials": [
+  {"name":"jle-collision","texture":"jle-collision","src":-1,"alpha":1,"cutoff":0.149,"base":[1.0,1.0,1.0,1.0],"double_sided":true}
+ ],
+ "nodes": [
+  {"name":"city-roof-metalplates-large-01","parent":-1,"kind":"render","matrix":[0.61917,0.0,0.0,0.0,0.0,0.29767,0.0,0.0,0.0,0.0,1.38583,0.0,0.51759,-0.30698,0.0,1.0],"extras":{"jsc_role":"roof","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_import":{"game":"jak2","level":"ctygenb"},"og_model":"prefab-j2-ctygen-kit-ceiling"},"piece":{"src":0,"node":"city-roof-metalplates-large-01.mb-0","colors":"neutral:0.36","jak2":true,"tod":"city-roof-metalplates-large-01.mb-86"}},
+  {"name":"city-roof-metalplates-large-01.001","parent":-1,"kind":"render","matrix":[0.61917,0.0,0.0,0.0,0.0,-0.29767,-4.4946923e-8,0.0,0.0,2.0925452e-7,-1.38583,0.0,0.51759,-0.31302,0.0,1.0],"extras":{"jsc_role":"roof","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_import":{"game":"jak2","level":"ctygenb"},"og_model":"prefab-j2-ctygen-kit-ceiling"},"piece":{"src":0,"node":"city-roof-metalplates-large-01.mb-0","colors":"neutral:0.36","jak2":true,"tod":"city-roof-metalplates-large-01.mb-86"}},
+  {"name":"JSC_Collision_Metal.007","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0],"extras":{"jsc_collision":"metal","og_decor":{"collision":{"event":"none","kind":"invisible","material":"metal","mode":"auto"}},"og_model":"prefab-j2-ctygen-kit-ceiling-collision-metal"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[0,1]}
+ ]
+}

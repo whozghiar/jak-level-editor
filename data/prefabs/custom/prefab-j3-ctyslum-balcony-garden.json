@@ -1,0 +1,11 @@
+{
+ "format": 1,
+ "file": "custom/prefab-j3-ctyslum-balcony-garden.glb",
+ "asset": {"jle_prefab":{"description":"A balcony garden of the rebuilt slums, its planter and vines","game":"jak3","kind":"custom","level":"ctyslumc","name":"prefab-j3-ctyslum-balcony-garden","zone":"j3-ctyslum"}},
+ "sources": [["jak3","ctyslumc"]],
+ "nodes": [
+  {"name":"ctyslumc-grass","parent":-1,"kind":"render","matrix":[0.80663985,0.0,1.2644,0.0,0.0,2.36792,0.0,0.0,-1.2644,0.0,0.80663985,0.0,0.2806585,7.062575,1.1040792,1.0],"extras":{"jsc_role":"plant","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyslum-balcony-garden"},"piece":{"src":0,"node":"ctyslumc-grass.mb-0","colors":"neutral:0.36"}},
+  {"name":"ctyslumc-road-hangvines","parent":-1,"kind":"render","matrix":[3.5754204e-7,0.0,-0.9997599,0.0,0.0,1.0,0.0,0.0,0.97631997,0.0,3.4915925e-7,0.0,-0.059491474,5.890625,1.5403292,1.0],"extras":{"jsc_role":"plant","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyslum-balcony-garden"},"piece":{"src":0,"node":"ctyslumc-road-hangvines.mb-0","colors":"neutral:0.36"}},
+  {"name":"ctyslumc-window-garden","parent":-1,"kind":"render","matrix":[3.5754204e-7,0.0,-0.9997599,0.0,0.0,1.0,0.0,0.0,0.97631997,0.0,3.4915925e-7,0.0,-0.070171475,5.901875,1.5409693,1.0],"extras":{"jsc_role":"window","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyslum-balcony-garden"},"piece":{"src":0,"node":"ctyslumc-window-garden.mb-0","colors":"neutral:0.36"}}
+ ]
+}

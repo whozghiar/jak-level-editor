@@ -1,0 +1,15 @@
+{
+ "format": 1,
+ "file": "custom/prefab-j3-ctyslum-sign-tall.glb",
+ "asset": {"jle_prefab":{"description":"A tall sign of the rebuilt slums, 16 m","game":"jak3","kind":"custom","level":"ctyslumc","name":"prefab-j3-ctyslum-sign-tall","zone":"j3-ctyslum"}},
+ "sources": [["jak3","ctyslumc"]],
+ "materials": [
+  {"name":"jle-collision","texture":"jle-collision","src":-1,"alpha":1,"cutoff":0.149,"base":[1.0,1.0,1.0,1.0],"double_sided":true}
+ ],
+ "nodes": [
+  {"name":"ctyslumc-sign03","parent":-1,"kind":"render","matrix":[0.53344977,0.0,-0.8457002,0.0,0.0,1.0,0.0,0.0,0.8457002,0.0,0.53344977,0.0,-5.59548,0.015625,-3.563375,1.0],"extras":{"jsc_role":"sign","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyslum-sign-tall"},"piece":{"src":0,"node":"ctyslumc-sign03.mb-0","colors":"neutral:0.36"}},
+  {"name":"ctyslumc-sign-support","parent":-1,"kind":"render","matrix":[0.8431639,1.00902234e-7,-1.3364904,0.0,-6.385281e-8,-1.0,-1.1578132e-7,0.0,-0.8456619,1.1576844e-7,-0.53351045,0.0,-3.20272,2.984965,-2.008965,1.0],"extras":{"jsc_role":"post","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyslum-sign-tall"},"piece":{"src":0,"node":"ctyslumc-sign-support.mb-0","colors":"neutral:0.36"}},
+  {"name":"ctyslumc-sign-support.001","parent":-1,"kind":"render","matrix":[0.8431639,1.00902234e-7,-1.3364904,0.0,-6.385281e-8,-1.0,-1.1578132e-7,0.0,-0.8456619,1.1576844e-7,-0.53351045,0.0,-3.20272,7.683535,-2.008965,1.0],"extras":{"jsc_role":"post","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyslum-sign-tall"},"piece":{"src":0,"node":"ctyslumc-sign-support.mb-0","colors":"neutral:0.36"}},
+  {"name":"JSC_Collision_Wood.021","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,-5.59548,0.015625,-3.563375,1.0],"extras":{"jsc_collision":"wood","og_decor":{"collision":{"event":"none","kind":"invisible","material":"wood","mode":"auto"}},"og_model":"prefab-j3-ctyslum-sign-tall-collision-wood"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[1,2]}
+ ]
+}

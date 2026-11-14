@@ -1,0 +1,18 @@
+{
+ "format": 1,
+ "file": "custom/prefab-jak1-sandover-big-rocks.glb",
+ "asset": {"jle_prefab":{"description":"Sandover's big rounded rocks","game":"jak1","kind":"custom","level":"village1","name":"prefab-jak1-sandover-big-rocks","zone":"j1-village1"}},
+ "sources": [["jak1","village1"]],
+ "materials": [
+  {"name":"jle-collision","texture":"jle-collision","src":-1,"alpha":1,"cutoff":0.149,"base":[1.0,1.0,1.0,1.0],"double_sided":true}
+ ],
+ "nodes": [
+  {"name":"JSC_Collision_Stone.007","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.20139956,3.9981992,-0.061336756,1.0],"extras":{"jsc_collision":"stone","og_decor":{"collision":{"event":"none","kind":"invisible","material":"stone","mode":"auto"}},"og_model":"prefab-jak1-sandover-big-rocks-collision-stone"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[1,2,3,4,5,6]},
+  {"name":"lil-bigrock-02","parent":-1,"kind":"render","matrix":[-0.21432859,-0.9645965,-0.1528953,0.0,1.1660135,-0.24101542,-0.11398201,0.0,0.061104406,-0.16945164,0.9833923,0.0,3.5936396,4.533129,-2.0534668,1.0],"extras":{"jsc_role":"other","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-jak1-sandover-big-rocks"},"piece":{"src":0,"node":"lil-bigrock-02.mb-0","colors":"neutral:0.26","tod":"lil-bigrock-02.mb-6"}},
+  {"name":"lil-bigrock-02.001","parent":-1,"kind":"render","matrix":[-0.30558988,-0.1853416,0.9338547,0.0,-0.03739137,-0.9775491,-0.20624936,0.0,0.951147,-0.09794907,0.29180863,0.0,2.0011296,4.661209,4.164403,1.0],"extras":{"jsc_role":"other","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-jak1-sandover-big-rocks"},"piece":{"src":0,"node":"lil-bigrock-02.mb-0","colors":"neutral:0.26","tod":"lil-bigrock-02.mb-6"}},
+  {"name":"lil-bigrock-02.002","parent":-1,"kind":"render","matrix":[-0.14110893,0.9692351,0.20046425,0.0,-0.9697215,-0.17603149,0.16850652,0.0,0.2504529,-0.21515208,1.2165465,0.0,-3.9217703,5.2646093,-3.1752567,1.0],"extras":{"jsc_role":"other","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-jak1-sandover-big-rocks"},"piece":{"src":0,"node":"lil-bigrock-02.mb-0","colors":"neutral:0.26","tod":"lil-bigrock-02.mb-8"}},
+  {"name":"lil-rock-06","parent":-1,"kind":"render","matrix":[0.120341636,-0.9462982,-0.5099993,0.0,-0.61138,-0.57866675,0.92944556,0.0,-0.8657291,0.14736658,-0.47771853,0.0,5.77938,3.9981992,0.49071324,1.0],"extras":{"jsc_role":"other","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-jak1-sandover-big-rocks"},"piece":{"src":0,"node":"lil-rock-06.mb-0","colors":"neutral:0.26","tod":"lil-rock-06.mb-1"}},
+  {"name":"lil-rock-06.001","parent":-1,"kind":"render","matrix":[0.6819119,0.20308286,-0.64938825,0.0,0.10037783,-0.9562852,-0.1936535,0.0,-0.5949894,0.06025371,-0.6059456,0.0,-4.4089804,4.351259,0.72557324,1.0],"extras":{"jsc_role":"other","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-jak1-sandover-big-rocks"},"piece":{"src":0,"node":"lil-rock-06.mb-0","colors":"neutral:0.26","tod":"lil-rock-06.mb-1"}},
+  {"name":"lil-rock-06.002","parent":-1,"kind":"render","matrix":[0.08462128,0.9922062,0.09000412,0.0,0.0179374,-0.1055742,1.1469847,0.0,0.9961032,-0.08284885,-0.023203775,0.0,-1.8350005,4.105319,-0.51998675,1.0],"extras":{"jsc_role":"other","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-jak1-sandover-big-rocks"},"piece":{"src":0,"node":"lil-rock-06.mb-0","colors":"neutral:0.26","tod":"lil-rock-06.mb-1"}}
+ ]
+}

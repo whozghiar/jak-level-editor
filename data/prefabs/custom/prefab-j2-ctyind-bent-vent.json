@@ -1,0 +1,15 @@
+{
+ "format": 1,
+ "file": "custom/prefab-j2-ctyind-bent-vent.glb",
+ "asset": {"jle_prefab":{"description":"A bent exhaust vent rising from the street, 12 m, its grille and red light","game":"jak2","kind":"custom","level":"ctyinda","name":"prefab-j2-ctyind-bent-vent","zone":"j2-ctyind"}},
+ "sources": [["jak2","ctyinda"]],
+ "materials": [
+  {"name":"jle-collision","texture":"jle-collision","src":-1,"alpha":1,"cutoff":0.149,"base":[1.0,1.0,1.0,1.0],"double_sided":true}
+ ],
+ "nodes": [
+  {"name":"city-ind-ground-bent-vent-02","parent":-1,"kind":"render","matrix":[5.5469155e-7,0.0,1.5510299,0.0,0.0,1.55103,0.0,0.0,-1.5510299,0.0,5.5469155e-7,0.0,0.5816362,0.0,0.0,1.0],"extras":{"jsc_role":"pipe","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_import":{"game":"jak2","level":"ctyinda"},"og_model":"prefab-j2-ctyind-bent-vent"},"piece":{"src":0,"node":"city-ind-ground-bent-vent-02.mb-0","colors":"neutral:0.36","jak2":true}},
+  {"name":"city-ind-ground-bent-vent-02-light","parent":-1,"kind":"render","matrix":[5.5469155e-7,0.0,1.5510299,0.0,0.0,1.55103,0.0,0.0,-1.5510299,0.0,5.5469155e-7,0.0,-4.838894,10.24199,0.00262,1.0],"extras":{"jsc_role":"pipe","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_import":{"game":"jak2","level":"ctyinda"},"og_model":"prefab-j2-ctyind-bent-vent"},"piece":{"src":0,"node":"city-ind-ground-bent-vent-02-light.mb-0","jak2":true}},
+  {"name":"city-ind-ground-bent-vent-vents-01","parent":-1,"kind":"render","matrix":[5.5469155e-7,0.0,1.5510299,0.0,0.0,1.55103,0.0,0.0,-1.5510299,0.0,5.5469155e-7,0.0,-5.0118036,10.36687,-0.00696,1.0],"extras":{"jsc_role":"pipe","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_import":{"game":"jak2","level":"ctyinda"},"og_model":"prefab-j2-ctyind-bent-vent"},"piece":{"src":0,"node":"city-ind-ground-bent-vent-vents-01.mb-0","colors":"neutral:0.36","jak2":true}},
+  {"name":"JSC_Collision_Wood.036","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.000006198883,0.0,0.0,1.0],"extras":{"jsc_collision":"wood","og_decor":{"collision":{"event":"none","kind":"invisible","material":"wood","mode":"auto"}},"og_model":"prefab-j2-ctyind-bent-vent-collision-wood"},"mesh":[{"material":0,"pos":[-4.8389,8.7152,-0.8698,-4.8389,11.7688,-0.8698,-4.8389,11.7688,0.8751,-4.8389,8.7152,0.8751],"idx":[0,1,2,0,2,3]}],"boxes":[0,2]}
+ ]
+}

@@ -1,0 +1,19 @@
+{
+ "format": 1,
+ "file": "game/jak3/factoryb/factory-machine-1.glb",
+ "asset": {"jle_prefab":{"description":"Machine of Factory (factoryb): 150 elements, 47 x 32 x 42 m (facb bit 16halfpipe, facb bit 8pipe, facb bit box...).","game":"jak3","kind":"game","level":"factoryb","name":"Factory machine 1","type":"machine"}},
+ "sources": [["jak3","factoryb"]],
+ "materials": [
+  {"name":"jle-collision","texture":"jle-collision","src":-1,"alpha":1,"cutoff":0.149,"base":[1.0,1.0,1.0,1.0],"double_sided":true}
+ ],
+ "nodes": [
+  {"name":"fac-tower-base-rim-04-4.001","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,-416.51544,-323.2699,-273.92142,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"j3-factoryb-factory-machine-1"},"piece":{"src":0,"node":"fac-tower-base-rim-04-4","colors":"neutral:0.36"}},
+  {"name":"facb_16bracket_hanging.mb-10.001","parent":-1,"kind":"render","matrix":[-1.5847037e-7,0.0,-1.3293457,0.0,0.0,1.0,0.0,0.0,0.99999994,0.0,-1.1920929e-7,0.0,-0.1635437,21.736816,-15.013977,1.0],"extras":{"jsc_role":"other","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"j3-factoryb-factory-machine-1"},"piece":{"src":0,"node":"facb_16bracket_hanging.mb-10","colors":"neutral:0.36"}},
+  {"name":"facb_bit_8pipe.mb-48.001","parent":-1,"kind":"render","matrix":[0.0,0.0,-0.41430664,0.0,-1.5842285,0.0,0.0,0.0,0.0,0.41430664,0.0,0.0,0.36550903,8.267151,-14.337128,1.0],"extras":{"jsc_role":"pipe","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"j3-factoryb-factory-machine-1"},"piece":{"src":0,"node":"facb_bit_8pipe.mb-48","colors":"neutral:0.36"}},
+  {"name":"facb_bit_8pipebracket.mb-52.001","parent":-1,"kind":"render","matrix":[-0.3527832,-5.3268778e-8,0.0,0.0,5.1499295e-8,-0.34106445,0.0,0.0,0.0,0.0,0.34106445,0.0,0.18304443,8.286285,-14.465515,1.0],"extras":{"jsc_role":"pipe","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"j3-factoryb-factory-machine-1"},"piece":{"src":0,"node":"facb_bit_8pipebracket.mb-52","colors":"neutral:0.36"}},
+  {"name":"facb_bit_8pipebracket_half.mb-16.001","parent":-1,"kind":"render","matrix":[-1.0341797,-1.5615679e-7,0.0,0.0,1.509958e-7,-1.0,0.0,0.0,0.0,0.0,1.0,0.0,1.204773,13.883728,-13.191284,1.0],"extras":{"jsc_role":"pipe","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"j3-factoryb-factory-machine-1"},"piece":{"src":0,"node":"facb_bit_8pipebracket_half.mb-16","colors":"neutral:0.36"}},
+  {"name":"facb_wall_tower.mb-3.001","parent":-1,"kind":"render","matrix":[-1.0341797,-1.5615679e-7,0.0,0.0,1.509958e-7,-1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.11859131,28.140625,-17.049957,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"j3-factoryb-factory-machine-1"},"piece":{"src":0,"node":"facb_wall_tower.mb-3","colors":"neutral:0.36"}},
+  {"name":"JSC_Collision_Metal.001","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,-416.51544,-323.2699,-273.92142,1.0],"extras":{"jsc_collision":"metal","og_decor":{"collision":{"event":"none","kind":"invisible","material":"metal","mode":"auto"}},"og_model":"j3-factoryb-factory-machine-1-collision-metal"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[1,2,3,4,5]},
+  {"name":"JSC_Collision_Wood","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,-416.51544,-323.2699,-273.92142,1.0],"extras":{"jsc_collision":"wood","og_decor":{"collision":{"event":"none","kind":"invisible","material":"wood","mode":"auto"}},"og_model":"j3-factoryb-factory-machine-1-collision-wood"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[0]}
+ ]
+}

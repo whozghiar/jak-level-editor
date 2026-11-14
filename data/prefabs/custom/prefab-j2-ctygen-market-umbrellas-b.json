@@ -1,0 +1,16 @@
+{
+ "format": 1,
+ "file": "custom/prefab-j2-ctygen-market-umbrellas-b.glb",
+ "asset": {"jle_prefab":{"description":"Market umbrellas standing together, as in the market's squares","game":"jak2","kind":"custom","level":"ctymarkb","name":"prefab-j2-ctygen-market-umbrellas-b","zone":"j2-ctygen"}},
+ "sources": [["jak2","ctymarkb"]],
+ "materials": [
+  {"name":"jle-collision","texture":"jle-collision","src":-1,"alpha":1,"cutoff":0.149,"base":[1.0,1.0,1.0,1.0],"double_sided":true}
+ ],
+ "nodes": [
+  {"name":"city-mark-umbrella","parent":-1,"kind":"render","matrix":[-0.69994587,-0.019576019,-0.71362287,0.0,-0.038766015,1.1721218,0.00586953,0.0,0.7131274,0.027091868,-0.7002031,0.0,-2.162454,0.8232532,4.9903717,1.0],"extras":{"jsc_role":"other","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_import":{"game":"jak2","level":"ctymarkb"},"og_model":"prefab-j2-ctygen-market-umbrellas-b"},"piece":{"src":0,"node":"city-mark-umbrella.mb-0","colors":"neutral:0.36","jak2":true}},
+  {"name":"city-mark-umbrella.001","parent":-1,"kind":"render","matrix":[0.6188948,-0.070314765,0.7819837,0.0,0.06298469,1.0771449,0.04700646,0.0,-0.78295535,0.018667027,0.6213424,0.0,0.06630622,0.81919324,4.5229015,1.0],"extras":{"jsc_role":"other","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_import":{"game":"jak2","level":"ctymarkb"},"og_model":"prefab-j2-ctygen-market-umbrellas-b"},"piece":{"src":0,"node":"city-mark-umbrella.mb-0","colors":"neutral:0.36","jak2":true}},
+  {"name":"city-mark-umbrella.002","parent":-1,"kind":"render","matrix":[0.016346974,0.057356626,-0.9980509,0.0,-0.0009957228,1.1709061,0.067274064,0.0,0.9997596,-0.000090338,0.016369747,0.0,3.7252462,0.81393325,-4.1969485,1.0],"extras":{"jsc_role":"other","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_import":{"game":"jak2","level":"ctymarkb"},"og_model":"prefab-j2-ctygen-market-umbrellas-b"},"piece":{"src":0,"node":"city-mark-umbrella.mb-0","colors":"neutral:0.36","jak2":true}},
+  {"name":"city-mark-umbrella.003","parent":-1,"kind":"render","matrix":[-0.83494955,-0.08739729,-0.5429864,0.0,-0.019533403,1.2265724,-0.16738853,0.0,0.54978436,-0.10432392,-0.82861114,0.0,-0.4007938,0.8130132,-3.9436483,1.0],"extras":{"jsc_role":"other","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_import":{"game":"jak2","level":"ctymarkb"},"og_model":"prefab-j2-ctygen-market-umbrellas-b"},"piece":{"src":0,"node":"city-mark-umbrella.mb-0","colors":"neutral:0.36","jak2":true}},
+  {"name":"JSC_Collision_Wood.026","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.30707622,0.8378332,0.3431716,1.0],"extras":{"jsc_collision":"wood","og_decor":{"collision":{"event":"none","kind":"invisible","material":"wood","mode":"auto"}},"og_model":"prefab-j2-ctygen-market-umbrellas-b-collision-wood"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[0,1,2,3]}
+ ]
+}

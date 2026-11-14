@@ -1,0 +1,9 @@
+{
+ "format": 1,
+ "file": "custom/prefab-j3-ctyslum-hanging-vines.glb",
+ "asset": {"jle_prefab":{"description":"Vines hanging from a walkway's edge","game":"jak3","kind":"custom","level":"ctyslumc","name":"prefab-j3-ctyslum-hanging-vines","zone":"j3-ctyslum"}},
+ "sources": [["jak3","ctyslumc"]],
+ "nodes": [
+  {"name":"ctyslumc-road-hangvines","parent":-1,"kind":"render","matrix":[3.5762787e-7,0.0,-0.99999994,0.0,0.0,1.0,0.0,0.0,0.97631997,0.0,3.4915925e-7,0.0,0.24407995,5.890625,0.609375,1.0],"extras":{"jsc_role":"plant","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyslum-hanging-vines"},"piece":{"src":0,"node":"ctyslumc-road-hangvines.mb-0","colors":"neutral:0.36"}}
+ ]
+}

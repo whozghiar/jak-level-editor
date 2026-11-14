@@ -1,0 +1,17 @@
+{
+ "format": 1,
+ "file": "custom/prefab-jak3-desert-pathside-rocks.glb",
+ "asset": {"jle_prefab":{"description":"Rocks along a desert track","game":"jak3","kind":"custom","level":"desertb","name":"prefab-jak3-desert-pathside-rocks","zone":"j3-desert"}},
+ "sources": [["jak3","desertb"]],
+ "materials": [
+  {"name":"jle-collision","texture":"jle-collision","src":-1,"alpha":1,"cutoff":0.149,"base":[1.0,1.0,1.0,1.0],"double_sided":true}
+ ],
+ "nodes": [
+  {"name":"des-pathside-rocks-01","parent":-1,"kind":"render","matrix":[0.69339085,-0.031337053,0.7194464,0.0,0.0316529,0.99927175,0.013018898,0.0,-0.7195132,0.013748874,0.694054,0.0,-0.41581178,1.6429442,-1.8598778,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-jak3-desert-pathside-rocks"},"piece":{"src":0,"node":"des-pathside-rocks-01.mb-0","colors":"neutral:0.26","tod":"des-pathside-rocks-01.mb-45"}},
+  {"name":"des-pathside-rocks-02","parent":-1,"kind":"render","matrix":[0.36783475,-0.016707709,0.9294717,0.0,0.040440246,0.8322843,-0.0010433535,0.0,-0.92843974,0.045574024,0.3682456,0.0,-6.263952,1.7921143,12.113572,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-jak3-desert-pathside-rocks"},"piece":{"src":0,"node":"des-pathside-rocks-02.mb-0","colors":"neutral:0.26","tod":"des-pathside-rocks-02.mb-40"}},
+  {"name":"des-pathside-rocks-02.001","parent":-1,"kind":"render","matrix":[0.4589671,-0.026041603,0.88794893,0.0,0.026435325,0.8327577,0.010758953,0.0,-0.88769114,0.022242742,0.45948607,0.0,-5.915082,1.8440542,-15.505048,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-jak3-desert-pathside-rocks"},"piece":{"src":0,"node":"des-pathside-rocks-02.mb-0","colors":"neutral:0.26","tod":"des-pathside-rocks-02.mb-40"}},
+  {"name":"des-pathside-smallrocks-01","parent":-1,"kind":"render","matrix":[-0.5820533,0.027247578,-0.8124786,0.0,0.03042752,0.6262244,-0.0007967471,0.0,0.8115452,-0.040173456,-0.5827319,0.0,3.3119683,1.8767042,13.601422,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-jak3-desert-pathside-rocks"},"piece":{"src":0,"node":"des-pathside-smallrocks-01.mb-0","colors":"neutral:0.26","tod":"des-pathside-smallrocks-01.mb-97"}},
+  {"name":"des-pathside-smallrocks-01.001","parent":-1,"kind":"render","matrix":[-0.43245393,0.025415717,-0.9010791,0.0,0.031714264,0.9992704,0.012964702,0.0,0.90092003,-0.02297473,-0.43302563,0.0,7.108118,1.4503642,-5.945908,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-jak3-desert-pathside-rocks"},"piece":{"src":0,"node":"des-pathside-smallrocks-01.mb-0","colors":"neutral:0.26","tod":"des-pathside-smallrocks-01.mb-97"}},
+  {"name":"JSC_Collision_Stone.004","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,-0.43495178,1.4503642,0.4808321,1.0],"extras":{"jsc_collision":"stone","og_decor":{"collision":{"event":"none","kind":"invisible","material":"stone","mode":"auto"}},"og_model":"prefab-jak3-desert-pathside-rocks-collision-stone"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[0,1,2,3,4]}
+ ]
+}

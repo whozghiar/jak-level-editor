@@ -1,0 +1,14 @@
+{
+ "format": 1,
+ "file": "custom/prefab-j2-ctyind-wall-panels.glb",
+ "asset": {"jle_prefab":{"description":"A plated wall of the industrial zone, 32 x 16 m, plated on both faces","game":"jak2","kind":"custom","level":"ctyinda","name":"prefab-j2-ctyind-wall-panels","zone":"j2-ctyind"}},
+ "sources": [["jak2","ctyinda"]],
+ "materials": [
+  {"name":"jle-collision","texture":"jle-collision","src":-1,"alpha":1,"cutoff":0.149,"base":[1.0,1.0,1.0,1.0],"double_sided":true}
+ ],
+ "nodes": [
+  {"name":"city-ind-facade-wall-32w-16h-01","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,7.984375,0.030000715,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_import":{"game":"jak2","level":"ctyinda"},"og_model":"prefab-j2-ctyind-wall-panels"},"piece":{"src":0,"node":"city-ind-facade-wall-32w-16h-01.mb-0","solidify":0.6,"jak2":true}},
+  {"name":"city-ind-facade-wall-32w-16h-01.001","parent":-1,"kind":"render","matrix":[-1.0,0.0,1.509958e-7,0.0,0.0,1.0,0.0,0.0,-1.509958e-7,0.0,-1.0,0.0,0.0,7.984375,-0.029999284,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_import":{"game":"jak2","level":"ctyinda"},"og_model":"prefab-j2-ctyind-wall-panels"},"piece":{"src":0,"node":"city-ind-facade-wall-32w-16h-01.mb-0","solidify":0.6,"jak2":true}},
+  {"name":"JSC_Collision_Wood.030","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,-0.015625,0.0,1.0],"extras":{"jsc_collision":"wood","og_decor":{"collision":{"event":"none","kind":"invisible","material":"wood","mode":"auto"}},"og_model":"prefab-j2-ctyind-wall-panels-collision-wood"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[0,1]}
+ ]
+}

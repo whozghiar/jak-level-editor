@@ -1,0 +1,16 @@
+{
+ "format": 1,
+ "file": "custom/prefab-j3-ctyslum-sign.glb",
+ "asset": {"jle_prefab":{"description":"A hanging sign of the rebuilt slums","game":"jak3","kind":"custom","level":"ctyslumc","name":"prefab-j3-ctyslum-sign","zone":"j3-ctyslum"}},
+ "sources": [["jak3","ctyslumc"]],
+ "materials": [
+  {"name":"jle-collision","texture":"jle-collision","src":-1,"alpha":1,"cutoff":0.149,"base":[1.0,1.0,1.0,1.0],"double_sided":true}
+ ],
+ "nodes": [
+  {"name":"ctyslumc-sign01","parent":-1,"kind":"render","matrix":[1.2998,0.0,0.0,0.0,0.0,1.2998,0.0,0.0,0.0,0.0,1.2998,0.0,0.0,1.6269913,-5.247961,1.0],"extras":{"jsc_role":"sign","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyslum-sign"},"piece":{"src":0,"node":"ctyslumc-sign01.mb-0","colors":"neutral:0.36"}},
+  {"name":"ctyslumc-sign-support","parent":-1,"kind":"render","matrix":[-1.2998004,9.8132205e-8,9.8132205e-8,0.0,-9.8132205e-8,-1.5494824e-7,-1.2998002,0.0,-9.8132205e-8,-1.2998002,-1.5494824e-7,0.0,0.00687,8.878021,-4.147071,1.0],"extras":{"jsc_role":"post","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyslum-sign"},"piece":{"src":0,"node":"ctyslumc-sign-support.mb-0","colors":"neutral:0.36"}},
+  {"name":"ctyslumc-sign-support.001","parent":-1,"kind":"render","matrix":[-1.2998,-1.9626435e-7,0.0,0.0,1.9626435e-7,-1.2998,0.0,0.0,0.0,0.0,1.2998,0.0,0.00687,1.5841312,-5.089511,1.0],"extras":{"jsc_role":"post","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyslum-sign"},"piece":{"src":0,"node":"ctyslumc-sign-support.mb-0","colors":"neutral:0.36"}},
+  {"name":"ctyslumc-sign-support.002","parent":-1,"kind":"render","matrix":[1.2998,0.0,0.0,0.0,0.0,1.2998,0.0,0.0,0.0,0.0,1.2998,0.0,0.02054,12.983332,-5.089511,1.0],"extras":{"jsc_role":"post","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyslum-sign"},"piece":{"src":0,"node":"ctyslumc-sign-support.mb-0","colors":"neutral:0.36"}},
+  {"name":"JSC_Collision_Wood.022","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,1.6269913,-5.247961,1.0],"extras":{"jsc_collision":"wood","og_decor":{"collision":{"event":"none","kind":"invisible","material":"wood","mode":"auto"}},"og_model":"prefab-j3-ctyslum-sign-collision-wood"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[1,2,3]}
+ ]
+}

@@ -1,0 +1,15 @@
+{
+ "format": 1,
+ "file": "custom/prefab-j3-ctyind-catwalk-kit-tower.glb",
+ "asset": {"jle_prefab":{"description":"A junction of the industrial zone's catwalk on its red pillars on its pillar. Kit of the industrial zone's catwalk on its red pillars: a pillar every 49.5 m under a 16.5 m deck, 33 m of decks between them, 18.2581 m up; snap 0.5 m","game":"jak3","kind":"custom","level":"ctyinda","module":[49.5,16.5,33.0,18.258125],"name":"prefab-j3-ctyind-catwalk-kit-tower","zone":"j3-ctyind-catwalk"}},
+ "sources": [["jak3","ctyinda"]],
+ "materials": [
+  {"name":"jle-collision","texture":"jle-collision","src":-1,"alpha":1,"cutoff":0.149,"base":[1.0,1.0,1.0,1.0],"double_sided":true}
+ ],
+ "nodes": [
+  {"name":"city-ind-catwalk-support-02","parent":-1,"kind":"render","matrix":[3.5762787e-7,0.0,-0.99999994,0.0,0.0,1.0,0.0,0.0,0.99999994,0.0,3.5762787e-7,0.0,0.0,0.0,0.0,1.0],"extras":{"jsc_role":"post","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyind-catwalk-kit-tower"},"piece":{"src":0,"node":"city-ind-catwalk-support-02.mb-0","colors":"neutral:0.36","tod":"city-ind-catwalk-support-02.mb-13"}},
+  {"name":"city-ind-catwalk-T-01","parent":-1,"kind":"render","matrix":[3.5762787e-7,0.0,-0.99999994,0.0,0.0,1.0,0.0,0.0,1.0076299,0.0,3.6035658e-7,0.0,-0.20468,17.18,0.07812,1.0],"extras":{"jsc_role":"other","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyind-catwalk-kit-tower"},"piece":{"src":0,"node":"city-ind-catwalk-T-01.mb-0","colors":"neutral:0.36","tod":"city-ind-catwalk-T-01.mb-0"}},
+  {"name":"JSC_Collision_Metal.001","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0],"extras":{"jsc_collision":"metal","og_decor":{"collision":{"event":"none","kind":"invisible","material":"metal","mode":"auto"}},"og_model":"prefab-j3-ctyind-catwalk-kit-tower-collision-metal"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[0]},
+  {"name":"JSC_Collision_Wood.003","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0],"extras":{"jsc_collision":"wood","og_decor":{"collision":{"event":"none","kind":"invisible","material":"wood","mode":"auto"}},"og_model":"prefab-j3-ctyind-catwalk-kit-tower-collision-wood"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[1]}
+ ]
+}

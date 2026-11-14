@@ -1,0 +1,12 @@
+{
+ "format": 1,
+ "file": "custom/prefab-j2-ctygen-ground-lamps.glb",
+ "asset": {"jle_prefab":{"description":"Four of the market's ground lamps, 10 m apart","game":"jak2","kind":"custom","level":"ctygenb","name":"prefab-j2-ctygen-ground-lamps","zone":"j2-ctygen"}},
+ "sources": [["jak2","ctygenb"]],
+ "nodes": [
+  {"name":"city-groundlamp-01","parent":-1,"kind":"render","matrix":[-1.0,0.0,1.509958e-7,0.0,0.0,0.93555,0.0,0.0,-1.2685005e-7,0.0,-0.84009,0.0,-15.0,2.4412007,0.0,1.0],"extras":{"jsc_role":"light","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_import":{"game":"jak2","level":"ctygenb"},"og_model":"prefab-j2-ctygen-ground-lamps"},"piece":{"src":0,"node":"city-groundlamp-01.mb-0","jak2":true}},
+  {"name":"city-groundlamp-01.001","parent":-1,"kind":"render","matrix":[-1.0,0.0,1.509958e-7,0.0,0.0,0.93555,0.0,0.0,-1.2685005e-7,0.0,-0.84009,0.0,-5.0,2.4412007,0.0,1.0],"extras":{"jsc_role":"light","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_import":{"game":"jak2","level":"ctygenb"},"og_model":"prefab-j2-ctygen-ground-lamps"},"piece":{"src":0,"node":"city-groundlamp-01.mb-0","jak2":true}},
+  {"name":"city-groundlamp-01.002","parent":-1,"kind":"render","matrix":[-1.0,0.0,1.509958e-7,0.0,0.0,0.93555,0.0,0.0,-1.2685005e-7,0.0,-0.84009,0.0,5.0,2.4412007,0.0,1.0],"extras":{"jsc_role":"light","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_import":{"game":"jak2","level":"ctygenb"},"og_model":"prefab-j2-ctygen-ground-lamps"},"piece":{"src":0,"node":"city-groundlamp-01.mb-0","jak2":true}},
+  {"name":"city-groundlamp-01.003","parent":-1,"kind":"render","matrix":[-1.0,0.0,1.509958e-7,0.0,0.0,0.93555,0.0,0.0,-1.2685005e-7,0.0,-0.84009,0.0,15.0,2.4412007,0.0,1.0],"extras":{"jsc_role":"light","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_import":{"game":"jak2","level":"ctygenb"},"og_model":"prefab-j2-ctygen-ground-lamps"},"piece":{"src":0,"node":"city-groundlamp-01.mb-0","jak2":true}}
+ ]
+}

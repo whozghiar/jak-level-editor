@@ -1,0 +1,14 @@
+{
+ "format": 1,
+ "file": "custom/prefab-j3-wascity-torch-pillars.glb",
+ "asset": {"jle_prefab":{"description":"The two brass torch pillars that flank the arena's stairs, 17 m high, 25 m apart","game":"jak3","kind":"custom","level":"wascitya","name":"prefab-j3-wascity-torch-pillars","zone":"j3-wascity"}},
+ "sources": [["jak3","wascitya"]],
+ "materials": [
+  {"name":"jle-collision","texture":"jle-collision","src":-1,"alpha":1,"cutoff":0.149,"base":[1.0,1.0,1.0,1.0],"double_sided":true}
+ ],
+ "nodes": [
+  {"name":"JSC_Collision_Metal.036","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0],"extras":{"jsc_collision":"metal","og_decor":{"collision":{"event":"none","kind":"invisible","material":"metal","mode":"auto"}},"og_model":"prefab-j3-wascity-torch-pillars-collision-metal"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[1,2]},
+  {"name":"wascity-stadium-torch-support-large-01","parent":-1,"kind":"render","matrix":[0.38036996,0.0,0.9248,0.0,0.0,1.0,0.0,0.0,-0.9248,0.0,0.38036996,0.0,12.32666,0.0,0.0,1.0],"extras":{"jsc_role":"post","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-wascity-torch-pillars"},"piece":{"src":0,"node":"wascity-stadium-torch-support-large-01.mb-0","colors":"neutral:0.36"}},
+  {"name":"wascity-stadium-torch-support-large-01.001","parent":-1,"kind":"render","matrix":[0.38036996,0.0,0.9248,0.0,0.0,1.0,0.0,0.0,-0.9248,0.0,0.38036996,0.0,-12.32666,0.0,0.0,1.0],"extras":{"jsc_role":"post","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-wascity-torch-pillars"},"piece":{"src":0,"node":"wascity-stadium-torch-support-large-01.mb-0","colors":"neutral:0.36"}}
+ ]
+}

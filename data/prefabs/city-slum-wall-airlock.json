@@ -1,0 +1,8 @@
+{
+ "format": 1,
+ "file": "city-slum-wall-airlock.glb",
+ "sources": [["jak2","ctyslumb"]],
+ "nodes": [
+  {"name":"city-slumwall-05-10","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,-3.7252903e-9,0.0,1.0],"extras":{"og_import":{"game":"jak2","level":"ctyslumb"},"og_measure":[2228.04,6240.31],"og_terrain":false},"piece":{"src":0,"node":"city-slumwall-05-10","offset":[-806.23425,-0.06226,339.2658],"jak2":true,"tod":"city-slumwall-05-10"}}
+ ]
+}

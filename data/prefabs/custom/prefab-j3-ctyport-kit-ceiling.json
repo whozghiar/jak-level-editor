@@ -1,0 +1,14 @@
+{
+ "format": 1,
+ "file": "custom/prefab-j3-ctyport-kit-ceiling.glb",
+ "asset": {"jle_prefab":{"description":"A ceiling tile of the port's walls, 12.5 x 12.5 m, on the walls' top: the next storey's floor. Kit of the port's walls: floor tiles 12.5 x 12.5 m on the walls' grid (corners every 25 m), storeys 34.0393 m high","game":"jak3","kind":"custom","level":"ctyport","module":[12.5,8.5,16.5,34.03925323486328],"name":"prefab-j3-ctyport-kit-ceiling","zone":"j3-ctyport"}},
+ "sources": [["jak3","ctyport"]],
+ "materials": [
+  {"name":"jle-collision","texture":"jle-collision","src":-1,"alpha":1,"cutoff":0.149,"base":[1.0,1.0,1.0,1.0],"double_sided":true}
+ ],
+ "nodes": [
+  {"name":"city-port-towers-balcony-platform-01","parent":-1,"kind":"render","matrix":[0.50441,0.0,0.0,0.0,0.0,0.8,0.0,0.0,0.0,0.0,0.54054,0.0,0.0,-0.3,0.0,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyport-kit-ceiling"},"piece":{"src":0,"node":"city-port-towers-balcony-platform-01.mb-0","colors":"neutral:0.36","tod":"city-port-towers-balcony-platform-01.mb-3"}},
+  {"name":"city-port-towers-balcony-platform-01.001","parent":-1,"kind":"render","matrix":[0.50441,0.0,0.0,0.0,0.0,-0.8,-1.2079664e-7,0.0,0.0,8.161927e-8,-0.54054,0.0,0.0,-0.32,0.0,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyport-kit-ceiling"},"piece":{"src":0,"node":"city-port-towers-balcony-platform-01.mb-0","colors":"neutral:0.36","tod":"city-port-towers-balcony-platform-01.mb-3"}},
+  {"name":"JSC_Collision_Wood.003","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0],"extras":{"jsc_collision":"wood","og_decor":{"collision":{"event":"none","kind":"invisible","material":"wood","mode":"auto"}},"og_model":"prefab-j3-ctyport-kit-ceiling-collision-wood"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[0,1]}
+ ]
+}

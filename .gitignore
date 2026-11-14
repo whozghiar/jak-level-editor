@@ -1,4 +1,4 @@
-# the CMake build folders of ogle-extract, the extractor the editor had before it used OpenGOAL's
+# the CMake build folders of the C++ editor of the main branch, if built here
 build/
 build-*/
 # the levels extracted from the user's game, its projects, exports and prefabs: they hold the game's
@@ -7,12 +7,6 @@ library/*
 !library/prefabricated/
 library/prefabricated/*
 !library/prefabricated/.gitkeep
-# projects made from the levels: they hold the game's decor (never in the repository)
-projects/
-# models generated with other tools from the game's data
-thrixel_assets/
-# the builders of the user's own custom levels: kept on their computer, not published
-tools/build_*.py
 .cache/
 *.backups/
 *.tmp
@@ -25,3 +19,6 @@ dist/
 src-tauri/gen/
 # Claude Code's skills: links to the knowledge base in .agents/skills/, made by `yarn skills:link`
 .claude/skills/
+# textures repainted from the game's images (tools/level_prefabs/house_textures.py): the game's
+# data, kept on the author's computer
+data/prefabs/textures/

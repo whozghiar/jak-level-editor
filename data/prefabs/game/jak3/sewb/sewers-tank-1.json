@@ -1,0 +1,17 @@
+{
+ "format": 1,
+ "file": "game/jak3/sewb/sewers-tank-1.glb",
+ "asset": {"jle_prefab":{"description":"Tank of Sewers (sewb): 87 elements, 42 x 31 x 58 m (sewer panel base big, sewer rnd rm pillar floor, sewer panel bottom...).","game":"jak3","kind":"game","level":"sewb","name":"Sewers tank 1","type":"machine"}},
+ "sources": [["jak3","sewb"]],
+ "materials": [
+  {"name":"jle-collision","texture":"jle-collision","src":-1,"alpha":1,"cutoff":0.149,"base":[1.0,1.0,1.0,1.0],"double_sided":true}
+ ],
+ "nodes": [
+  {"name":"JSC_Collision_Metal","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,-173.87836,116.15059,40.92219,1.0],"extras":{"jsc_collision":"metal","og_decor":{"collision":{"event":"none","kind":"invisible","material":"metal","mode":"auto"}},"og_model":"j3-sewb-sewers-tank-1-collision-metal"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[1,2,3,4,5]},
+  {"name":"sewer-panel-base-big.mb-19.001","parent":-1,"kind":"render","matrix":[0.85937506,0.0,-0.859375,0.0,0.0,1.3562012,0.0,0.0,0.95898426,0.0,0.9589843,0.0,-2.5487823,2.758049,2.9364777,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"j3-sewb-sewers-tank-1"},"piece":{"src":0,"node":"sewer-panel-base-big.mb-19"}},
+  {"name":"sewer-panel-base-big.mb-20.001","parent":-1,"kind":"render","matrix":[0.85937506,0.0,-0.859375,0.0,0.0,1.095459,0.0,0.0,0.95898426,0.0,0.9589843,0.0,4.493622,5.337967,-1.9393959,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"j3-sewb-sewers-tank-1"},"piece":{"src":0,"node":"sewer-panel-base-big.mb-20"}},
+  {"name":"sewer-panel-detail-3.mb-2.001","parent":-1,"kind":"render","matrix":[0.7070313,0.0,-0.70703125,0.0,0.0,1.0,0.0,0.0,0.70703125,0.0,0.7070313,0.0,-1.8506012,6.8964615,4.4269104,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"j3-sewb-sewers-tank-1"},"piece":{"src":0,"node":"sewer-panel-detail-3.mb-2","colors":"neutral:0.36"}},
+  {"name":"sewer-wall-incline-brace.mb-5.001","parent":-1,"kind":"render","matrix":[0.8967286,0.0,-0.89672846,0.0,0.0,1.0,0.0,0.0,0.70703125,0.0,0.7070313,0.0,0.7235565,0.0,0.21121597,1.0],"extras":{"jsc_role":"beam","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"j3-sewb-sewers-tank-1"},"piece":{"src":0,"node":"sewer-wall-incline-brace.mb-5"}},
+  {"name":"sewer-wall-incline-drain.mb-7.001","parent":-1,"kind":"render","matrix":[0.9941407,0.0,-0.9941406,0.0,0.0,1.0,0.0,0.0,0.70703125,0.0,0.7070313,0.0,-2.491272,0.11619568,3.7126808,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"j3-sewb-sewers-tank-1"},"piece":{"src":0,"node":"sewer-wall-incline-drain.mb-7"}}
+ ]
+}

@@ -1,0 +1,13 @@
+{
+ "format": 1,
+ "file": "custom/prefab-j3-ctyport-blasted-tank.glb",
+ "asset": {"jle_prefab":{"description":"A round tank of the port burst open, 15 m","game":"jak3","kind":"custom","level":"ctyport","name":"prefab-j3-ctyport-blasted-tank","zone":"j3-ctyport"}},
+ "sources": [["jak3","ctyport"]],
+ "materials": [
+  {"name":"jle-collision","texture":"jle-collision","src":-1,"alpha":1,"cutoff":0.149,"base":[1.0,1.0,1.0,1.0],"double_sided":true}
+ ],
+ "nodes": [
+  {"name":"city-port-smalltank-01-BLASTED","parent":-1,"kind":"render","matrix":[-1.50684,0.0,-0.021730056,0.0,0.0,1.50708,0.0,0.0,0.021730056,0.0,-1.50684,0.0,0.248065,-3.602863,-0.055295527,1.0],"extras":{"jsc_role":"prop","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_model":"prefab-j3-ctyport-blasted-tank"},"piece":{"src":0,"node":"city-port-smalltank-01-BLASTED.mb-0","colors":"neutral:0.36"}},
+  {"name":"JSC_Collision_Metal.008","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.583205,-0.0000030994415,-0.3288555,1.0],"extras":{"jsc_collision":"metal","og_decor":{"collision":{"event":"none","kind":"invisible","material":"metal","mode":"auto"}},"og_model":"prefab-j3-ctyport-blasted-tank-collision-metal"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[0]}
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "format": 1,
+ "file": "custom/prefab-j2-ctygen-kit-wall.glb",
+ "asset": {"jle_prefab":{"description":"A wall of Main Town's canal wall, its stone panels between spacers, 8 m between two corners. Kit of Main Town's canal wall, its stone panels between spacers: corners every 11 m, walls 8 m between them, corner 3 x 3 m; snap 0.5 m","game":"jak2","kind":"custom","level":"ctygenb","module":[11.0,3.0,8.0,13.71875],"name":"prefab-j2-ctygen-kit-wall","zone":"j2-ctygen"}},
+ "sources": [["jak2","ctygenb"]],
+ "materials": [
+  {"name":"jle-collision","texture":"jle-collision","src":-1,"alpha":1,"cutoff":0.149,"base":[1.0,1.0,1.0,1.0],"double_sided":true}
+ ],
+ "nodes": [
+  {"name":"city-canal-wall-01","parent":-1,"kind":"render","matrix":[1.08134,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,4.3,5.84375,1.2,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_import":{"game":"jak2","level":"ctygenb"},"og_model":"prefab-j2-ctygen-kit-wall"},"piece":{"src":0,"node":"city-canal-wall-01.mb-0","colors":"neutral:0.36","jak2":true,"tod":"city-canal-wall-01.mb-54"}},
+  {"name":"city-canal-wall-01.001","parent":-1,"kind":"render","matrix":[-1.08134,0.0,1.6327779e-7,0.0,0.0,1.0,0.0,0.0,-1.509958e-7,0.0,-1.0,0.0,-4.3,5.84375,-1.2,1.0],"extras":{"jsc_role":"facade","og_decor":{"collision":{"event":"none","kind":"none","material":"stone","mode":"auto"}},"og_import":{"game":"jak2","level":"ctygenb"},"og_model":"prefab-j2-ctygen-kit-wall"},"piece":{"src":0,"node":"city-canal-wall-01.mb-0","colors":"neutral:0.36","jak2":true,"tod":"city-canal-wall-01.mb-54"}},
+  {"name":"JSC_Collision_Metal.001","parent":-1,"kind":"render","matrix":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0],"extras":{"jsc_collision":"metal","og_decor":{"collision":{"event":"none","kind":"invisible","material":"metal","mode":"auto"}},"og_model":"prefab-j2-ctygen-kit-wall-collision-metal"},"mesh":[{"material":0,"pos":[],"idx":[]}],"boxes":[0,1]}
+ ]
+}
