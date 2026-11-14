@@ -35,6 +35,7 @@ import base64
 import json
 import math
 import os
+import re
 import shutil
 import socket
 import struct
@@ -103,6 +104,11 @@ class Editor:
         else:
             with open(file, 'w', encoding='utf-8') as f:
                 json.dump(prefs_json, f)
+        # the levels of the game the pictures change become levels of yours at once, saved in the
+        # library's projects/ (<level>_custom): what this editor saves there is taken away at close()
+        lib = (prefs_json or {}).get('library_root') or ''
+        self.projects = os.path.join(lib, 'projects') if lib else ''
+        self.projects_before = set(os.listdir(self.projects)) if self.projects and os.path.isdir(self.projects) else set()
         env = dict(os.environ, WEBVIEW2_USER_DATA_FOLDER=wv2, JLE_PREFS_DIR=prefs,
                    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--remote-debugging-port=%d' % devtools)
         self.proc = subprocess.Popen([exe, '--lang', 'en', '--remote-port', str(port)], env=env,
@@ -178,6 +184,15 @@ class Editor:
         self.sock.close()
         self.proc.terminate()
         self.proc.wait(timeout=30)
+        # the projects this editor saved by itself in the library (a level of the game changed)
+        if self.projects and os.path.isdir(self.projects):
+            for name in sorted(set(os.listdir(self.projects)) - self.projects_before):
+                path = os.path.join(self.projects, name)
+                junction = getattr(os.path, 'isjunction', lambda _: False)(path)
+                if (os.path.isdir(path) and not os.path.islink(path) and not junction
+                        and re.search(r'_custom(-\d+)?$', name)):
+                    shutil.rmtree(path, ignore_errors=True)
+                    print('  taken away from the library: projects/%s (saved by the editor itself)' % name)
 
 
 class DevTools:
@@ -268,7 +283,7 @@ class DevTools:
         })()''' % (json.dumps(bool(within)), json.dumps(within or ''), json.dumps(label)))
 
     def tab(self, name):
-        """A panel of the bar of icons on the left: Levels, Build, Catalog, Prefabs, Groups."""
+        """A tab of the bar of icons on the left: Levels, Terrain, Prefabs, Catalog, Gameplay, Zones, Nav-mesh."""
         self.evaluate('document.querySelector(\'nav button[aria-label="%s"]\').click()' % name)
         time.sleep(0.3)
 
@@ -300,9 +315,12 @@ class DevTools:
         time.sleep(0.3)
 
     def key(self, key, ctrl=False, shift=False):
-        """A key pressed, for the interface's shortcuts (ui/lib/shortcuts.ts)."""
+        """A key pressed, for the interface's shortcuts (ui/lib/shortcuts.ts), then let go: its
+        modifiers too (else the terrain brush, which follows Shift, stays the other way)."""
         self.evaluate('window.dispatchEvent(new KeyboardEvent("keydown", %s))'
                       % json.dumps({'key': key, 'ctrlKey': ctrl, 'shiftKey': shift, 'bubbles': True}))
+        self.evaluate('window.dispatchEvent(new KeyboardEvent("keyup", %s))'
+                      % json.dumps({'key': key, 'ctrlKey': False, 'shiftKey': False, 'bubbles': True}))
         time.sleep(0.3)
 
     def move_window(self, title, to):
@@ -386,6 +404,35 @@ def write_picture(path, png):
 
 def out(feature, name):
     return os.path.join(OUT, feature, name)
+
+
+def more_settings(e, open_it=True):
+    """The inspector's More settings unfolded (its exact place, surfaces, preview...) or folded."""
+    e.web.evaluate('''(() => {
+      const d = [...document.querySelectorAll("aside details")].find(
+        (d) => d.querySelector("summary").textContent.trim() === "More settings");
+      if (d && d.open !== %s) { d.open = %s; d.dispatchEvent(new Event("toggle")); }
+    })()''' % (json.dumps(open_it), json.dumps(open_it)))
+    time.sleep(0.4)
+
+
+def view_discs(e, path):
+    """The stretch handles' orange discs (ui/render/stretch_tool) in a picture of the window just
+    taken: their centers, in the page's pixels, inside the 3D view."""
+    from PIL import Image
+    x0, y0, w, h = e.web.view()
+    with Image.open(path) as im:
+        px = im.convert('RGB').load()
+        found = [(x, y) for y in range(int(y0), int(y0 + h), 2) for x in range(int(x0), int(x0 + w), 2)
+                 if abs(px[x, y][0] - 249) < 12 and abs(px[x, y][1] - 115) < 18 and px[x, y][2] < 60]
+    groups = []
+    for p in found:
+        g = next((g for g in groups if abs(g[0][0] - p[0]) < 24 and abs(g[0][1] - p[1]) < 24), None)
+        if g:
+            g.append(p)
+        else:
+            groups.append([p])
+    return [(sum(x for x, _ in g) / len(g), sum(y for _, y in g) / len(g)) for g in groups if len(g) > 8]
 
 
 def open_level(e, name, actors=False, add=()):
@@ -516,12 +563,8 @@ def levels(args, e):
     e.shot(out('levels', 'several-levels.png'), settle=3)
     open_level(e, 'ctyinda', add=['ctyindb'])
     e.call('select', {'level': 'ctyindb'})
-    e.call('set_camera', {'level': 'ctyindb'})
+    e.call('set_camera', {'frame': {'level': 'ctyindb'}})
     e.shot(out('levels', 'level-selected.png'), settle=3)
-    open_level(e, 'ctyport')
-    e.call('set_view', {'game_view': True, 'hour': 12})
-    camera(e, 60, 30, 1560, -52.4, -10.4)
-    e.shot(out('levels', 'water.png'), settle=3)
 
 
 def street_of_prefabs(e):
@@ -535,14 +578,6 @@ def street_of_prefabs(e):
 
 
 def selecting(args, e):
-    # a building of Spargus selected, the move gizmo on it; a bridge of the industrial zone and the
-    # scale gizmo
-    open_level(e, 'wascitya')
-    house = max(e.call('list_assemblies', {'min_elements': 40, 'limit': 20})['assemblies'], key=lambda a: len(a['ids']))
-    e.call('select', {'ids': house['ids']})
-    e.call('set_camera', {'frame': house['ids'], 'yaw_deg': 30, 'pitch_deg': -25})
-    e.web.key('w')
-    e.shot(out('selecting', 'select.png'), settle=3)
     # a catwalk of the industrial zone stretched along its length, the scale gizmo on it
     open_level(e, 'ctyindb')
     walks = [n for n in e.call('find_nodes', {'name': 'catwalk', 'kind': 'render', 'limit': 200})['nodes']
@@ -611,6 +646,39 @@ def arranging(args, e):
     e.web.menu('Edit', 'History...')
     e.shot(out('selecting', 'history.png'), settle=1.5)
     e.web.close_windows()
+    resizing(args, e)
+
+
+def resizing(args, e):
+    # a wall of the slums selected, the Scale mode (R): its orange arrows, the right one pointed at,
+    # then dragged and held
+    new_street(e)
+    e.call('build_structure', {'kind': 'wall', 'level': 'ctysluma', 'position': [0, 0, 0], 'length': 24})
+    e.call('set_camera', {'position': [10, 18, 45], 'look_at': [0, 5, 0]})
+    e.web.key('r')
+    e.shot(out('selecting', 'arrows.png'), settle=4)
+    discs = view_discs(e, out('selecting', 'arrows.png'))
+    if discs:
+        right = max(discs, key=lambda d: d[0])
+        e.web.mouse('moved', right)
+        e.shot(out('selecting', 'arrows.png'), settle=1, mouse=True)
+        to = (right[0] + 170, right[1] + 8)
+        e.web.drag(right, to, release=False, steps=25, pause=0.04)
+        e.shot(out('selecting', 'arrow-drag.png'), settle=1.2, mouse=True)
+        e.web.mouse('released', to, 'left', 0, 0, 1)
+        time.sleep(5)
+    e.web.key('w')
+    # the eraser over a house of the slums: outlined red, its name by the cursor
+    e.call('build_structure', {'kind': 'house', 'level': 'ctysluma', 'position': [0, 0, -45], 'floors': 1})
+    e.call('select', {'ids': []})
+    e.call('set_camera', {'position': [12, 16, -10], 'look_at': [0, 6, -45]})
+    time.sleep(3)
+    e.web.key('x')
+    e.web.mouse('moved', e.web.center(-6, 0))
+    time.sleep(0.2)
+    e.web.mouse('moved', e.web.center())
+    e.shot(out('selecting', 'eraser.png'), settle=1.5, mouse=True)
+    e.web.key('Escape')
 
 
 def groups_(args, e):
@@ -620,8 +688,9 @@ def groups_(args, e):
     g = e.call('group', {'ids': [i for g in square for i in g], 'name': 'Little square'})
     e.call('select', {'group': g['group']})
     e.call('set_camera', {'position': [10, 55, 120], 'look_at': [-10, 5, 10]})
-    e.web.tab('Groups')
+    e.web.menu('Edit', 'Groups...')
     e.shot(out('groups', 'panel.png'), settle=3)
+    e.web.close_windows()
     # two trees grouped: Ctrl+Shift+G, a name typed
     e.call('ungroup', {'group': g['group']})
     e.call('select', {'ids': square[1] + square[2]})
@@ -639,8 +708,8 @@ def catalog(args, e):
     b = e.call('get_status')['document']['bounds']
     frame(e, [b['min'], b['max']], 140, -28, 0.7)
     e.web.tab('Catalog')
-    for tab, name in (('Objects', 'objects.png'), ('Interactive', 'interactive.png'), ('Effects', 'effects.png'),
-                      ('Models', 'models.png'), ('Decor', 'decor-search.png'), ('Materials', 'materials.png')):
+    for tab, name in (('Interactive', 'interactive.png'), ('Effects', 'effects.png'), ('Decor', 'decor-search.png'),
+                      ('Materials', 'materials.png')):
         e.web.click(tab)
         if tab == 'Decor':
             e.web.type_into('aside input[placeholder^="Search the decor"]', 'catwalk')
@@ -650,10 +719,14 @@ def catalog(args, e):
 def prefabs(args, e):
     open_level(e, 'ctyinda')
     e.web.tab('Prefabs')
-    e.shot(out('prefabs', 'panel.png'), settle=5)
+    time.sleep(5)
     e.web.type_into('aside input[placeholder^="Search"]', 'gate')
     e.shot(out('prefabs', 'search.png'), settle=4)
     e.web.type_into('aside input[placeholder^="Search"]', '')
+    # the custom prefabs, the game's folded away
+    e.web.click("The game's prefabs")
+    e.shot(out('prefabs', 'custom.png'), settle=5)
+    e.web.click("The game's prefabs")
     # a tower of Spargus selected whole (its assembly), then made a prefab: the small pieces left out
     open_level(e, 'wascitya')
     houses = e.call('list_assemblies', {'min_elements': 40, 'limit': 60})['assemblies']
@@ -661,34 +734,31 @@ def prefabs(args, e):
     e.call('select', {'assembly': house['ids'][0]})
     frame(e, house['box'], 30, -32, 1.4)
     e.shot(out('prefabs', 'assembly.png'), settle=3)
-    e.web.click('Create a prefab')
+    e.web.click('Create a prefab...')
     e.shot(out('prefabs', 'create.png'), settle=1)
     e.web.close_windows()
+    # a building of the slums placed as variants: two placed (1, and 2 mirrored), the third being
+    # placed (the inspector's Another variant and Mirrored), the mouse in the view
+    new_street(e)
+    e.call('set_view', {'game_view': False})
+    building = os.path.join(LIBRARY, 'prefabricated', 'game', 'jak3', 'ctysluma', 'slum-building-two-floors.glb')
+    if os.path.exists(building):
+        for x, variant, mirror in ((-40, 1, False), (40, 2, True)):
+            e.call('place', {'kind': 'prefab', 'name': 'Slum building (two floors)', 'variant': variant, 'mirror': mirror,
+                             'position': [x, 0.25, -40], 'on_ground': True})
+        e.call('select', {'ids': []})
+        e.call('set_camera', {'position': [0, 75, 125], 'look_at': [0, 0, -20]})
+        e.web.engine('start_prefab_placement', {'path': building.replace(os.sep, '/'), 'name': 'Slum building (two floors)'})
+        e.web.engine('vary_placement', {'variant': 3})
+        at = e.web.center(0, 170)
+        for k in range(4):
+            e.web.mouse('moved', (at[0] - 12 + 4 * k, at[1]))
+            time.sleep(0.2)
+        e.shot(out('prefabs', 'variant.png'), settle=4, mouse=True)
+        e.web.engine('stop_placement', {})
 
 
 def building(args, e):
-    # a yard of the port: a floor and walls in the style of ctyport, one of them bent
-    e.call('new_level', {'discard_changes': True})
-    e.loaded()
-    e.call('set_view', {'game_view': False})
-    style = {'kind': 'shape', 'style': 'ctyport'}
-    e.call('place', dict(style, name='ground', position=[0, 0, 0], size=[24, 0.5, 24]))
-    e.call('place', dict(style, name='wall', position=[0, 0, -12], size=[24, 6, 0.5]))
-    e.call('place', dict(style, name='wall', position=[-12, 0, 0], size=[24, 6, 0.5], yaw_deg=90, bend=-60))
-    e.call('place', dict(style, name='pillar', position=[-4, 0, 6], size=[2, 5, 2], round=1))
-    e.call('place', dict(style, name='stairs', position=[4, 0.5, 2], size=[3, 4, 9], steps=12, bend=120, yaw_deg=180))
-    e.call('select', {'ids': []})
-    e.web.engine('level_style', {'level': 'ctyport'})
-    e.call('set_camera', {'position': [20, 18, 26], 'look_at': [0, 1, -2]})
-    e.web.tab('Build')
-    e.shot(out('building', 'shapes.png'), settle=3)
-    # the Build panel at its level style: what it measured of the port
-    e.web.evaluate("""(() => {
-      const h = [...document.querySelectorAll("aside h3")].find((h) => h.textContent.trim() === "In the style of a level");
-      h && h.scrollIntoView({block: "start"});
-    })()""")
-    e.call('set_camera', {'position': [14, 9, 17], 'look_at': [0, 1.5, -1]})
-    e.shot(out('building', 'style.png'), settle=3)
     structures(args, e)
     gameplay(args, e)
     terrain(args, e)
@@ -699,7 +769,7 @@ def building(args, e):
         e.call('open_level', {'name': 'atoll', 'game': 'jak2', 'actors': False, 'discard_changes': True})
         e.loaded()
         e.call('set_view', {'game_view': True, 'hour': 11, 'weather': 'few_clouds'}, check=False)
-        e.call('set_camera', {'all': True})
+        e.call('set_camera', {'frame': 'all'})
         e.shot(out('building', 'jak2-level.png'), settle=4)
 
 
@@ -789,24 +859,18 @@ def my_model(args, e):
         lamp = e.call('place', {'kind': 'model', 'path': path, 'position': [0, 0.5, 0]})['nodes'][0]['id']
         e.call('select', {'ids': [lamp]})
         e.call('set_camera', {'position': [5, 3.5, 7], 'look_at': [0, 2, 0]})
+        more_settings(e)
         e.web.evaluate("""(() => {
           const h = [...document.querySelectorAll("h3")].find((h) => h.textContent.startsWith("Imported model"));
           h && h.scrollIntoView({block: "start"});
         })()""")
         e.shot(out('building', 'my-model.png'), settle=3)
+        more_settings(e, False)
     finally:
         if not had:
             shutil.rmtree(os.path.join(folder, 'street-lamp'), ignore_errors=True)
             if os.path.isdir(folder) and not os.listdir(folder):
                 os.rmdir(folder)
-
-
-def scroll_to(e, heading):
-    """The left panel scrolled to its section `heading` (its title as shown, in capitals)."""
-    e.web.evaluate("""(() => {
-      const h = [...document.querySelectorAll("aside h3")].find((h) => h.textContent.trim().toLowerCase() === %s);
-      h && h.scrollIntoView({block: "start"});
-    })()""" % json.dumps(heading.lower()))
 
 
 def structures(args, e):
@@ -835,20 +899,14 @@ def structures(args, e):
     e.call('capture_view', {'width': 800, 'height': 450}, image=out('building', 'wall-back.png'))
     grown = e.call('set_structure', {'id': walls[0]['ids'][0], 'size': [60, 22, 0]})
     e.call('select', {'ids': [grown['ids'][0]]})
-    e.web.tab('Build')
     e.call('set_camera', {'position': [-66, 20, 40], 'look_at': [-66, 10, -20]})
     e.shot(out('building', 'wall-grown.png'), settle=4)
-    # a house of the slums in the slums, the Build panel at its house
+    # a house of the slums in the slums
     open_level(e, 'ctysluma')
     e.call('set_view', {'game_view': True, 'hour': 11, 'weather': 'few_clouds'})
     e.call('build_house', {'level': 'ctysluma', 'position': [1142, 12, 198], 'seed': 1})
     e.call('select', {'ids': []})
     e.call('set_camera', {'position': [1124, 12.6, 229], 'look_at': [1142, 20, 198]})
-    e.web.tab('Build')
-    for _ in range(2):
-        e.web.engine('level_style', {'level': 'ctysluma'})
-        time.sleep(2)
-    scroll_to(e, "Structures like this level's")
     e.shot(out('building', 'house.png'), settle=10)
 
 
@@ -866,8 +924,7 @@ def gameplay(args, e):
     e.call('place', {'kind': 'gameplay', 'name': 'creature', 'creature': 'grunt', 'position': [32, 4, 0], 'yaw_deg': -90})
     e.call('select', {'ids': []})
     e.call('set_camera', {'position': [12, 14, 30], 'look_at': [16, -2, 0]})
-    e.web.tab('Build')
-    scroll_to(e, 'Gameplay')
+    e.web.tab('Gameplay')
     e.shot(out('building', 'gameplay.png'), settle=6)
     # a moving platform between the second and third steps, its route drawn: selected, the
     # inspector's route
@@ -881,8 +938,7 @@ def gameplay(args, e):
     for x, z in ((-12, -6), (6, 4), (14, -10)):
         e.call('place', {'kind': 'shape', 'name': 'box', 'position': [x, 0.5, z], 'size': [4, 3, 4]})
     e.call('select', {'ids': []})
-    e.web.tab('Build')
-    scroll_to(e, 'Gameplay')
+    e.web.tab('Nav-mesh')
     e.web.click('Make it for the whole level')
     time.sleep(8)
     e.call('select', {'ids': []})
@@ -891,13 +947,47 @@ def gameplay(args, e):
 
 
 def brush(e, **settings):
-    """The terrain brush's settings (its window's)."""
+    """The terrain brush's settings (the Terrain tab's)."""
     e.web.engine('set_brush', settings)
 
 
 def terrain(args, e):
-    """The terrain brush: hills of the desert shaped, the right button raising one, the magnet brush.
-    The editor's own view (the sand as it is, without a level's light)."""
+    """The Terrain tab: two of the slums' grounds painted (each one texture of their ground), hills
+    of the desert shaped, the right button raising one, the magnet brush. The editor's own view (the
+    ground as it is, without a level's light)."""
+    # the slums' zone opened in the tab, their grounds shown; a stroke of their cobbles, one of the
+    # dirt of their ditches
+    e.call('new_level', {'discard_changes': True})
+    e.loaded()
+    e.call('set_view', {'game_view': False})
+    e.web.tab('Terrain')
+    e.web.click('Ground')
+    brush(e, style_level='ctysluma', floor_texture='slum-ground-01', mode='paint', size=16)
+    for _ in range(120):
+        g = e.web.engine('terrain_ground', {'level': 'ctysluma'})
+        if g and not g.get('reading') and g.get('grounds'):
+            break
+        time.sleep(0.5)
+    e.web.evaluate('''(() => { for (const s of document.querySelectorAll("summary"))
+        if (s.textContent.trim().startsWith("Slums")) { if (!s.parentElement.open) s.click(); return; } })()''')
+    for _ in range(60):
+        time.sleep(1)
+        if not e.web.evaluate('document.body.innerText.includes("Reading its decor")'):
+            break
+    e.call('set_camera', {'position': [0, 30, 44], 'look_at': [0, 0, 0]})
+    time.sleep(1)
+    for dy, ground in ((20, 'slum-ground-01'), (90, 'city-slum-ground-2-ditch-03')):
+        brush(e, floor_texture=ground)
+        for attempt in range(4):
+            before = e.web.engine('get_state', {})['history']['revision']
+            e.web.drag(e.web.center(-300, dy), e.web.center(300, dy), steps=40, pause=0.04)
+            time.sleep(2.5)
+            if e.web.engine('get_state', {})['history']['revision'] != before:
+                break
+            print('terrain-paint: the stroke painted nothing, again', flush=True)
+            time.sleep(3)
+    e.web.mouse('moved', e.web.center(80, -120))
+    e.shot(out('building', 'terrain-paint.png'), settle=5, mouse=True)   # its textures loaded
     # the magnet brush next to a terrain laid 3 m up: the square at its level, then held
     e.call('new_level', {'discard_changes': True})
     e.loaded()
@@ -906,12 +996,12 @@ def terrain(args, e):
                            'height': 3, 'relief': False})
     e.call('set_camera', {'position': [-10, 20, 34], 'look_at': [6, 2, 0]})
     e.call('select', {'ids': [t['id']]})
-    e.web.tab('Build')
-    e.web.key('b')
+    e.web.tab('Levels')
+    e.web.tab('Terrain')
     brush(e, mode='paint', magnet=True, size=6)
     e.call('select', {'ids': []})
     time.sleep(1)
-    # beside its far edge (the brush's window covers the right of the view)
+    # beside its far edge
     side = e.web.center(-120, -40)
     for k in range(6):
         e.web.mouse('moved', (side[0] - 30 + k * 6, side[1]))
@@ -923,7 +1013,7 @@ def terrain(args, e):
     e.web.key('Escape')
     e.web.mouse('released', to, 'left', 0, 0, 1)
     brush(e, magnet=False)
-    e.web.key('b')
+    e.web.tab('Levels')
     # hills of the desert: a riverbed dug, a yard flattened and walled, a hill raised
     e.call('new_level', {'discard_changes': True})
     e.loaded()
@@ -939,8 +1029,7 @@ def terrain(args, e):
         e.call('terrain', dict(stroke, id=tid))
     e.call('select', {'ids': [tid]})
     e.call('set_camera', {'position': [-30, 55, 100], 'look_at': [8, 0, -10]})
-    e.web.tab('Build')
-    e.web.key('b')
+    e.web.tab('Terrain')
     brush(e, mode='paint', magnet=False, size=8)
     e.call('select', {'ids': []})
     time.sleep(1.5)
@@ -955,11 +1044,11 @@ def terrain(args, e):
     e.shot(out('building', 'terrain-raise.png'), settle=0.8, mouse=True)
     e.web.key('Escape')
     e.web.mouse('released', (at[0], at[1] - 110), 'right', 0, 0, 1)
-    e.web.key('b')
+    e.web.tab('Levels')
 
 
 def topology(args, e):
-    """A floor whose faces were cut in four, half of them picked and pulled up 1 m: a step."""
+    """A floor whose points of the left half's top were picked and moved up 1 m: a slope."""
     e.call('new_level', {'discard_changes': True})
     e.loaded()
     e.call('set_view', {'game_view': False})
@@ -967,17 +1056,16 @@ def topology(args, e):
     e.call('select', {'ids': [f['nodes'][0]['id']]})
     e.web.key('t')
     time.sleep(0.5)
-    # the faces cut in four (as Faces, All, Subdivide do), none picked
-    e.web.engine('topology_select', {'faces': True, 'all': True})
-    e.web.engine('topology_subdivide')
-    e.web.engine('topology_select', {'all': False})
-    # a box over the top faces of the left half: seen from the side at the floor's middle, the top
-    # faces' centers are above the middle of the view, the bottom ones under it
+    # a box over the top points of the left half: seen from the side at the floor's middle, the top
+    # points are above the middle of the view, the bottom ones under it
     e.call('set_camera', {'position': [0, 0.25, 20], 'look_at': [0, 0.25, 0]})
     time.sleep(1)
     x, y, w, h = e.web.view()
     e.web.drag((x + 2, y + 2), e.web.center(-2, -2), steps=8)
-    e.web.engine('topology_extrude', {'distance': 1})
+    # moved up 1 m, as the gizmo's arrow does
+    up = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1]
+    e.web.engine('topology_drag', {'frame': [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], 'delta': up})
+    e.web.engine('topology_drag_end', {'op': 'translate'})
     e.call('set_camera', {'position': [8, 7, 10], 'look_at': [0, 0.5, 0]})
     e.shot(out('building', 'topology.png'), settle=1)
     e.web.key('t')
@@ -992,9 +1080,11 @@ def preview(args, e):
     e.call('select', {'ids': [fid]})
     frame(e, f['nodes'][0]['box'], 35, -18, 1.3)
     time.sleep(3)
+    more_settings(e)
     e.web.click('Break it')
     e.shot(out('building', 'preview.png'), settle=1.2)
     e.web.click('Stop', check=False, wait=0)
+    more_settings(e, False)
 
 
 def game_rendering(args, e):
@@ -1006,8 +1096,7 @@ def game_rendering(args, e):
     e.call('set_view', {'game_view': True, 'hour': 12, 'weather': 'clear'})
     e.web.menu('View', 'Sky, hour and weather...')
     e.shot(out('game-rendering', 'noon-clear.png'), settle=4)
-    for name, hour, weather in (('dusk', 18.3, 'few_clouds'), ('storm', 15, 'storm_rain'), ('night', 22.5, 'clear'),
-                                ('haze', 7.5, 'haze')):
+    for name, hour, weather in (('dusk', 18.3, 'few_clouds'), ('storm', 15, 'storm_rain'), ('night', 22.5, 'clear')):
         e.call('set_view', {'hour': hour, 'weather': weather})
         e.shot(out('game-rendering', '%s.png' % name), settle=3)
     e.call('set_view', {'hour': 12, 'weather': 'few_clouds'})
