@@ -18,6 +18,7 @@ pub mod bvh;
 mod ground;
 pub mod jak1_light;
 pub mod level_style;
+pub mod light_bake;
 pub mod particles;
 pub mod pick;
 pub mod relight;
@@ -27,7 +28,6 @@ pub mod story;
 pub mod terrain;
 #[cfg(test)]
 mod tests;
-pub mod topology;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -484,6 +484,9 @@ pub struct Node {
   pub extras: Value,
   /// its lighting in the game, when known (Render)
   pub tod: Option<Arc<TodColors>>,
+  /// its lighting before the light was computed (scene/light_bake): what each computation starts
+  /// from
+  pub unlit: Option<Arc<TodColors>>,
   pub visible: bool,
   /// not selectable (the terrain)
   pub locked: bool,
@@ -502,6 +505,7 @@ impl Default for Node {
       mesh: None,
       extras: json!({}),
       tod: None,
+      unlit: None,
       visible: true,
       locked: false,
       story_hidden: false,

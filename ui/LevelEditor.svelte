@@ -11,6 +11,7 @@
   import IconCheck from "~icons/mdi/check";
   import IconGame from "~icons/mdi/run-fast";
   import IconNavmesh from "~icons/mdi/foot-print";
+  import IconLighting from "~icons/mdi/lightbulb-on-outline";
   import IconZones from "~icons/mdi/cube-scan";
   import IconMap from "~icons/mdi/map";
   import IconPackage from "~icons/mdi/package-variant";
@@ -31,6 +32,7 @@
   import GamePanel from "./components/panels/GamePanel.svelte";
   import ZonesPanel from "./components/panels/ZonesPanel.svelte";
   import NavmeshPanel from "./components/panels/NavmeshPanel.svelte";
+  import LightingPanel from "./components/panels/LightingPanel.svelte";
   import LevelsPanel from "./components/panels/LevelsPanel.svelte";
   import PrefabsPanel from "./components/panels/PrefabsPanel.svelte";
   import TerrainPanel from "./components/panels/TerrainPanel.svelte";
@@ -125,18 +127,9 @@
     if (tauri && !embedded) getCurrentWindow().setTitle(text);
   });
 
-  // the terrain brush started (its key, the guide): its tab shows its settings; the collision
-  // tool's window: open while the tool is
+  // the terrain brush started (its key, the guide): its tab shows its settings
   $effect(() => {
     if (s.tool === "terrain") untrack(() => (ui.leftTab = "terrain"));
-  });
-  $effect(() => {
-    const on = s.tool === "collision";
-    untrack(() =>
-      on
-        ? !windows.isOpen("collision") && windows.open("collision")
-        : windows.close("collision"),
-    );
   });
 
   // the left panel's tabs: the levels, their ground, what is placed on it, what makes them games
@@ -196,6 +189,13 @@
       icon: IconNavmesh,
       panel: NavmeshPanel,
     },
+    {
+      id: "lighting",
+      key: "tab.lighting",
+      guide: "lighting",
+      icon: IconLighting,
+      panel: LightingPanel,
+    },
   ];
   // what a click selects follows the tab: its gameplay elements, its zones, else anything
   $effect(() => {
@@ -213,10 +213,7 @@
   const rightW = $derived(Math.max(260, Math.min(right, width * 0.4)));
 
   // the inspector: only while something is selected or a tool shows its settings in it
-  const inspecting = $derived(
-    s.selection.count > 0 ||
-      ["place", "build", "topology"].includes(s.tool as string),
-  );
+  const inspecting = $derived(s.selection.count > 0 || s.tool === "place");
 
   const statusKey = $derived(
     `status.${s.tool === "select" ? "select" : s.tool}`,

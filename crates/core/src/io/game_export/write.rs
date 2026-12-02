@@ -227,6 +227,8 @@ pub fn export_level(
   // --- the decor -------------------------------------------------------------------------------
   let mut eo = ExportOptions {
     mode: ExportMode::Builder,
+    // Jak 1's palettes are times of the day, not Jak 3's (and Jak II's) layers of light
+    jak1_light: game == "jak1",
     ..Default::default()
   };
   let mut hidden = 0;
@@ -266,18 +268,7 @@ pub fn export_level(
         continue;
       }
       let b = ZoneBox::new(&cache.worlds[i], &mesh.bounds());
-      if !z.water.is_empty() && z.look != K_OCEAN_LOOK {
-        let material = mesh.prims.first().map_or(-1, |p| p.material);
-        // a box's top in cells; another shape's (a round basin) its own top
-        let look = water_look(&z.look);
-        let boxed = n.extras["og_shape"]["kind"]
-          .as_str()
-          .is_none_or(|k| k == "box");
-        let mut surface = if boxed {
-          water_surface(&b, look, material)
-        } else {
-          water_surface_of(&cache.worlds[i], mesh, look, material)
-        };
+      if let Some(mut surface) = zone_water_surface(&n.extras, &cache.worlds[i], mesh) {
         surface.name = format!("{}-water", n.name);
         eo.extra_meshes
           .push((Arc::new(surface), json!({"set_collision": 1, "ignore": 1})));
@@ -740,6 +731,16 @@ pub fn export_level(
   }
 
   // --- the actors ------------------------------------------------------------------------------
+  // Jak 1's nav meshes: triangles, 255 at most (other_games::Jak1Nav); a creature on a larger one
+  // walks none (left out)
+  let jak1_navs: Vec<Option<other_games::Jak1Nav>> = if game == "jak1" {
+    o.navmeshes.iter().map(other_games::Jak1Nav::new).collect()
+  } else {
+    Vec::new()
+  };
+  let nav_under = |p: Vec3| {
+    navmesh_under(&o.navmeshes, p).filter(|&k| game != "jak1" || jak1_navs[k].is_some())
+  };
   // first the actors exported and their names (no other actor of the level has it), by their id
   // in the game: the links between actors by id become links by name (the builder numbers the
   // actors again)
@@ -764,6 +765,10 @@ pub fn export_level(
         .get("etype")
         .and_then(Value::as_str)
         .unwrap_or_default();
+      // a lamp: its light is in the palettes of what it lights (scene/light_bake), no actor
+      if etype == crate::scene::light_bake::K_LAMP {
+        continue;
+      }
       if etype == K_START || etype == K_CHECKPOINT {
         if exported_part(i) && cache.visible[i] {
           let t = Transform::from_matrix(&cache.worlds[i]);
@@ -776,8 +781,13 @@ pub fn export_level(
         }
         continue;
       }
-      // the objects of the catalog are Jak 3's
-      if !jak3 {
+      // the objects of the catalog are Jak 3's; Jak 1's and Jak II's levels get their creatures
+      // (data/creatures.json)
+      let spawn = n
+        .extras
+        .get(K_SPAWN)
+        .and_then(|_| spawn_of(game, etype));
+      if !jak3 && spawn.is_none() {
         if exported_part(i) && cache.visible[i] && !etype.is_empty() {
           notes.add("export.note.game_actors", etype, 1);
         }
@@ -844,7 +854,8 @@ pub fn export_level(
       }
       // a creature's spawn point: on a nav mesh, or the creature could not walk (left out)
       if n.extras.get(K_SPAWN).is_some()
-        && navmesh_under(&o.navmeshes, cache.worlds[i].col3(3)).is_none()
+        && spawn.is_none_or(|s| s.nav)
+        && nav_under(cache.worlds[i].col3(3)).is_none()
       {
         notes.add("export.note.spawn_no_navmesh", &n.name, 1);
         continue;
@@ -868,6 +879,8 @@ pub fn export_level(
     }
   }
   let mut actor_lines: Vec<String> = Vec::new();
+  // Jak 1's creatures on a nav mesh: (their name, the mesh)
+  let mut jak1_links: Vec<(String, usize)> = Vec::new();
   let mut art_groups: BTreeSet<String> = BTreeSet::new();
   let mut model_textures: BTreeSet<String> = BTreeSet::new();
   let mut kill_masks = 0;
@@ -954,6 +967,15 @@ pub fn export_level(
       {
         need(&data.effect_code_files(strip_quote(art)));
       }
+    }
+    // a creature of Jak 1 or Jak II: its code and models, from data/creatures.json
+    let spawn = n
+      .extras
+      .get(K_SPAWN)
+      .and_then(|_| spawn_of(game, &e.ty));
+    if let Some(s) = spawn.filter(|_| !jak3) {
+      need(&s.code);
+      art_groups.extend(s.art.iter().cloned());
     }
     // its behavior, as a type of the level deriving its own, the actors it names by their names in
     // the level
@@ -1047,14 +1069,26 @@ pub fn export_level(
     // its data (res lumps)
     let mut lump = Map::new();
     lump.insert("name".into(), e.name.clone().into());
-    // a creature: the nav mesh it walks on (its entity's id, written with the nav meshes)
+    // a creature: the nav mesh it walks on (its entity's id, written with the nav meshes; Jak 1's
+    // set by the level's code), Jak 1's and Jak II's a patrol on it; none for one walking none
     if n.extras.get(K_SPAWN).is_some()
-      && let Some(k) = navmesh_under(&o.navmeshes, pos)
+      && spawn.is_none_or(|s| s.nav)
+      && let Some(k) = nav_under(pos)
     {
-      lump.insert(
-        "nav-mesh-actor".into(),
-        json!(["uint32", nav_first_aid(base_id) + k as u32]),
-      );
+      if game == "jak1" {
+        jak1_links.push((e.name.clone(), k));
+      } else {
+        lump.insert(
+          "nav-mesh-actor".into(),
+          json!(["uint32", nav_first_aid(base_id) + k as u32]),
+        );
+      }
+      if !jak3 {
+        lump.insert("path".into(), other_games::patrol_path(&o.navmeshes[k], pos));
+      }
+    }
+    for (tag, v) in spawn.iter().flat_map(|s| &s.lump) {
+      lump.insert(tag.clone(), v.clone());
     }
     let types = n.extras.get("lump_types").filter(|t| t.is_object());
     if let Some(Value::Object(lj)) = n.extras.get("lump") {
@@ -1357,9 +1391,8 @@ pub fn export_level(
 
   let mut nav_line = String::new();
   let mut nav_blob = None;
-  if !jak3 && !o.navmeshes.is_empty() {
-    // linked by the level's code, Jak 3's
-    notes.add("export.note.game_navmeshes", "", o.navmeshes.len());
+  if game == "jak1" {
+    // Jak 1's: those its creatures walk on, in the level's code
   } else if !o.navmeshes.is_empty() {
     // their ids far after the actors' (a creature names its nav mesh by it)
     let first = nav_first_aid(base_id);
@@ -1377,12 +1410,19 @@ pub fn export_level(
           .unwrap_or_else(|| format!("nav-mesh-{i}")),
       })
       .collect();
-    let nav = dir.join(format!("{}-nav.json", o.name));
-    write_navmesh_blob(&entries, &nav)?;
+    if jak3 {
+      let nav = dir.join(format!("{}-nav.json", o.name));
+      write_navmesh_blob(&entries, &nav)?;
+      rep.files.push(from_path(&nav));
+      nav_line = format!("  \"nav_data\": \"{install_dir}{}-nav.json\",\n", o.name);
+    } else if let Some((e, problem)) = entries
+      .iter()
+      .find_map(|e| Some((e, crate::navmesh::navmesh_problem(e.mesh)?)))
+    {
+      return Err(format!("{}: {problem}", e.name));
+    }
     nav_blob = Some(navmesh_blob(&entries));
-    rep.files.push(from_path(&nav));
     rep.navmeshes = entries.len();
-    nav_line = format!("  \"nav_data\": \"{install_dir}{}-nav.json\",\n", o.name);
   }
 
   // the regions of the level replaced (the levels the game loads and shows around it), the zones'
@@ -1512,7 +1552,17 @@ pub fn export_level(
   }
   j += "  ]\n}\n";
   if !jak3 {
-    j = other_games::jsonc(game, o, from, auto_walls, base_id, &regions_line);
+    let arts: Vec<String> = art_groups.iter().cloned().collect();
+    j = other_games::jsonc(
+      game,
+      o,
+      from,
+      auto_walls,
+      base_id,
+      &regions_line,
+      &arts,
+      &actor_lines,
+    );
   }
   let jsonc = dir.join(format!("{}.jsonc", o.name));
   write_text(&jsonc, &j)?;
@@ -1521,7 +1571,10 @@ pub fn export_level(
   // what OpenGOAL's level builder does not write in a level of its own, set by the level's code when
   // the game births it (its definition calls it): its visibility, the tree of its translucent
   // surfaces (when some exported material is), its nav meshes (Jak 3's game, slot 33)
-  if jak3 && !replacing {
+  // Jak II's builder writes no tree for them either: its level gets the same code, for them alone
+  // (its login-func)
+  let mut login = false;
+  if (jak3 && !replacing) || game == "jak2" {
     let only: HashSet<u32> = eo.only.iter().copied().collect();
     let translucent = water_surfaces > 0
       || scene.nodes.iter().any(|n| {
@@ -1535,7 +1588,41 @@ pub fn export_level(
             })
           })
       });
-    generated += &level_login_code(&o.name, translucent, nav_blob.as_ref());
+    // Jak II's creatures: everything visible (they are born) and their nav meshes
+    let creatures = !jak3 && !actor_lines.is_empty();
+    // Jak II's lamps: a mood lighting them (Jak 3's city's does)
+    let lamps = !jak3
+      && (0..count).any(|i| {
+        cache.visible[i] && crate::scene::light_bake::lamp_of(&scene.nodes[i].extras).is_some()
+      });
+    if jak3 || translucent || creatures || lamps {
+      generated += &level_login_code(
+        &o.name,
+        jak3,
+        jak3 || creatures,
+        translucent,
+        nav_blob.as_ref(),
+        lamps,
+      );
+      login = true;
+    }
+  } else if game == "jak1" && !actor_lines.is_empty() {
+    // Jak 1's creatures: the nav meshes they walk on, everything visible
+    let mut navs: Vec<(String, &other_games::Jak1Nav)> = Vec::new();
+    let mut links = Vec::new();
+    let mut used: Vec<usize> = Vec::new();
+    for (actor, k) in &jak1_links {
+      let at = used.iter().position(|u| u == k).unwrap_or_else(|| {
+        used.push(*k);
+        // named by its number: the editor's names may repeat or not suit the game's symbols
+        navs.push((format!("nav-{k}"), jak1_navs[*k].as_ref().unwrap()));
+        used.len() - 1
+      });
+      links.push((actor.clone(), at));
+    }
+    rep.navmeshes = navs.len();
+    generated += &other_games::jak1_creature_code(&o.name, &navs, &links);
+    login = true;
   }
 
   // the level's code: the behaviors set in the editor
@@ -1585,7 +1672,14 @@ pub fn export_level(
   }
   gd += &format!("  \"{}.go\"\n  ))\n", o.name);
   if !jak3 {
-    gd = other_games::gd(game, o);
+    let arts: Vec<String> = art_groups.iter().cloned().collect();
+    gd = other_games::gd(
+      game,
+      o,
+      &code_files,
+      login.then_some(code_stem.as_str()),
+      &arts,
+    );
   }
   let gd_path = dir.join(format!("{}.gd", o.name));
   write_text(&gd_path, &gd)?;
@@ -1637,6 +1731,7 @@ pub fn export_level(
       bottom,
       &checkpoints,
       scene.settings.haze,
+      login,
     )
   } else if let Some(r) = replaced {
     // the game's own definition stays as it is (continue points, music, missions...): a line after
@@ -1684,8 +1779,9 @@ pub fn export_level(
   let mut game_gp = vec![format!("(build-custom-level \"{}\")", o.name)];
   if !generated.is_empty() {
     let mut line = format!(
-      "(goal-src \"levels/{}/{code_stem}.gc\" \"entity-debug\"",
-      o.name
+      "(goal-src \"levels/{}/{code_stem}.gc\" \"{}\"",
+      o.name,
+      other_games::code_dependency(game)
     );
     for f in &code_files {
       line += &format!(" \"{f}\"");

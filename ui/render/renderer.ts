@@ -939,11 +939,13 @@ export class Renderer {
       const actor_model = (n.flags & NodeFlag.UnderActor) !== 0;
       const reference = (n.flags & NodeFlag.Reference) !== 0;
       if (!rs.show_actors && actor_model) continue;
-      // the decor is the game view's (the actors' models and the levels shown for reference are not)
+      // the decor is the game view's (the actors' models, the levels shown for reference and the
+      // boxes the game never draws are not)
       if (
         rs.game_view &&
         !actor_model &&
         !reference &&
+        !(n.flags & NodeFlag.EditorOnly) &&
         !this.editorDrawn.has(n.id)
       )
         continue;

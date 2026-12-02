@@ -269,32 +269,12 @@
           run: () => windows.open("groups"),
         },
         null,
-        // the tools beside the gizmo: its axes, a mesh's points and faces, the collision
+        // the tools beside the gizmo: its axes
         {
           label: t("toolbar.local"),
           checked: s.gizmo.local,
           guide: "local",
           run: () => call("set_gizmo", { local: !s.gizmo.local }),
-        },
-        {
-          label: t("toolbar.topology"),
-          checked: s.tool === "topology",
-          enabled: s.tool === "topology" || !!s.selection.topology_editable,
-          guide: "topology",
-          run: () =>
-            call(s.tool === "topology" ? "stop_topology" : "start_topology"),
-        },
-        {
-          label: t("toolbar.collision"),
-          checked: s.tool === "collision",
-          enabled: doc,
-          guide: "collision_tool",
-          run: () =>
-            call(
-              s.tool === "collision"
-                ? "stop_collision_tool"
-                : "start_collision_tool",
-            ),
         },
       ],
     },
@@ -340,7 +320,6 @@
         view("ocean", "menu.view.ocean", "menu.view.ocean.tip"),
         view("fog", "menu.view.fog"),
         view("navmesh", "menu.view.navmesh"),
-        view("collision", "menu.view.collision"),
         view("labels", "menu.view.labels"),
         view("grid", "menu.view.grid"),
         view("textures", "menu.view.textures"),

@@ -50,7 +50,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::editor::arrange::{K_CHECKPOINT, K_SPAWN, K_START};
+use crate::editor::arrange::{K_CHECKPOINT, K_SPAWN, K_START, spawn_of};
 use crate::i18n::{tr, tr_en};
 use crate::io::behaviors::{
   BehaviorKind, Condition, ConditionKind, behavior_code, behavior_kind, behavior_type_name,
@@ -63,8 +63,8 @@ use crate::io::game_data::{GameData, LevelInfo};
 use crate::io::gltf::{ExportMode, ExportOptions, ImportOptions, export_glb, import_gltf};
 use crate::io::nav_export::{NavExportEntry, navmesh_blob, write_navmesh_blob};
 use crate::io::zones::{
-  K_OCEAN_LOOK, Zone, ZoneBox, water_look, water_surface, water_surface_of, zone_choices, zone_of,
-  ocean_fill_code, zone_regions,
+  K_OCEAN_LOOK, Zone, ZoneBox, ocean_fill_code, zone_choices, zone_of, zone_regions,
+  zone_water_surface,
 };
 use crate::math::{
   AABB, Mat4, Quat, Ray, Transform, Vec3, cross, dot, length, length2, normalize, radians,
@@ -81,7 +81,7 @@ pub use builder::{builder_lump_value, builder_surface};
 use collision::*;
 pub(crate) use collision::{TriGrid, collision_group_level, collision_hot_spots, piece_level};
 pub use collision::{collision_levels, default_decor_collision, own_level_node};
-pub use other_games::game_name;
+pub use other_games::{code_dependency, game_name};
 use readme::*;
 pub use write::export_level;
 

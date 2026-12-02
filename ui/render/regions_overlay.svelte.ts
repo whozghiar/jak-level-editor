@@ -6,6 +6,7 @@
 // starts, green his checkpoints), shown with the gameplay elements (View > Gameplay elements).
 
 import { engine } from "../lib/engine.svelte";
+import { has, t } from "../lib/i18n";
 import { call } from "./engine";
 import { rgba, textBox } from "./labels";
 import { add, length, packRgba, sub, type Vec3 } from "./math";
@@ -47,15 +48,6 @@ export const regionColors: Record<string, [number, number, number]> = {
   other: [0.7, 0.7, 0.7],
 };
 
-/** Shows the game's checkpoints and level loads (the Gameplay tab's shortcut). */
-export function showLoadsAndContinues(on: boolean) {
-  regions.shown = on;
-  if (on)
-    for (const k of ["load", "continue"])
-      if (!regions.kinds.includes(k)) regions.kinds = [...regions.kinds, k];
-  viewport.requestRedraw();
-}
-
 let key = "";
 async function read(k: string) {
   const r: Region[] | null = await call("level_regions", {}).catch(() => null);
@@ -74,9 +66,27 @@ export function refreshRegions() {
 const flags = () => !!engine.state.view?.gameplay;
 const shown = (r: Region) =>
   !r.replaced &&
-  (r.kind === "continue" ? flags() : regions.shown && regions.kinds.includes(r.kind));
+  (r.kind === "continue"
+    ? flags()
+    : regions.shown && regions.kinds.includes(r.kind));
 // a continue point where Jak enters the level (its name says start), else one he comes back to
 const starts = (r: Region) => r.name.includes("start");
+
+/** A region's name in words: a continue point of the game ("ctyindb-bbush-2") said as what it is
+ * and the words of its name ("Checkpoint · side mission 2"), the level's name left out; the others
+ * as the game names them. */
+export function regionLabel(r: Region): string {
+  if (r.kind !== "continue") return r.name || r.kind;
+  const rest = r.name.startsWith(`${r.level}-`)
+    ? r.name.slice(r.level.length + 1)
+    : r.name;
+  const words = rest
+    .split("-")
+    .filter((w) => w && w !== "start" && w !== "checkpoint")
+    .map((w) => (has(`continue.word.${w}`) ? t(`continue.word.${w}`) : w));
+  const kind = t(starts(r) ? "continue.start" : "continue.checkpoint");
+  return words.length ? `${kind} · ${words.join(" ")}` : kind;
+}
 
 // a flag as editor/arrange's marker_mesh: a pole 2.4 m high, its cloth 1 x 0.6 m, a ring at its foot
 function flag(rd: Renderer, at: Vec3, color: number) {
@@ -136,7 +146,7 @@ function names(ctx: CanvasRenderingContext2D) {
     const [cr, cg, cb] = regionColors[kind] ?? regionColors.other;
     textBox(
       ctx,
-      r.name || r.kind,
+      regionLabel(r),
       s,
       [3, 1],
       3,

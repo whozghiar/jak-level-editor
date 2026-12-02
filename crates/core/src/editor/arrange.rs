@@ -3,6 +3,7 @@
 //! placed in the view (the Game tab: where Jak starts, the checkpoints he continues
 //! from, the zones he falls to his death in; the export writes them: io/game_export).
 
+use std::collections::HashMap;
 use std::f32::consts::PI;
 use std::sync::Arc;
 
@@ -32,10 +33,67 @@ pub const K_ROUTE_POINT: &str = "route-point";
 /// its actor is the creature's type, with og_spawn: the editor shows its flag, never the creature
 pub const K_CREATURE: &str = "creature-spawn";
 pub const K_SPAWN: &str = "og_spawn";
-/// the creatures a spawn point offers: enemies born in the game as entities of a level of their own
-/// (checked in the game; a spydroid is never born so, only by the city's squads, and a marauder
-/// born so runs out of stack: the game dies)
-pub const K_CREATURES: [&str; 4] = ["grunt", "kg-grunt", "flitter", "roboguard"];
+/// A creature a spawn point offers in a level of its game: the `spawn` of a creature of
+/// data/creatures.json, an enemy or animal born in the game as an entity of a level of its own.
+/// Jak 3's (each checked in the game, 2026-11-25, with F5: born, walking its nav mesh, attacking
+/// Jak; dogat wanders and never attacks): left out, a spydroid is never born so, only by the city's
+/// squads; a marauder born so runs out of stack (the game dies); mh-bat and gekko need a path;
+/// spyder, mantis, the mine spiders, dp-bipedal, egg-spider and rapid-gunner do not build in a
+/// level of their own (their code needs the vehicles' or another level's). Jak II's (each checked
+/// in the game, 2026-12-02, with F5, in groups of 4 or 5: born, attacking Jak): left out, the yakow
+/// (OpenGOAL's level builder fails reading its model), the bosses, those needing a path network,
+/// actor groups, a manager, a mission or city traffic (wasp, hover guards, jellyfish, predator,
+/// bombbot, hosehead, centipede, mammoth, pegasus, fort-robotank, the citizens). Jak 1's (built
+/// with the official compiler, never played: no Jak 1 installed): left out, the bosses, those
+/// living along paths or tasks (muse, pelican, robber, gnawer, swamp bat, flying lurker...), in
+/// water (shark, jungle fish), the flut flut and the spawners (yeti, mother spider).
+/// tools/gen_creature_spawns.py writes their code and art groups (Jak 3's are in its game data).
+#[derive(Clone, Debug, serde::Deserialize)]
+pub struct Spawn {
+  /// the actor type placed
+  #[serde(rename = "type")]
+  pub etype: String,
+  /// Jak 1 and Jak II: the code files (.o stems) the level's DGO brings for it, in their order
+  #[serde(default)]
+  pub code: Vec<String>,
+  /// Jak 1 and Jak II: its art groups ("<name>-ag")
+  #[serde(default)]
+  pub art: Vec<String>,
+  /// it walks a nav mesh: placed on one, else the export leaves it out
+  #[serde(default = "yes")]
+  pub nav: bool,
+  /// res lumps it gets (as the level builder reads them)
+  #[serde(default)]
+  pub lump: serde_json::Map<String, Value>,
+}
+
+fn yes() -> bool {
+  true
+}
+
+/// The creatures a level of `game` can place, in the order of data/creatures.json
+pub fn spawns(game: &str) -> &'static [Spawn] {
+  static ALL: std::sync::LazyLock<HashMap<String, Vec<Spawn>>> = std::sync::LazyLock::new(|| {
+    let j: Value =
+      serde_json::from_str(include_str!("../../../../data/creatures.json")).unwrap_or_default();
+    ["jak1", "jak2", "jak3"]
+      .iter()
+      .map(|g| {
+        let list = j[g].as_array().into_iter().flatten();
+        let spawns = list
+          .filter_map(|c| serde_json::from_value(c.get("spawn")?.clone()).ok())
+          .collect();
+        (g.to_string(), spawns)
+      })
+      .collect()
+  });
+  ALL.get(game).map_or(&[], Vec::as_slice)
+}
+
+/// The creature of `game` placed as `etype`
+pub fn spawn_of(game: &str, etype: &str) -> Option<&'static Spawn> {
+  spawns(game).iter().find(|s| s.etype == etype)
+}
 
 /// How the selection is repeated (Edit > Repeat the selection)
 #[derive(Clone, Debug, PartialEq)]
@@ -151,7 +209,8 @@ impl Editor {
   }
 
   /// The material of a water look: the game's texture of its level (read from the library), as
-  /// see-through as the look, flowing in the view; made once (-1: the library lacks it)
+  /// see-through as the look, still as the game draws it (zones::zone_water_surface); made once
+  /// (-1: the library lacks it)
   pub(crate) fn water_material(&mut self, look: &WaterLook) -> i32 {
     let name = format!("jle-water-{}", look.id);
     if let Some(i) = self.scene.materials.iter().position(|m| m.name == name) {
@@ -184,14 +243,13 @@ impl Editor {
       texture,
       alpha: AlphaMode::Blend,
       cutoff: 0.0,
-      water: true,
       ..Default::default()
     })
   }
 
   /// How a zone is drawn in the editor: its material, its color (the vertex colors), meters per
   /// repeat of its texture. A water its look's texture and tint (blue when the library lacks it), the
-  /// others purple, seen through
+  /// others seen through, in the color chosen for them (purple by default)
   pub(crate) fn zone_look(&mut self, z: &Zone) -> (i32, Vec4, f32) {
     if !z.water.is_empty() {
       let look = if z.look.is_empty() {
@@ -212,6 +270,14 @@ impl Editor {
         look.tile,
       );
     }
+    if let Some([r, g, b]) = crate::io::zones::zone_color(&z.color) {
+      let white = Vec4::new(1.0, 1.0, 1.0, 0.18);
+      return (
+        zone_material(&mut self.scene, "zone-tint", white),
+        Vec4::new(r, g, b, 1.0),
+        2.0,
+      );
+    }
     let purple = Vec4::new(0.6, 0.3, 1.0, 0.12);
     (
       zone_material(&mut self.scene, "zone", purple),
@@ -221,8 +287,44 @@ impl Editor {
   }
 }
 
+/// A lamp's marker: a bulb of its color on a pole, the light at the bulb (light_bake::K_LAMP_HEIGHT)
+pub fn lamp_mesh(rgb: [f32; 3]) -> Arc<Mesh> {
+  use crate::scene::light_bake::K_LAMP_HEIGHT;
+  let mut mesh = Mesh::new();
+  mesh.name = "marker-lamp".into();
+  let mut add = |size: Vec3, at: Vec3, color: Vec4| {
+    let shape = make_shape(
+      &ShapeParams {
+        kind: "cylinder".into(),
+        size,
+        sides: 10,
+        ..Default::default()
+      },
+      -1,
+    );
+    let mut p = shape.prims[0].clone();
+    for v in &mut p.pos {
+      *v += at;
+    }
+    p.col = vec![color; p.pos.len()];
+    mesh.prims.push(p);
+  };
+  let grey = Vec4::new(0.3, 0.3, 0.3, 1.0);
+  add(Vec3::new(0.1, K_LAMP_HEIGHT - 0.3, 0.1), Vec3::default(), grey);
+  add(Vec3::new(0.8, 0.05, 0.8), Vec3::default(), grey);
+  add(
+    Vec3::new(0.55, 0.6, 0.55),
+    Vec3::new(0.0, K_LAMP_HEIGHT - 0.3, 0.0),
+    Vec4::new(rgb[0], rgb[1], rgb[2], 1.0),
+  );
+  Arc::new(mesh)
+}
+
 /// A flag on a pole, the color of what it marks: in the editor only (the export never draws it)
 pub fn marker_mesh(kind: &str) -> Arc<Mesh> {
+  if kind == crate::scene::light_bake::K_LAMP {
+    return lamp_mesh(crate::scene::light_bake::LampSettings::default().rgb());
+  }
   let color = if kind == K_START {
     Vec4::new(0.15, 0.45, 1.0, 1.0)
   } else if kind == K_ROUTE_POINT {
@@ -537,10 +639,12 @@ impl Editor {
         .into();
       }
       "creature" => {
-        // which creature: one of those the game lets a level place, which it has
+        // which creature: one of those the level's game lets a level place (Jak 3's, which its
+        // game data has)
         let creature = self.placing.creature.clone();
-        if !K_CREATURES.contains(&creature.as_str())
-          || !self.game_data().is_some_and(|d| d.has_type(&creature))
+        let game = self.scene.settings.game().to_string();
+        if spawn_of(&game, &creature).is_none()
+          || (game == "jak3" && !self.game_data().is_some_and(|d| d.has_type(&creature)))
         {
           return false;
         }
@@ -577,6 +681,16 @@ impl Editor {
           ..Default::default()
         };
         pl.extras = json!({ "og_zone": zone_json(&zone) });
+      }
+      "lamp" => {
+        // a light of the level (scene/light_bake): its settings those chosen, lit around it at once
+        use crate::scene::light_bake::{K_LAMP, K_LAMP_KEY, LampSettings};
+        let lamp = serde_json::from_value::<LampSettings>(self.placing.lamp.clone())
+          .unwrap_or_default()
+          .clamped();
+        pl.kind = PlacementKind::Marker;
+        pl.name = K_LAMP.into();
+        pl.extras = json!({ K_LAMP_KEY: lamp });
       }
       "death_zone" => {
         pl.kind = PlacementKind::Shape;
@@ -740,14 +854,20 @@ impl Editor {
         continue; // a level shown to compare with
       }
       let p = cache.worlds[i].col3(3);
-      let stranded = kind == "creature" && crate::navmesh::navmesh_under(&meshes, p).is_none();
-      // the zone's description, to know it in a list
-      let what = crate::io::zones::zone_of(&n.extras).map_or(String::new(), |z| z.description);
-      out.push(
-        json!({"id": n.id, "kind": kind, "name": n.name, "etype": etype,
+      let walks = spawn_of(self.scene.settings.game(), etype).is_none_or(|s| s.nav);
+      let stranded =
+        kind == "creature" && walks && crate::navmesh::navmesh_under(&meshes, p).is_none();
+      // the zone's description and color, to know it in a list and in the view
+      let (what, color) = crate::io::zones::zone_of(&n.extras)
+        .map_or((String::new(), String::new()), |z| (z.description, z.color));
+      let mut item = json!({"id": n.id, "kind": kind, "name": n.name, "etype": etype,
         "position": [p.x, p.y, p.z], "stranded": stranded, "level": self.level_of(n.id),
-        "description": what}),
-      );
+        "description": what, "color": color});
+      if let Some(l) = crate::scene::light_bake::lamp_of(&n.extras) {
+        item["color"] = json!(l.color);
+        item["lamp"] = json!(l);
+      }
+      out.push(item);
     }
     for id in routed {
       if let Some(n) = self.scene.find(id) {
@@ -821,6 +941,9 @@ impl Editor {
         let once = a.get("once").and_then(Value::as_bool).unwrap_or(false);
         if let Some(c) = a.get("creature").and_then(Value::as_str) {
           self.placing.creature = c.into();
+        }
+        if let Some(l) = a.get("lamp").filter(|l| l.is_object()) {
+          self.placing.lamp = l.clone();
         }
         if self.start_gameplay_placement(s("what"), once) {
           self.placement_mesh();
@@ -997,8 +1120,7 @@ mod tests {
     assert_eq!(ed.zone_info(zone[0]).unwrap()["description"], "Loads the beach");
     ed.selection = [zone[0]].into();
     assert!(ed.labels_call().to_string().contains("zone: Loads the beach"));
-    // a zone: no topology, no assembly of its own (itself)
-    assert!(!ed.topology_editable(zone[0]));
+    // a zone: no assembly of its own (itself)
     ed.select_assembly(zone[0]);
     assert!(ed.selection.len() == 1 && ed.selection.contains(&zone[0]));
     // View > Zones off: neither drawn nor clicked (still in the scene, exported)
@@ -1013,6 +1135,28 @@ mod tests {
     assert!(hit(&ed) != zone[0] && !drawn(&ed) && ed.scene.find(zone[0]).is_some());
     ed.call("set_view", &json!({"zones": true})).unwrap();
     assert!(!ed.start_gameplay_placement("dragon", true));
+  }
+
+  #[test]
+  fn the_creatures_of_each_game() {
+    // data/creatures.json: Jak 3's 13 (their code from its game data), Jak 1's and Jak II's with
+    // their code and models
+    assert_eq!(spawns("jak3").len(), 13);
+    assert!(spawn_of("jak3", "dogat").is_some_and(|s| s.code.is_empty()));
+    let juicer = spawn_of("jak2", "juicer").unwrap();
+    assert!(juicer.nav && juicer.code.last().unwrap() == "juicer" && juicer.art == ["juicer-ag"]);
+    assert!(spawn_of("jak1", "junglesnake").is_some_and(|s| !s.nav));
+    assert!(spawn_of("jak1", "juicer").is_none() && spawn_of("jak2", "babak").is_none());
+    // a level for Jak II places its creatures, not Jak 3's, without any game data
+    let (mut ed, _) = editor_with_boxes(0);
+    ed.scene.settings.game = "jak2".into();
+    for (c, ok) in [("juicer", true), ("kg-grunt", false), ("babak", false)] {
+      ed.placing.creature = c.into();
+      assert_eq!(ed.start_gameplay_placement("creature", true), ok, "{c}");
+    }
+    ed.scene.settings.game = "jak1".into();
+    ed.placing.creature = "babak".into();
+    assert!(ed.start_gameplay_placement("creature", true));
   }
 
   #[test]

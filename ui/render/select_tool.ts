@@ -1,7 +1,7 @@
 // The select tool (src/app/app.cpp viewport_interaction, select_tool, drag_offset, update_outlines,
 // draw_cursor_info, draw_move_preview, start/update/finish_free_rotation): a click selects what the
-// cursor points at (Shift or Ctrl: in or out), a click again at the same place the next element
-// under it, a double click or the button held still its whole group, a drag on empty space a box,
+// cursor points at (a prefab placed: all of it; Shift or Ctrl: in or out), a click again at the
+// same place that element alone, then the next element under it, a double click or the button held still its whole group, a drag on empty space a box,
 // a drag on the selection moves it, the right button held on the selection turns it. The view shows
 // what the mouse does while it moves (SceneStore.setPreview); what it decides goes to the engine as
 // one call (one undo step). It acts only while the tool is "select" (engine.state.tool): the other
@@ -115,8 +115,6 @@ class SelectTool {
   private info_busy = false;
   private mouse: Vec2 = [-1, -1];
   private over = false; // the cursor over the view, nothing above it (m_mouse_over_vp)
-  // the topology tool: what the cursor points at, for the right button (no hover there)
-  private under = 0;
   private shift = false;
   private ctrl = false;
   private last_press = { time: -1, at: [0, 0] as Vec2, count: 0 };
@@ -162,11 +160,6 @@ class SelectTool {
 
   private active(): boolean {
     return engine.state.tool === "select";
-  }
-
-  // the topology tool: the right button on the selection turns it too (start_free_rotation)
-  private topology(): boolean {
-    return engine.state.tool === "topology";
   }
 
   /** On the viewport attached (Viewport.svelte); returns what detaches it. */
@@ -253,12 +246,7 @@ class SelectTool {
     const s = engine.state;
     const g = viewport.gizmo?.gizmo;
     if (g) {
-      g.op =
-        s.gizmo.mode === "rotate"
-          ? GizmoOp.Rotate
-          : s.gizmo.mode === "scale"
-            ? GizmoOp.Scale
-            : GizmoOp.Translate;
+      g.op = s.gizmo.mode === "rotate" ? GizmoOp.Rotate : GizmoOp.Translate;
       g.space = s.gizmo.local ? GizmoSpace.Local : GizmoSpace.World;
       g.snap = { ...s.gizmo.snap };
     }
@@ -277,19 +265,12 @@ class SelectTool {
   }
 
   // the gizmo with this tool, not while the mouse moves or turns the selection itself; off when
-  // another tool takes over (the topology tool turns it on again for its own points)
+  // another tool takes over
   private syncGizmo() {
     const c = viewport.gizmo;
     const active = this.active();
-    // the Scale mode: the stretch handles instead (stretch_tool.svelte.ts)
     if (c && (active || this.was_active))
-      c.enabled =
-        active &&
-        !this.moving &&
-        !this.free_rotating &&
-        engine.state.gizmo.mode !== "scale";
-    // the topology tool's, on its points: not while the element turns
-    else if (c && this.topology()) c.enabled = !this.free_rotating;
+      c.enabled = active && !this.moving && !this.free_rotating;
     this.was_active = active;
   }
 
@@ -348,8 +329,7 @@ class SelectTool {
           this.hover_want = null;
           this.hover_cam = camKey(viewport.camera);
           const hit = await this.pick(at);
-          this.under = hit?.selectable ?? 0;
-          if (this.canHover()) this.setHovered(this.under);
+          if (this.canHover()) this.setHovered(hit?.selectable ?? 0);
         }
       } finally {
         this.hover_busy = false;
@@ -445,15 +425,6 @@ class SelectTool {
       m[1] < h &&
       document.elementFromPoint(e.clientX, e.clientY) === viewport.canvas;
     this.mods(e);
-    if (this.topology()) {
-      if (
-        this.over &&
-        !viewport.controls?.busy &&
-        !viewport.gizmo?.gizmo.active()
-      )
-        this.hover(m);
-      else this.under = 0;
-    }
     if (!this.active()) return;
     if (viewport.controls?.busy) return this.setHovered(0);
     // released while another button is held: no pointerup
@@ -588,7 +559,8 @@ class SelectTool {
       // a click again there takes that element alone
       else if (selected(target) && sel.length > 1 && !again)
         await call("select", { ids: [target], mode: "add" }); // made the primary one
-      else await call("select_only", { id: target });
+      // an element of a prefab placed: the whole prefab (a click again there: that element alone)
+      else await call("select_only", { id: target, prefab: !again });
     } else if (!shift && !ctrl) {
       await call("select_only", { id: 0 });
     }
@@ -641,9 +613,9 @@ class SelectTool {
 
   // the right button pressed on the selection (controls.hooks.rightPress): true when it turns it
   private startFreeRotation(): boolean {
-    const under = this.topology() ? this.under : this.hovered;
+    const under = this.hovered;
     if (
-      !(this.active() || this.topology()) ||
+      !this.active() ||
       viewport.gizmo?.gizmo.active() ||
       this.lmb ||
       !under ||
@@ -898,7 +870,9 @@ class SelectTool {
             g.name,
             g.roots.length,
           );
-        if (!g.roots.every(selected)) text += "\n" + t("cursor.select_group");
+        if (!g.roots.every(selected))
+          text +=
+            "\n" + t(g.prefab ? "cursor.select_prefab" : "cursor.select_group");
       }
     }
     if (!text) return;

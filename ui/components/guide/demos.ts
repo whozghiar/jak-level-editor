@@ -674,7 +674,6 @@ const NAV = shape("box", [1, 0.03, 1], [0.15, 0.9, 0.8]);
 const PLATFORM = shape("box", [2.2, 0.35, 2.2], [0.85, 0.7, 0.4]);
 const ROUTE_POLE = shape("cylinder", [0.15, 0.8, 0.15], [1, 0.85, 0.15]);
 const BAY = shape("box", [2, 3, 0.4], null);
-const PIER = shape("box", [0.45, 3.2, 0.8], [0.55, 0.5, 0.45]);
 
 /** The demos: drawDemo's names. */
 export const demoNames = [
@@ -804,7 +803,7 @@ export function drawDemo(
     if (t > 1 && t < 3.2) readout(grip, "Y %+.0f°", 45 * k);
     label(corner, "guide.demo.rotate");
   } else if (name === "scale") {
-    // the Scale mode's orange arrow on a side (stretch_tool): pulled, that side goes out, the
+    // a zone's orange arrow on a side (stretch_tool): pulled, that side goes out, the
     // other stays where it is; its size by the cursor
     period(4);
     const k = 1 + ease(t, 1, 2.8);
@@ -1080,21 +1079,16 @@ export function drawDemo(
           : "guide.demo.spawn_back",
     );
   } else if (name === "grow") {
-    // a wall pulled by the orange handle at its end: more bays and pillars, not a wider texture
+    // an element pulled by the orange handle at its end: longer that way, its other end kept
     period(5);
     // its left end stays where it is
     const x0 = -5;
     const len = 4 + 6 * ease(t, 1, 3.4);
-    const bays = Math.max(2, Math.round(len / 2));
-    const b = len / bays;
-    for (let i = 0; i < bays; i++)
-      mesh(
-        BAY,
-        chain(translate([x0 + b * (i + 0.5), 0, 0]), scale([b / 2, 1, 1])),
-        SELECTED,
-      );
-    for (let i = 0; i <= bays; i++)
-      mesh(PIER, translate([x0 + b * i, 0, 0]), SELECTED);
+    mesh(
+      BAY,
+      chain(translate([x0 + len / 2, 0, 0]), scale([len / 2, 1, 1])),
+      SELECTED,
+    );
     const tip: V3 = [x0 + len + 0.3, 1.5, 0];
     const grip = screen(tip);
     pic.overlay.push({ kind: "handle", at: grip, hot: t > 0.8 && t < 3.6 });

@@ -1,6 +1,5 @@
 use std::sync::Mutex;
 
-use super::catalog::SHAPES;
 use super::*;
 use crate::editor::remote::run_tool;
 use crate::io::test_library::real_library;
@@ -166,10 +165,10 @@ fn find_transform_undo_on_a_test_document() {
   assert_eq!(fail(&ed, "raycast", json!({})), "origin: [x, y, z]");
   assert_eq!(
     fail(&ed, "set_shape", json!({"id": floor + 100})),
-    "id: a shape (place kind 'shape')"
+    "id: a box made in the editor (a zone, water, the death zone)"
   );
   assert_eq!(
-    fail(&ed, "place", json!({"kind": "shape", "name": "box"})),
+    fail(&ed, "place", json!({"kind": "gameplay", "name": "checkpoint"})),
     "position: [x, y, z] in meters"
   );
 }
@@ -396,38 +395,29 @@ fn levels_of_the_real_library() {
 }
 
 #[test]
-fn shapes_placed_one_and_many() {
+fn placed_one_and_many() {
   let ed = editor();
-  let (floor, _) = test_document(&ed);
+  let (floor, crate_box) = test_document(&ed);
   // dropped onto the floor (its top at 0.5 m)
   let one = ok(
     &ed,
     "place",
-    json!({"kind": "shape", "name": "pillar", "position": [-5, 8, -5], "on_ground": true}),
+    json!({"kind": "gameplay", "name": "checkpoint", "position": [-5, 8, -5], "on_ground": true}),
   );
-  let pillar = &one["nodes"][0];
-  assert_eq!(pillar["position"], json!([-5.0, 0.5, -5.0]));
-  assert!(pillar["name"].as_str().unwrap().starts_with("pillar"));
-  assert_eq!(
-    fail(
-      &ed,
-      "place",
-      json!({"kind": "shape", "name": "blob", "position": [0, 0, 0]})
-    ),
-    SHAPES
-  );
+  assert_eq!(one["nodes"][0]["position"], json!([-5.0, 0.5, -5.0]));
   assert_eq!(
     fail(
       &ed,
       "place",
       json!({"kind": "thing", "name": "x", "position": [0, 0, 0]})
     ),
-    "kind: object, model, decor, prefab, shape or gameplay"
+    "kind: object, model, decor, prefab or gameplay"
   );
   // many at once, one undo step; an item refused says why
+  let before = ok(&ed, "get_status", json!({}))["document"]["elements"].as_u64().unwrap();
   let items = json!([
-    {"kind": "shape", "name": "box", "position": [1, 0.5, 1], "size": [1, 1, 1]},
-    {"kind": "shape", "name": "wall", "position": [6, 0.5, 1], "yaw_deg": 90},
+    {"kind": "gameplay", "name": "checkpoint", "position": [1, 0.5, 1]},
+    {"kind": "gameplay", "name": "death_zone", "position": [6, -20, 1], "size": [10, 1, 10]},
     {"kind": "object", "name": "nothing-of-the-sort", "position": [0, 0.5, 0]},
   ]);
   let many = ok(&ed, "place_many", json!({ "items": items }));
@@ -439,10 +429,11 @@ fn shapes_placed_one_and_many() {
       .unwrap()
       .starts_with("no object")
   );
-  assert_eq!(ok(&ed, "get_status", json!({}))["document"]["elements"], 5);
+  // (a checkpoint is its marker and the place Jak continues from)
+  assert!(ok(&ed, "get_status", json!({}))["document"]["elements"].as_u64().unwrap() > before);
   let undone = ok(&ed, "undo", json!({}));
   assert_eq!(undone["change"], strf!(tr("undo.place_many"), 2));
-  assert_eq!(ok(&ed, "get_status", json!({}))["document"]["elements"], 3);
+  assert_eq!(ok(&ed, "get_status", json!({}))["document"]["elements"], before);
   assert_eq!(ok(&ed, "get_node", json!({"id": floor}))["id"], floor);
   // what makes it playable: a checkpoint, a death zone of the size asked
   let cp = ok(
@@ -471,6 +462,13 @@ fn shapes_placed_one_and_many() {
   );
   assert!(set["music"] == "city1" && set["camera_distance"] == 15.0);
   assert!(fail(&ed, "set_zone", json!({"id": zid, "music": "nope"})).contains("music"));
+  // its color, to know it in the view: drawn in it; not a color: its default
+  let set = ok(&ed, "set_zone", json!({"id": zid, "color": "#33CC66"}));
+  assert_eq!(set["color"], "33cc66");
+  let shape = ok(&ed, "get_node", json!({"id": zid}))["shape"].clone();
+  assert!((shape["color"][1].as_f64().unwrap() - 0.8).abs() < 0.01, "{shape}");
+  let set = ok(&ed, "set_zone", json!({"id": zid, "color": "green"}));
+  assert_eq!(set["color"], "", "{set}");
   // a round water: a cylinder
   let pool = ok(
     &ed,
@@ -485,8 +483,8 @@ fn shapes_placed_one_and_many() {
       .as_array()
       .is_some_and(|v| !v.is_empty() && v.iter().all(|v| v["text"] == "press-to-jump"))
   );
-  // the pillar repeated in a row of 3, the copies dropped onto the ground
-  let id = pillar["id"].clone();
+  // the box repeated in a row of 3, the copies dropped onto the ground
+  let id = json!(crate_box);
   let rep = ok(
     &ed,
     "repeat",
@@ -495,4 +493,26 @@ fn shapes_placed_one_and_many() {
   assert_eq!(rep["copies"], 3);
   let moved = ok(&ed, "arrange", json!({"ids": rep["ids"], "how": "face"}));
   assert_eq!(moved["moved"], 0);
+}
+
+#[test]
+fn lamps_and_the_light_computed() {
+  let ed = editor();
+  let (floor, _) = test_document(&ed);
+  // a lamp: placed with its settings, its light on the floor at once
+  let lamp = ok(
+    &ed,
+    "place",
+    json!({"kind": "gameplay", "name": "lamp", "position": [-5, 0.5, -5],
+           "lamp": {"color": "ff8800", "radius": 12, "when": "always"}}),
+  );
+  let id = lamp["nodes"][0]["id"].clone();
+  let set = ok(&ed, "set_lamp", json!({"id": id, "radius": 300, "when": "flicker"}));
+  assert!(set["radius"] == 100.0 && set["when"] == "flicker" && set["color"] == "ff8800", "{set}");
+  assert!(fail(&ed, "set_lamp", json!({"id": floor})).contains("not a lamp"));
+  // the whole level's light: one undo step
+  let r = ok(&ed, "bake_light", json!({"sun": 0.6}));
+  assert!(r["nodes"].as_u64().unwrap() >= 2 && r["lamps"] == 1, "{r}");
+  let undone = ok(&ed, "undo", json!({}));
+  assert!(undone["change"].as_str().unwrap().contains(&strf!(tr("undo.bake_light"), 2)), "{undone}");
 }

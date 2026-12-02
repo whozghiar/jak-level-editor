@@ -1,7 +1,8 @@
 <script lang="ts">
-  // The Build panel's "Where creatures walk": the nav meshes of the whole level in one click, for a
-  // creature of a size chosen among three (the Nav meshes window keeps every setting), shown over
-  // the view, cleared; and how a moving object is given its route.
+  // The Nav-mesh tab's body: the nav meshes of the whole level in one click, for a creature of a
+  // size chosen among three (small, medium, large: what each means said under them; the Nav meshes
+  // window keeps every setting), shown over the view, cleared; and how a moving object is given its
+  // route.
   import { onMount } from "svelte";
   import { toggleView } from "../../lib/actions.svelte";
   import { engine } from "../../lib/engine.svelte";
@@ -75,8 +76,6 @@
   }
 </script>
 
-<p class="mt-2 font-semibold text-neutral-300">{t("walk.title")}</p>
-<Tip guide="walk" />
 <p class={muted}>
   {st?.nodes.length
     ? t("walk.made", st.nodes.length, Math.round(st.area))
@@ -96,6 +95,7 @@
   {/each}
 </div>
 <Tip text={t("walk.size.tip")} />
+{#if size}<p class={muted}>{t(`walk.size.${size}.about`)}</p>{/if}
 <div class="mt-1.5 flex flex-wrap gap-1.5">
   <button class={button} disabled={busy} onclick={make}
     >{t(busy ? "walk.making" : "walk.make")}</button

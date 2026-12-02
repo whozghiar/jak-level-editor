@@ -6,10 +6,8 @@
   import Tip from "../components/common/Tip.svelte";
   import { t } from "../lib/i18n";
   import { attachCoords, coords } from "./coords_overlay.svelte";
-  import { attachBuildTool } from "./build_tool.svelte";
   import { engine } from "../lib/engine.svelte";
   import { gameView } from "./game_view";
-  import { attachCollisionTool } from "./collision_tool.svelte";
   import { attachNavmeshOverlay } from "./navmesh_overlay";
   import { attachRouteOverlay } from "./route_overlay";
   import { effects } from "./particles";
@@ -20,7 +18,6 @@
   import { attachEraserTool } from "./eraser_tool.svelte";
   import { attachStretchTool } from "./stretch_tool.svelte";
   import { attachTerrainTool } from "./terrain_tool.svelte";
-  import { attachTopologyTool } from "./topology_tool.svelte";
   import { viewport } from "./viewport_api";
 
   let box: HTMLDivElement;
@@ -39,9 +36,6 @@
     const offPlace = attachPlaceTool();
     const offTools = [
       attachTerrainTool(),
-      attachTopologyTool(),
-      attachCollisionTool(),
-      attachBuildTool(),
       attachStretchTool(),
       attachEraserTool(),
       attachPreview(),

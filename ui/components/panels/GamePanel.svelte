@@ -2,7 +2,8 @@
   // The Gameplay tab (only the gameplay elements are selected while it is open): the level of the
   // project it works on (LevelPicker: what is created goes into it, and the level of the game it
   // replaces), Jak (where he starts, the checkpoints, the falls to death), the creatures, the water
-  // he swims in, and the list of the level's gameplay elements to find and change them. The zones
+  // he swims in, the level's check (what breaks it in red, what it lacks in grey, a click shows
+  // it) and the list of the level's gameplay elements to find and change them. The zones
   // and where creatures walk (the nav meshes) have their own tabs (ZonesPanel, NavmeshPanel).
   import { onMount, type Component } from "svelte";
   import IconCheckpoint from "~icons/mdi/flag-checkered";
@@ -12,12 +13,9 @@
   import IconWater from "~icons/mdi/waves";
   import { toggleView } from "../../lib/actions.svelte";
   import { engine } from "../../lib/engine.svelte";
-  import { t } from "../../lib/i18n";
+  import creatureData from "../../../data/creatures.json";
+  import { language, t } from "../../lib/i18n";
   import { call, onEngine } from "../../lib/rpc";
-  import {
-    regions,
-    showLoadsAndContinues,
-  } from "../../render/regions_overlay.svelte";
   import { viewport } from "../../render/viewport_api";
   import { check, heading, muted } from "../common/classes";
   import Dropdown from "../common/Dropdown.svelte";
@@ -47,11 +45,42 @@
   const placing = (name: string) =>
     s.tool === "place" && s.placement?.name === name;
 
-  // a creature's spawn point (its type)
-  const creatures = ["grunt", "kg-grunt", "flitter", "roboguard"];
-  let creature = $state("grunt");
+  // a creature's spawn point (its type): those a level of the document's game can place (the
+  // `spawn` of data/creatures.json, which the engine checks), by name, an animal's or a boss's
+  // said
+  type Creature = {
+    en: string;
+    fr: string;
+    kind: string;
+    spawn?: { type: string };
+  };
+  const creatures = $derived(
+    (
+      ((creatureData as Record<string, unknown>)[s.document.game] ??
+        []) as Creature[]
+    )
+      .filter((c) => c.spawn)
+      .map((c) => {
+        const name = language() === "fr" ? c.fr : c.en;
+        const hint =
+          c.kind === "enemy" ? "" : ` (${t(`creature.kind.${c.kind}`)})`;
+        return { value: c.spawn!.type, label: name + hint };
+      })
+      .sort((a, b) => a.label.localeCompare(b.label)),
+  );
+  let chosen = $state("");
+  // the one chosen, else the game's most common foe (Jak 1's babak, the others' grunt), else its first
+  const creature = $derived(
+    creatures.find((c) => c.value === chosen) ??
+      creatures.find((c) => c.value === "grunt" || c.value === "babak") ??
+      creatures[0],
+  );
   const startCreature = (once: boolean) =>
-    call("start_gameplay_placement", { what: "creature", creature, once });
+    call("start_gameplay_placement", {
+      what: "creature",
+      creature: creature?.value,
+      once,
+    });
 
   // what makes the level playable, to find it again
   type Playable = {
@@ -61,13 +90,16 @@
     position: [number, number, number];
     stranded?: boolean;
     level?: number;
+    points?: number;
   };
   let all = $state<Playable[]>([]);
   // the gameplay elements of the level chosen (the zones: their own tab)
   const playable = $derived(
     all.filter(
       (p) =>
-        p.kind !== "zone" && (p.level ?? 0) === (s.document.target_level ?? 0),
+        p.kind !== "zone" &&
+        p.kind !== "lamp" &&
+        (p.level ?? 0) === (s.document.target_level ?? 0),
     ),
   );
   const readPlayable = async () =>
@@ -76,6 +108,30 @@
     void readPlayable();
     return onEngine("jle:changed", readPlayable);
   });
+  // the level's check: what breaks it (red), what it lacks (grey), each with what it is about. A
+  // level replacing one of the game's keeps the game's start and continue points.
+  type Problem = { red: boolean; text: string; p?: Playable };
+  const problems = $derived.by(() => {
+    const out: Problem[] = [];
+    const of = (k: string) => playable.filter((p) => p.kind === k);
+    const own = !s.document.replaces;
+    const starts = of("start");
+    if (own && !starts.length)
+      out.push({ red: true, text: t("check.no_start") });
+    if (starts.length > 1)
+      out.push({ red: false, text: t("check.starts", starts.length) });
+    for (const p of playable.filter((p) => p.stranded))
+      out.push({ red: true, text: t("check.stranded", p.name), p });
+    for (const p of of("route").filter((p) => (p.points ?? 0) < 2))
+      out.push({ red: false, text: t("check.route_short", p.name), p });
+    if (own && !of("checkpoint").length)
+      out.push({ red: false, text: t("check.no_checkpoint") });
+    if (own && !of("death_zone").length)
+      out.push({ red: false, text: t("check.no_death") });
+    return out;
+  });
+  const reds = $derived(problems.filter((p) => p.red).length);
+
   // selected and shown, 6 m around it
   async function find(p: Playable) {
     await call("select", { ids: [p.id], mode: "replace" });
@@ -121,16 +177,6 @@
       {t("gameplay.shown")}
     </label>
     <Tip text={t("menu.view.gameplay.tip")} />
-    <label class="mt-1 flex cursor-pointer items-center gap-2 self-start">
-      <input
-        type="checkbox"
-        class={check}
-        checked={regions.shown && regions.kinds.includes("continue")}
-        onchange={(e) => showLoadsAndContinues(e.currentTarget.checked)}
-      />
-      {t("gameplay.game_points")}
-    </label>
-    <Tip text={t("gameplay.game_points.tip")} />
 
     <!-- Jak: where he starts, comes back, dies -->
     <h3 class={heading}>{t("game.section.jak")}</h3>
@@ -146,7 +192,7 @@
         class="{tile} {placing('creature-spawn') ? on : idle} shrink-0"
         onclick={() => startCreature(false)}
         onpointerdown={(e) =>
-          panelDrag(e, t(`creature.${creature}`), () => startCreature(true))}
+          panelDrag(e, creature?.label ?? "", () => startCreature(true))}
       >
         <IconCreature class="shrink-0 text-base text-orange-400" />
         <span class="truncate">{t("build.gameplay.kind.creature")}</span>
@@ -154,13 +200,10 @@
       <Tip text={t("build.gameplay.creature.tip")} />
       <div class="min-w-0 flex-1">
         <Dropdown
-          items={creatures.map((c) => ({
-            label: t(`creature.${c}`),
-            value: c,
-          }))}
-          value={creature}
-          label={t(`creature.${creature}`)}
-          onselect={(c) => (creature = c)}
+          items={creatures}
+          value={creature?.value ?? ""}
+          label={creature?.label ?? ""}
+          onselect={(c) => (chosen = c)}
         />
       </div>
     </div>
@@ -169,6 +212,31 @@
     <h3 class={heading}>{t("game.section.water")}</h3>
     <div class="grid grid-cols-2 gap-1.5">{@render marker(water)}</div>
 
+    <!-- the level's check -->
+    <h3 class={heading}>
+      {t("check.title")}
+      {#if reds}<span class="ml-1 text-red-400">{reds}</span>{/if}
+      {#if problems.length > reds}<span class="ml-1 text-neutral-400"
+          >{problems.length - reds}</span
+        >{/if}
+    </h3>
+    <Tip text={t("check.tip")} />
+    {#if problems.length}
+      <div class="flex flex-col">
+        {#each problems as pb, i (i)}
+          <button
+            class="rounded px-1 py-0.5 text-left {pb.red
+              ? 'text-red-300'
+              : 'text-neutral-400'} {pb.p
+              ? 'hover:bg-neutral-700'
+              : 'cursor-default'}"
+            onclick={() => pb.p && find(pb.p)}>{pb.text}</button
+          >
+        {/each}
+      </div>
+    {:else}
+      <p class="px-1 text-green-400">{t("check.ok")}</p>
+    {/if}
 
     {#if playable.length}
       <h3 class={heading}>{t("build.gameplay.list")}</h3>

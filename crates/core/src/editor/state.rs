@@ -37,9 +37,7 @@ impl Editor {
       self.jobs.keys().collect::<Vec<_>>(),
       self.remote_clients,
       self.placement_key(),
-      self.build_key(),
       self.brush_state(),
-      self.topology_key(),
       self.preview_state(),
       i18n_language(),
       self.scene.settings.game,
@@ -73,8 +71,6 @@ impl Editor {
       }
     };
     let story = self.story_state();
-    let topology = self.topology_state();
-    let build = self.build_state();
     let s = &self.game_chunks.stats;
     json!({
       "document": {
@@ -113,14 +109,11 @@ impl Editor {
         "hash": self.selection.iter().fold(super::fnv(0, primary as u64), |h, &id| super::fnv(h, id as u64)),
         "group": group,
         "level": self.level_of_node(primary),
-        "topology_editable": self.topology_editable(primary),
       },
       "clipboard_empty": self.clipboard.is_empty(),
       "tool": self.tool,
       "gizmo": self.gizmo,
       "brush": self.brush_state(),
-      "topology": topology,
-      "collision": self.collision_state(),
       "preview": self.preview_state(),
       "view": self.view,
       "story": story,
@@ -130,7 +123,6 @@ impl Editor {
         || self.catalog.store.pending() > 0,
       "remote_clients": self.remote_clients,
       "placement": self.placement_state(),
-      "build": build,
       "catalog": self.catalog_state(),
       "library_empty": self.library.is_empty(),
       "library_root": self.library_root,

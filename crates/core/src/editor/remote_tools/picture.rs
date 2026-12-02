@@ -95,7 +95,7 @@ impl Editor {
         .iter()
         .map(|(c, s)| json!({"color": hex(c), "share": (f64::from(*s) * 100.0).round() / 100.0}))
         .collect::<Vec<_>>(),
-      "next": "choose the level by what the picture shows (its architecture: skill-zone-design's entries)         and the user's words; list_prefabs gives the level's own buildings: place each one the picture         shows with a variant (and mirror) so that no two look alike, where the picture has it;         build_structure for the walls and floors between; then set_camera at the picture's viewpoint         and capture_view to compare",
+      "next": "choose the level by what the picture shows (its architecture: skill-zone-design's entries)         and the user's words; list_prefabs gives the level's own buildings: place each one the picture         shows with a variant (and mirror) so that no two look alike, where the picture has it;         what the level has no prefab for is modeled in Blender (the editor's add-on); then set_camera at the picture's viewpoint         and capture_view to compare",
     });
     Reply::Now(json!({"ok": true, "result": out, "image": base64(&png)}))
   }

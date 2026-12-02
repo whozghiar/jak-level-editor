@@ -1,5 +1,6 @@
 // Words over the view (panels.cpp): View > Labels, the names of the actors near the camera and of
-// the selection (ui_labels); in the empty view, where to start (ui_viewport_hint).
+// the selection (ui_labels); the names of the zones made in the editor over them, in their color,
+// while the zones are shown; in the empty view, where to start (ui_viewport_hint).
 
 import { engine } from "../lib/engine.svelte";
 import { t } from "../lib/i18n";
@@ -102,6 +103,8 @@ function labels(ctx: CanvasRenderingContext2D) {
     if (!(n.flags & NodeFlag.Visible)) continue;
     const text = names.get(n.id);
     if (text === undefined) continue;
+    // a zone's name is written over it already (zoneNames)
+    if (engine.state.view.zones && zones.some((z) => z.id === n.id)) continue;
     let p = col3(store.world(n), 3);
     const b = store.bounds(n);
     // meshes in world space: origin at 0
@@ -119,6 +122,60 @@ function labels(ctx: CanvasRenderingContext2D) {
       sel ? rgba(255, 180, 80) : rgba(230, 232, 236, 230),
     );
     drawn++;
+  }
+}
+
+// the zones made in the editor: their name over their box, in their color (asked again when the
+// document changes)
+let zones: { id: number; name: string; color?: string }[] = [];
+let zonesStale = true;
+let zonesBusy = false;
+
+function zoneNames(ctx: CanvasRenderingContext2D) {
+  const s = engine.state;
+  if (!s.view.zones || !s.document.open) return;
+  if (zonesStale && !zonesBusy) {
+    zonesStale = false;
+    zonesBusy = true;
+    call("gameplay_list", {})
+      .then(
+        (
+          list: { id: number; kind: string; name: string; color?: string }[],
+        ) => {
+          zones = (list ?? []).filter((p) => p.kind === "zone");
+        },
+      )
+      .catch(() => {})
+      .finally(() => {
+        zonesBusy = false;
+        viewport.requestRedraw();
+      });
+  }
+  const cam = viewport.camera.pos,
+    [w, h] = viewport.size();
+  for (const z of zones) {
+    const n = store.nodes.get(z.id);
+    if (!n || !(n.flags & NodeFlag.Visible)) continue;
+    const b = store.bounds(n);
+    if (!aabbValid(b)) continue;
+    const c = aabbCenter(b);
+    const top: [number, number, number] = [c[0], b.hi[1] + 0.5, c[2]];
+    if (length(sub(top, cam)) > 400) continue;
+    const p = viewport.project(top);
+    if (!p || p[0] < 0 || p[1] < 0 || p[0] > w || p[1] > h) continue;
+    const hex = z.color || "a855f7";
+    const [r, g, bl] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    ctx.font = FONT;
+    const tw = ctx.measureText(z.name).width;
+    textBox(
+      ctx,
+      z.name,
+      [p[0] - tw / 2, p[1] - LINE_HEIGHT],
+      [4, 2],
+      3,
+      rgba(10, 12, 14, 190),
+      rgba(r, g, bl),
+    );
   }
 }
 
@@ -145,9 +202,11 @@ export function attachLabels(): () => void {
   const offs = [
     onEngine("jle:changed", (p) => {
       if (!p || p.scene || p.selection || p.document) stale = true;
+      if (!p || p.scene || p.document) zonesStale = true;
     }),
     viewport.addOverlay2d((ctx) => {
       labels(ctx);
+      zoneNames(ctx);
       hint(ctx);
     }),
   ];

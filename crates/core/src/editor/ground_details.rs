@@ -1,10 +1,10 @@
 //! A ground and what lies on it. The terrain tool lays a plain ground of one of a level's grounds
-//! (one texture of its ground: terrain_ground lists them); the details (rocks, pebbles, a road's
+//! (one texture of its ground: the Terrain tab lists those of Haven City); the details (rocks, pebbles, a road's
 //! damage, craters) are prefabs placed on it. Documents made before that keep the details the tool
 //! strewed then (K_GROUND_DETAIL): they stay on their ground when it is raised, dug, smoothed or
 //! flattened, and go with the ground erased under them.
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::Editor;
 use crate::history::NodeChange;
@@ -36,30 +36,6 @@ fn ground_under(g: &TerrainGrid, x: f32, z: f32, r: f32, flat: bool) -> Option<f
 }
 
 impl Editor {
-  /// The grounds the terrain brush can lay of `level` (the call terrain_ground): {grounds: its
-  /// floor's texture and its other ground textures, each a ground of its own ({name, background}:
-  /// pictures palette?background=&name=)};
-  /// {reading} while its decor is read, {failed}, null for no level of the library
-  pub(crate) fn terrain_ground(&mut self, level: &str) -> Value {
-    let Some(bg) = self.kit_background(level) else {
-      return Value::Null;
-    };
-    let Some(style) = self.level_style(level).cloned() else {
-      return if self.level_style_failed(level) {
-        json!({"failed": true})
-      } else {
-        json!({"reading": true})
-      };
-    };
-    // its grounds: its floor's texture and its other ground textures, each a ground of its own
-    let grounds: Vec<Value> = std::iter::once(&style.floor)
-      .chain(&style.patches)
-      .filter(|x| x.material >= 0)
-      .map(|x| json!({"name": x.texture, "background": bg}))
-      .collect();
-    json!({"grounds": grounds, "valid": style.valid()})
-  }
-
   /// The details on terrain `id` (their ids)
   pub(crate) fn details_of(&self, id: u32) -> Vec<u32> {
     let Some(key) = self
@@ -132,6 +108,7 @@ impl Editor {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use serde_json::json;
   use crate::scene::{Node, NodeKind};
 
   /// hills generated: a plain ground, nothing strewn on it; a detail of an older document stays
@@ -177,6 +154,7 @@ mod tests {
 #[cfg(test)]
 mod brightness_tests {
   use super::*;
+  use serde_json::json;
   use crate::math::Vec4;
   use crate::scene::pick::PickFilter;
 

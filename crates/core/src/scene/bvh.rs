@@ -142,6 +142,41 @@ impl Bvh {
     hit.map(|tri| (best, tri))
   }
 
+  /// whether the ray hits any triangle before `tmax` (a shadow: the first hit ends it)
+  pub fn occluded(&self, ray: &Ray, pos: &[Vec3], idx: &[u32], tmax: f32) -> bool {
+    if self.nodes.is_empty() {
+      return false;
+    }
+    let mut stack = [0u32; 128];
+    let mut sp = 1;
+    while sp > 0 {
+      sp -= 1;
+      let n = &self.nodes[stack[sp] as usize];
+      if ray_aabb(ray, &n.bbox, tmax).is_none() {
+        continue;
+      }
+      if n.count > 0 {
+        for &tri in &self.tri_order[n.first as usize..(n.first + n.count) as usize] {
+          let i = tri as usize * 3;
+          let t = ray_triangle(
+            ray,
+            pos[idx[i] as usize],
+            pos[idx[i + 1] as usize],
+            pos[idx[i + 2] as usize],
+          );
+          if t > 0.0 && t < tmax {
+            return true;
+          }
+        }
+      } else if sp + 2 <= 128 {
+        stack[sp] = n.first;
+        stack[sp + 1] = n.first + 1;
+        sp += 2;
+      }
+    }
+    false
+  }
+
   /// triangles whose bounds overlap the box
   pub fn query(&self, bx: &AABB, pos: &[Vec3], idx: &[u32], out: &mut Vec<u32>) {
     if self.nodes.is_empty() {

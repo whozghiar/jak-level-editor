@@ -129,6 +129,7 @@ pub fn gameplay_kind(kind: NodeKind, extras: &Value) -> Option<&'static str> {
     NodeKind::Actor => match extras["etype"].as_str() {
       Some(K_START) => Some("start"),
       Some(K_CHECKPOINT) => Some("checkpoint"),
+      Some(crate::scene::light_bake::K_LAMP) => Some("lamp"),
       _ if extras.get(K_SPAWN).is_some() => Some("creature"),
       _ => None,
     },
@@ -142,6 +143,12 @@ pub fn gameplay_kind(kind: NodeKind, extras: &Value) -> Option<&'static str> {
     },
     _ => None,
   }
+}
+
+/// A box the game never draws (a zone, a death zone): the editor draws it see-through, in its color,
+/// in the game view too (never with the level's decor, which the game view draws as the game does)
+pub fn editor_only(kind: NodeKind, extras: &Value) -> bool {
+  matches!(gameplay_kind(kind, extras), Some("zone" | "death_zone"))
 }
 
 /// What View shows: the gameplay elements (View > Gameplay), the zones (View > Zones), Haven's sea
@@ -244,6 +251,17 @@ pub struct Zone {
   pub unloads: String,
   /// what it is for, in a few words (the user's: the editor shows it, the game never reads it)
   pub description: String,
+  /// the color it is drawn in, in the editor only: "rrggbb" ("" its default purple)
+  pub color: String,
+}
+
+/// A zone's color "rrggbb" as r, g, b in 0..1 (None: not one)
+pub fn zone_color(hex: &str) -> Option<[f32; 3]> {
+  if hex.len() != 6 {
+    return None;
+  }
+  let c = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok().map(|v| v as f32 / 255.0);
+  Some([c(0)?, c(2)?, c(4)?])
 }
 
 /// level names as a script holds them, separated by spaces
@@ -300,6 +318,9 @@ pub fn zone_of(extras: &Value) -> Option<Zone> {
       .collect::<String>()
       .trim()
       .to_string(),
+    color: Some(s("color").to_ascii_lowercase())
+      .filter(|c| zone_color(c).is_some())
+      .unwrap_or_default(),
   })
 }
 
@@ -316,6 +337,7 @@ pub fn zone_json(z: &Zone) -> Value {
     ("loads", &z.loads),
     ("unloads", &z.unloads),
     ("description", &z.description),
+    ("color", &z.color),
   ] {
     if !v.is_empty() {
       o[k] = v.as_str().into();
@@ -581,6 +603,28 @@ pub fn water_surface_of(world: &Mat4, mesh: &Mesh, look: &WaterLook, material: i
   m.name = "water-surface".into();
   m.prims.push(p);
   m
+}
+
+/// What the game draws of a zone (a node's `extras`, `world` and `mesh`): a water's surface at its
+/// top (a box's in cells, another shape's own top), in the zone's material, its texture still (the
+/// game animates the textures of its own levels only: the level builder gives a custom level's
+/// none). None for a zone without water and Haven's sea (the game's ocean draws it). The export
+/// writes it, the game view draws it.
+pub fn zone_water_surface(extras: &Value, world: &Mat4, mesh: &Mesh) -> Option<Mesh> {
+  let z = zone_of(extras)?;
+  if z.water.is_empty() || z.look == K_OCEAN_LOOK {
+    return None;
+  }
+  let material = mesh.prims.first().map_or(-1, |p| p.material);
+  let look = water_look(&z.look);
+  let boxed = extras["og_shape"]["kind"]
+    .as_str()
+    .is_none_or(|k| k == "box");
+  Some(if boxed {
+    water_surface(&ZoneBox::new(world, &mesh.bounds()), look, material)
+  } else {
+    water_surface_of(world, mesh, look, material)
+  })
 }
 
 /// The code of `level` its zones' loads call (`(apply jle-<level>-zone-f<n>)` in their scripts:

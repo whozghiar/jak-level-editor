@@ -353,7 +353,10 @@ impl Editor {
     }
     let mut c = NodeChange::new(&self.scene);
     c.save_subtrees(&self.scene, &roots);
+    let spheres = self.lamp_spheres(&roots);
     self.scene.remove(&roots);
+    // the lamps deleted light no more
+    self.relight_lamps_near(&mut c, &spheres);
     self
       .history
       .push(c.commit(&self.scene, strf!(tr("undo.delete"), roots.len()), None));
@@ -374,11 +377,13 @@ impl Editor {
     if self.clipboard.is_empty() {
       return;
     }
-    let c = NodeChange::new(&self.scene);
+    let mut c = NodeChange::new(&self.scene);
     let roots = paste_nodes(&mut self.scene, &self.clipboard);
     if roots.is_empty() {
       return;
     }
+    let spheres = self.lamp_spheres(&roots);
+    self.relight_lamps_near(&mut c, &spheres);
     self
       .history
       .push(c.commit(&self.scene, strf!(tr("undo.paste"), roots.len()), None));
@@ -391,9 +396,11 @@ impl Editor {
     if roots.is_empty() {
       return;
     }
-    let c = NodeChange::new(&self.scene);
+    let mut c = NodeChange::new(&self.scene);
     let clip = copy_nodes(&self.scene, &roots);
     let copies = paste_nodes(&mut self.scene, &clip);
+    let spheres = self.lamp_spheres(&copies);
+    self.relight_lamps_near(&mut c, &spheres);
     self
       .history
       .push(c.commit(&self.scene, strf!(tr("undo.duplicate"), copies.len()), None));
@@ -418,12 +425,10 @@ impl Editor {
   /// of `ids` at its world matrix, lit like where it goes, one undo step (`label`: undo.move,
   /// undo.rotate, undo.scale).
   pub fn transform_nodes(&mut self, ids: &[u32], worlds: &[Mat4], label: &str) {
-    // a whole structure scaled: made again at its new size with more of its pieces, not stretched
-    if label == "undo.scale" && self.scale_structure(ids, worlds) {
-      return;
-    }
     let mut change = NodeChange::new(&self.scene);
     let mut moved = Vec::new();
+    // the lamps moved: their light where they were and where they go
+    let mut spheres = self.lamp_spheres(ids);
     for (&id, w) in ids.iter().zip(worlds) {
       if self.scene.find(id).is_none() {
         continue;
@@ -437,6 +442,10 @@ impl Editor {
     }
     // what was placed is lit like where it goes
     self.relight_moved(&mut change, &moved);
+    if !spheres.is_empty() {
+      spheres.extend(self.lamp_spheres(&moved));
+      self.relight_lamps_near(&mut change, &spheres);
+    }
     self.scene.begin_frame();
     self
       .history

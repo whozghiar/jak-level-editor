@@ -45,15 +45,6 @@ pub struct PrefabInfo {
   pub game: String,
   /// the level it comes from
   pub level: String,
-  /// a modular kit's piece (custom prefab-<zone>-kit-*): its module, meters: corners every U, a
-  /// corner T wide, walls L long, H high ([U, T, L, H]; empty: none)
-  pub module: Vec<f32>,
-  /// a kit's corner set on a turn's bisector where its rampart turns (its "turn": "bisect": a corner
-  /// deeper than wide, the port's buttresses)
-  pub bisect: bool,
-  /// a kit's gate: the objects of the game placed with it (an airlock's doors): their type and their
-  /// place in the gate, x, y, z and yaw in degrees (its "objects")
-  pub objects: Vec<(String, [f32; 4])>,
 }
 
 /// The user's own prefabs: the .glb files of `folder` itself.
@@ -186,30 +177,6 @@ pub fn list_described(
         }
         info.level = s("level").unwrap_or(info.level);
         info.category = s(if kind == "game" { "type" } else { "zone" }).unwrap_or(info.category);
-        info.module = m
-          .get("module")
-          .and_then(Value::as_array)
-          .map(|a| {
-            a.iter()
-              .filter_map(Value::as_f64)
-              .map(|v| v as f32)
-              .collect()
-          })
-          .unwrap_or_default();
-        info.bisect = s("turn").as_deref() == Some("bisect");
-        info.objects = m
-          .get("objects")
-          .and_then(Value::as_array)
-          .map(|a| {
-            a.iter()
-              .filter_map(|o| {
-                let o = o.as_array()?;
-                let f = |i: usize| o.get(i).and_then(Value::as_f64).map(|v| v as f32);
-                Some((o.first()?.as_str()?.to_string(), [f(1)?, f(2)?, f(3)?, f(4)?]))
-              })
-              .collect()
-          })
-          .unwrap_or_default();
       }
       out.push(info);
     }

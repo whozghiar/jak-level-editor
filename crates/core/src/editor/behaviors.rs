@@ -379,6 +379,7 @@ impl Editor {
     Some(json!({
       "water": z.water, "look": z.look, "sound": z.sound, "music": z.music, "voice": z.voice,
       "task": z.task, "loads": z.loads, "unloads": z.unloads, "description": z.description,
+      "color": z.color,
       "camera_distance": z.camera_distance, "camera_height": z.camera_height,
     }))
   }
@@ -432,7 +433,7 @@ impl Editor {
   }
 
   /// `set_zone {id, water?, look?, sound?, music?, voice?, task?, loads?, unloads?, description?,
-  /// camera_distance?, camera_height?, live?}`: merged into the zone ("" or 0: none), the names checked against the game's,
+  /// color? ("rrggbb", "#rrggbb"), camera_distance?, camera_height?, live?}`: merged into the zone ("" or 0: none), the names checked against the game's,
   /// undoable (undo.zone)
   pub fn set_zone(&mut self, a: &Value) -> Result<(), String> {
     let id = a.get("id").and_then(Value::as_u64).unwrap_or(0) as u32;
@@ -479,11 +480,11 @@ impl Editor {
     }
     // the levels it loads and lets go: any names (the user's levels too), a list or separated by
     // spaces, cleaned by zone_of
-    for k in ["loads", "unloads", "description"] {
+    for k in ["loads", "unloads", "description", "color"] {
       if let Some(v) = a.get(k) {
         j[k] = match v.as_array() {
           Some(list) => list.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" ").into(),
-          None => v.as_str().unwrap_or_default().into(),
+          None => v.as_str().unwrap_or_default().trim_start_matches('#').into(),
         };
       }
     }

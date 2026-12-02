@@ -380,18 +380,44 @@ pub(super) fn level_info(
 }
 
 /// The level's own code for what OpenGOAL's level builder does not write in it, run when the game
-/// births the level (`<name>-login`, the slot 33 of its level-load-info: after its bsp is born,
-/// before its nav meshes are, its actors born in the frames after), each part only when the level
-/// lacks it (the builder of the editor's jak-project branch writes them):
-/// - the list of what is visible, everything (no visibility data: the game copies it in the level's
-///   vis-bits every frame; without it, with the PC setting "PS2 actor vis", on by default, none of
-///   its actors is born)
+/// births the level (`<name>-login`, Jak 3's the slot 33 of its level-load-info: after its bsp is
+/// born, before its nav meshes are, its actors born in the frames after; Jak II's its login-func,
+/// called at the same time), each part only when the level lacks it (the builder of the editor's
+/// jak-project branch writes them):
+/// - `vis` (Jak 3's always, Jak II's with creatures): the list of what is visible, everything (no
+///   visibility data: the game copies it in the level's vis-bits every frame; without it, with the PC
+///   setting "PS2 actor vis", on by default, none of its actors is born)
 /// - `translucent`: a drawable-tree-tfrag-trans like its tfrag tree, through which the game draws
-///   the translucent surfaces the builder put in the level's .fr3 (glass, water, stains)
+///   the translucent surfaces the builder put in the level's .fr3 (glass, water, stains, vines):
+///   the builders of Jak 3 and Jak II write none (Jak 1's does)
 /// - `nav`: its nav meshes, the blob of `navmesh_blob` (words, pointers, types, symbols, roots)
 ///   copied into the level's heap and linked where it lands
-pub(super) fn level_login_code(name: &str, translucent: bool, nav: Option<&Value>) -> String {
+/// - `lamps` (Jak II): its mood function lights the palettes of the lamps (5 at night, 6 always,
+///   7 flickering), as Jak 3's city does (update-mood-ctyindb); Jak II's own leaves them off
+pub(super) fn level_login_code(
+  name: &str,
+  jak3: bool,
+  vis: bool,
+  translucent: bool,
+  nav: Option<&Value>,
+  lamps: bool,
+) -> String {
   let mut code = String::new();
+  if lamps {
+    code += &format!(
+      ";; the level's mood: the sky's light, and its lamps (the editor's): on at night, always on,
+;; flickering, as Jak 3's city lights them
+(defun {name}-mood ((ctx mood-context) (time float) (index int))
+  (copy-mood-exterior ctx)
+  (set! (-> ctx times 5 w) (if (or (>= time 18.0) (>= 6.0 time)) 1.0 0.0))
+  (set! (-> ctx times 6 w) 1.0)
+  (set! (-> ctx times 7 w) (rand-vu-float-range 0.8 1.0))
+  (none)
+  )
+
+"
+    );
+  }
   // where a blob lands: 16-aligned, as it was laid out
   let aligned = |bytes: &str| {
     format!(
@@ -424,23 +450,38 @@ pub(super) fn level_login_code(name: &str, translucent: bool, nav: Option<&Value
       },
     );
   }
+  let called = if jak3 {
+    "the\n;; slot 33 of its definition"
+  } else {
+    "its\n;; login-func"
+  };
   code += &format!(
-    ";; What OpenGOAL's level builder does not write in the level, set when the game births it (the
-;; slot 33 of its definition), each part only when the level lacks it
+    ";; What OpenGOAL's level builder does not write in the level, set when the game births it ({called}), each part only when the level lacks it
 (defun {name}-login ((lev level))
-  (let ((bsp (-> lev bsp)))
-    ;; everything visible: the game copies this list in the level's vis-bits every frame (with the
+{mood}  (let ((bsp (-> lev bsp)))
+",
+    mood = if lamps {
+      format!("  ;; its mood: its lamps lit\n  (set! (-> lev mood-func) {name}-mood)\n")
+    } else {
+      String::new()
+    }
+  );
+  if vis {
+    code += &format!(
+      "    ;; everything visible: the game copies this list in the level's vis-bits every frame (with the
     ;; PC setting \"PS2 actor vis\", an actor not in it is never born)
     (when (zero? (-> bsp visible-list-length))
       (let ((vis {}))
         (mem-set32! vis 512 -1)
-        (set! (-> bsp all-visible-list) (the-as (pointer uint8) vis))
+        (set! (-> bsp all-visible-list) (the-as (pointer {}) vis))
         (set! (-> bsp visible-list-length) 2048)
         )
       )
 ",
-    aligned("2048")
-  );
+      aligned("2048"),
+      if jak3 { "uint8" } else { "uint16" }
+    );
+  }
   if translucent {
     code += "    ;; the translucent surfaces: drawn through a tree of their own, like the level's tfrag tree
     (let ((trees (-> bsp drawable-trees))
@@ -521,8 +562,9 @@ pub(super) fn level_login_code(name: &str, translucent: bool, nav: Option<&Value
     let words = nav["words"].as_array().map_or(0, Vec::len);
     let pairs = nav["pointers"].as_array().map_or(0, Vec::len);
     code += &format!(
-      "    ;; its nav meshes: the blob copied into the level's heap, linked where it landed; the game
-    ;; births them right after this
+      "    ;; its nav meshes: the blob copied into the level's heap, linked where it landed, then
+    ;; initialized (the game initializes a level's nav meshes while it loads, before this: left
+    ;; alone, every creature on them dies as it is born); the game births them right after this
     (when (or (zero? (-> bsp nav-meshes)) (zero? (-> bsp nav-meshes length)))
       (let* ((size {})
              (base {})
@@ -536,6 +578,9 @@ pub(super) fn level_login_code(name: &str, translucent: bool, nav: Option<&Value
           )
 {links}        (let ((meshes (the-as (array entity-nav-mesh) (new 'loading-level 'boxed-array entity-nav-mesh {}))))
 {set_roots}          (set! (-> bsp nav-meshes) meshes)
+          (dotimes (i (-> meshes length))
+            (initialize-nav-mesh! (-> meshes i))
+            )
           )
         )
       )

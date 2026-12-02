@@ -8,7 +8,7 @@
 
 use std::collections::HashSet;
 
-use super::structures::{Role, role_of};
+use super::roles::{Role, role_of};
 use crate::math::{Mat4, Quat, Ray, Transform, Vec3, cross, dot, length, normalize, radians};
 use crate::scene::Scene;
 use crate::scene::pick::{PickFilter, pick};

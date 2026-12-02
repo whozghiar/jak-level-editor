@@ -16,7 +16,6 @@ use serde_json::{Value, json};
 use super::arrange::{K_CREATURE, K_ROUTE_POINT, K_SPAWN, K_START, marker_mesh};
 use super::groups::{new_group_id, set_group_tag};
 use super::levels::{style_water_mesh, unique_name};
-use super::structures::{BuildingKit, StructureParams};
 use super::variant::vary;
 use super::{Editor, ToolMode};
 use crate::history::NodeChange;
@@ -45,8 +44,6 @@ pub enum PlacementKind {
   Model,
   Part,
   Shape,
-  /// a house in the style of a level (editor/structures): its box under the cursor
-  House,
   /// where Jak starts, a checkpoint (editor/arrange): an actor with a flag the export never draws
   Marker,
 }
@@ -71,8 +68,6 @@ pub struct Placement {
   pub shape: ShapeParams,
   /// Shape: its material in the document (a level's style), -1 the grey grid
   pub material: i32,
-  /// House: the structure it is (`shape` is its box)
-  pub house: StructureParams,
   /// Shape: what its node's extras get (a death zone's collision)
   pub extras: Value,
   /// radians (R, Ctrl + wheel)
@@ -98,7 +93,6 @@ impl Default for Placement {
       level: String::new(),
       shape: ShapeParams::default(),
       material: -1,
-      house: StructureParams::default(),
       extras: Value::Null,
       yaw: 0.0,
       tilt: Quat::default(),
@@ -116,7 +110,6 @@ impl Placement {
       PlacementKind::Object | PlacementKind::Model => format!("model:{}", self.path),
       PlacementKind::Part => format!("part:{}#{}", self.path, self.part.mesh_node),
       PlacementKind::Shape => format!("shape:{}#{}", self.shape.to_json(), self.material),
-      PlacementKind::House => format!("house:{}", self.house.to_json()),
       PlacementKind::Marker => format!("marker:{}", self.name),
       PlacementKind::Prefab if self.varied() => {
         format!(
@@ -158,10 +151,10 @@ pub(crate) struct PlacingState {
   pub style_level: String,
   /// measured once its decor is read, by level
   pub styles: BTreeMap<String, LevelStyle>,
-  /// what its buildings are made of, read once its decor is, by level (editor/structures)
-  pub kits: BTreeMap<String, BuildingKit>,
   /// the creature a spawn point gives (editor/arrange), its type
   pub creature: String,
+  /// the settings of the lamps placed (scene/light_bake::LampSettings)
+  pub lamp: Value,
 }
 
 fn surface_json(s: &Surface) -> Value {
@@ -372,7 +365,7 @@ impl Editor {
         }
       }
       PlacementKind::Marker => marker_mesh(&pl.name),
-      PlacementKind::Shape | PlacementKind::House => {
+      PlacementKind::Shape => {
         let material = if pl.material >= 0 {
           pl.material
         } else {
@@ -390,7 +383,7 @@ impl Editor {
     let pl = &self.placing.placement;
     match pl.kind {
       PlacementKind::Part => self.catalog.store.failed_level(&pl.path),
-      PlacementKind::Shape | PlacementKind::House | PlacementKind::Marker => false,
+      PlacementKind::Shape | PlacementKind::Marker => false,
       _ => !pl.path.is_empty() && self.catalog.store.failed_model(&pl.path),
     }
   }
@@ -441,19 +434,6 @@ impl Editor {
       self.selection = [id].into_iter().collect();
       self.primary = id;
       return Vec::new();
-    }
-    if pl.kind == PlacementKind::House {
-      // the house built there (its pieces placed one by one); the next one a little different
-      return match self.build_structure(&pl.house, m) {
-        Ok((roots, _)) => {
-          self.placing.placement.house.seed = pl.house.seed.wrapping_add(1);
-          roots
-        }
-        Err(e) => {
-          log_warn!("{}", e);
-          Vec::new()
-        }
-      };
     }
     let mut roots = Vec::new();
     let mut change = NodeChange::new(&self.scene);
@@ -594,7 +574,24 @@ impl Editor {
             };
             (name, json!({"etype": pl.path, K_SPAWN: true}))
           } else {
-            (unique_name(&pl.name, &mut names), json!({"etype": pl.name}))
+            // a lamp named for what it is (its type is the editor's)
+            let base = if pl.name == crate::scene::light_bake::K_LAMP {
+              "lamp"
+            } else {
+              pl.name.as_str()
+            };
+            (unique_name(base, &mut names), json!({"etype": pl.name}))
+          };
+          let mut extras = extras;
+          if let Some(o) = pl.extras.as_object() {
+            for (k, v) in o {
+              extras[k] = v.clone();
+            }
+          }
+          // a lamp's bulb of its color
+          let mesh = match crate::scene::light_bake::lamp_of(&extras) {
+            Some(l) => Some(super::arrange::lamp_mesh(l.rgb())),
+            None => mesh,
           };
           let id = self.scene.add(Node {
             name,
@@ -613,7 +610,7 @@ impl Editor {
           });
           roots.push(id);
         }
-        PlacementKind::Part | PlacementKind::Prefab | PlacementKind::House => {
+        PlacementKind::Part | PlacementKind::Prefab => {
           let mut base = pl
             .part
             .name
@@ -667,6 +664,9 @@ impl Editor {
       placed.extend_from_slice(&roots);
     } else {
       light_like_surroundings(&mut self.scene, &roots, K_LIGHT_MAX_VERTICES);
+      // a lamp lights around it at once
+      let spheres = self.lamp_spheres(&roots);
+      self.relight_lamps_near(&mut change, &spheres);
       self.scene.begin_frame();
       let label = strf!(tr("undo.place"), &pl.name);
       self.history.push(change.commit(&self.scene, label, None));
@@ -683,28 +683,6 @@ impl Editor {
     self.placing.batch = Some((NodeChange::new(&self.scene), Vec::new()));
   }
 
-  /// a batch whose undo step starts from `change` (what it replaces saved in it)
-  pub(crate) fn begin_place_batch_with(&mut self, change: NodeChange) {
-    self.placing.batch = Some((change, Vec::new()));
-  }
-
-  /// the batch dropped: no undo step, nothing lit (what it placed stays)
-  pub(crate) fn discard_place_batch(&mut self) {
-    self.placing.batch = None;
-  }
-
-  /// the batch dropped, its undo step's change given back (it placed nothing: another step takes
-  /// what it began with)
-  pub(crate) fn take_place_batch(&mut self) -> Option<NodeChange> {
-    self.placing.batch.take().map(|b| b.0)
-  }
-
-  /// the meshes merged into the document forgotten (another document is about to take them)
-  pub(crate) fn forget_merged_meshes(&mut self) {
-    self.placing.prefab_meshes.clear();
-    self.placing.previews.clear();
-  }
-
   /// the batch's end: what it placed lit like the level around it, one undo step when it placed
   /// something; how many roots it placed
   pub fn end_place_batch(&mut self) -> usize {
@@ -718,7 +696,7 @@ impl Editor {
     light: Option<&[u32]>,
     label: Option<String>,
   ) -> usize {
-    let Some((change, placed)) = self.placing.batch.take() else {
+    let Some((mut change, placed)) = self.placing.batch.take() else {
       return 0;
     };
     if placed.is_empty() {
@@ -729,6 +707,8 @@ impl Editor {
       light.unwrap_or(&placed),
       K_LIGHT_MAX_VERTICES,
     );
+    let spheres = self.lamp_spheres(&placed);
+    self.relight_lamps_near(&mut change, &spheres);
     self.scene.begin_frame();
     let label = label.unwrap_or_else(|| strf!(tr("undo.place_many"), placed.len()));
     self.history.push(change.commit(&self.scene, label, None));
@@ -900,34 +880,6 @@ impl Editor {
     merge_mesh(&mut self.scene, &one, &decor.textures, &decor.materials).prims[0].material
   }
 
-  /// A shape (`shape`: a preset's name; "": a ground or a wall) with a level's floors' or walls'
-  /// look; false when the style is not measured yet or has no such surface.
-  pub fn start_style_placement(&mut self, level_name: &str, floor: bool, shape: &str) -> bool {
-    let Some(style) = self.placing.styles.get(level_name).cloned() else {
-      return false;
-    };
-    let surface = if floor { &style.floor } else { &style.wall };
-    let material = self.style_material(level_name, floor);
-    if material < 0 {
-      return false;
-    }
-    let Some(chosen) =
-      shape_preset(shape).or_else(|| shape_preset(if floor { "ground" } else { "wall" }))
-    else {
-      return false;
-    };
-    let mut preset = chosen.clone();
-    preset.params.tile = surface.tile;
-    preset.params.color = surface.color;
-    if preset.params.kind == "ground" {
-      preset.params.bumps = style.bumps;
-      preset.params.bump_size = style.bump_size;
-    }
-    self.start_shape_placement(&preset, false);
-    self.placing.placement.material = material;
-    true
-  }
-
   /// `level_style {level}`: the Terrain tab's level ("" none) chosen, its style: null (no level),
   /// {reading: true}, {failed: true} or {floor: {material, texture, tile}, wall: {...}, bumps,
   /// bump_size, valid} (a material < 0: no such surface)
@@ -1024,14 +976,6 @@ impl Editor {
         }
         self.start_shape_placement(&preset, once);
         done
-      }
-      "start_style_placement" => {
-        let floor = a.get("floor").and_then(Value::as_bool).unwrap_or(true);
-        if self.start_style_placement(s("level"), floor, s("shape")) {
-          done
-        } else {
-          Err(tr("build.style.reading").to_string())
-        }
       }
       "import_model" => {
         // a model made elsewhere (Blender...): copied into the library's own models (My models),
@@ -1205,18 +1149,8 @@ impl Editor {
     Some(r)
   }
 
-  /// A prefab placed from its panel; a piece of a zone's complete kit (prefab-<zone>-kit-*) starts
-  /// the Build tool with it instead (walls drawn, a gate put on a wall...: editor/build_tool).
+  /// A prefab placed from its panel
   fn start_prefab_placement(&mut self, path: &str, name: &str, once: bool) -> Value {
-    let stem = std::path::Path::new(path)
-      .file_stem()
-      .map(|s| s.to_string_lossy().into_owned())
-      .unwrap_or_default();
-    if let Some((zone, what)) = super::build_tool::BuildWhat::of_prefab(&stem)
-      && self.start_build(what, &zone, once).is_ok()
-    {
-      return json!({"build": what});
-    }
     let name = if name.is_empty() {
       std::path::Path::new(path)
         .file_stem()

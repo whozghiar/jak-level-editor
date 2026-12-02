@@ -1,10 +1,8 @@
 // Stretch handles in the view (editor/stretch.rs), as a life simulation or a strategy game's editor
-// has them, in the Scale mode (R) for every element: a structure (a wall, a floor, a house, stairs, a
-// rampart of a kit) shows orange arrows on its ends, its sides and its top (made again with more or
-// fewer of its pieces), a zone or a box its sides (resized), anything else its width, depth and
-// height (scaled along that side). The scale gizmo is not drawn then. One dragged shows the structure at its new size, its
-// box and the size by the cursor (whole steps); let go, the engine builds it again with more or
-// fewer of its pieces, the other side where it was. Escape drops the drag.
+// has them: a box made in the editor selected (a zone, water, the death zone) shows orange arrows
+// on its sides and its top, beside the move or rotate gizmo (the handles are grabbed first). One
+// dragged shows the box at its new size and the size by the cursor (whole steps); let go, it is
+// that size, the other side where it was. Escape drops the drag.
 // Viewport.svelte attaches it (`attachStretchTool`).
 
 import { engine } from "../lib/engine.svelte";
@@ -56,11 +54,8 @@ const pulled = (h: Handle, by: number) => {
   return Math.min(Math.max(v, h.min), h.max);
 };
 
-// what it says: "Length 18.0 m", "3 floors"
-const words = (h: Handle, size: number) =>
-  h.what === "floors"
-    ? t("stretch.floors", Math.round(size / h.step))
-    : t(`stretch.${h.what}`, size);
+// what it says: "Width 18.0 m"
+const words = (h: Handle, size: number) => t(`stretch.${h.what}`, size);
 
 export function attachStretchTool(): () => void {
   const canvas = viewport.canvas!;
@@ -84,8 +79,7 @@ export function attachStretchTool(): () => void {
   let drag: { index: number; t0: number; size: number } | null = null;
   let stopAnimating: (() => void) | null = null;
 
-  const scaling = () =>
-    engine.state.tool === "select" && engine.state.gizmo.mode === "scale";
+  const scaling = () => engine.state.tool === "select";
   const shown = () =>
     !!info &&
     scaling() &&
@@ -202,7 +196,6 @@ export function attachStretchTool(): () => void {
         void s.selection.primary;
         void s.history.revision;
         void s.tool;
-        void s.gizmo.mode;
         void ask();
       });
     }),

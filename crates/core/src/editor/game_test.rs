@@ -295,6 +295,12 @@ Form:";
       ("*race-state*", true)
     );
     assert_eq!(unknown_name("Successfully built all 3 targets"), None);
+    for (said, name) in [
+      ("Type Error: Type battlecontroller is not fully defined.", "battlecontroller"),
+      ("No method or function named bot-simple-check-too-far for type sig-atoll", "bot-simple-check-too-far"),
+    ] {
+      assert_eq!(unknown_name(said).map(|n| n.0).as_deref(), Some(name));
+    }
     let dir = crate::io::test_library::temp_dir("game-test-src");
     std::fs::create_dir_all(dir.join("levels/common")).unwrap();
     std::fs::write(
@@ -314,14 +320,14 @@ Form:";
     )
     .unwrap();
     assert_eq!(
-      file_defining(&dir, "squad-control", &["deftype"]).as_deref(),
+      file_defining(&dir, "squad-control", &["deftype"], &[]).as_deref(),
       Some("squad-control-h")
     );
     assert_eq!(
-      file_defining(&dir, "*race-state*", &["define"]).as_deref(),
+      file_defining(&dir, "*race-state*", &["define"], &[]).as_deref(),
       Some("race")
     );
-    assert_eq!(file_defining(&dir, "nothing", &["deftype"]), None);
+    assert_eq!(file_defining(&dir, "nothing", &["deftype"], &[]), None);
     let _ = std::fs::remove_dir_all(&dir);
   }
 }
@@ -918,6 +924,7 @@ impl Editor {
       ocean,
       linked,
       in_place,
+      hour: self.weather.mood.hour,
     };
     self.run_job(
       "game_test",
@@ -996,6 +1003,8 @@ struct Try {
   linked: Vec<(String, PathBuf)>,
   /// of `linked`, those replacing a level added to the document: (name, the level of the game)
   in_place: Vec<(String, String)>,
+  /// the hour of the editor's game view, given to Jak 1's clock (it starts at midnight)
+  hour: f32,
 }
 
 impl Try {
@@ -1162,6 +1171,11 @@ impl Try {
       )?;
       std::fs::write(&marker, &made_for).map_err(|e| e.to_string())?;
     }
+    // the game's assets: Jak 1's builder patches the common code's objects it reads from them
+    // (game/assets/jak1/patches, its decompiler configuration's object_patches)
+    if !proj.join("game").exists() && data.join("game").is_dir() {
+      link_folder(&proj.join("game"), &data.join("game"))?;
+    }
     // the folders the game's build writes into (its builder does not make them)
     for f in ["obj", "iso", "fr3"] {
       let _ = std::fs::create_dir_all(proj.join("out").join(game).join(f));
@@ -1267,7 +1281,9 @@ impl Try {
       steps += &format!("(build-actor \"{m}\" :force-run #t)\n");
     }
     if !code_file.is_empty() {
-      let deps: Vec<String> = std::iter::once("entity-debug.o")
+      // after a file of the game's common code (Jak II's level code: its translucent surfaces)
+      let common = format!("{}.o", crate::io::game_export::code_dependency(game));
+      let deps: Vec<String> = std::iter::once(common.as_str())
         .chain(
           gd.split('"')
             .skip(1)
@@ -1480,6 +1496,13 @@ impl Try {
         declare(goalc, &dir, name)?;
       }
     }
+    if self.install.game == "jak1" {
+      goalc.eval(&jak1_setup(self.hour), Duration::from_secs(20))?;
+    } else {
+      // the game's clock at the editor's hour: the level lit as the editor shows it (its lamps at
+      // night)
+      goalc.eval(&clock_at(self.hour), Duration::from_secs(20))?;
+    }
     goalc.eval(
       &format!(
         "(start 'play (get-continue-by-name *game-info* \"{}\"))",
@@ -1514,6 +1537,28 @@ impl Try {
   }
 }
 
+/// Jak II's and Jak 3's clock at `hour` (their debug menu's way)
+fn clock_at(hour: f32) -> String {
+  let minutes = (hour.clamp(0.0, 23.99) * 60.0).round() as i32;
+  format!(
+    "(begin (send-event (ppointer->process *time-of-day*) 'change 'hour {} {}) 0)",
+    minutes / 60,
+    minutes % 60
+  )
+}
+
+/// Jak 1 before Jak starts: its load boundaries (load-boundary-data.gc) taken away, lines of the
+/// game's own world that load its levels when the camera crosses them, whatever level is shown: one
+/// passes 6 m from the origin (`load village1 jungle`), and crossing it unloaded the level tried
+/// (Jak fell through, the screen black, "outside of bsp"). Its clock at the editor's hour: it starts
+/// at midnight when the game boots and runs a game hour a minute.
+fn jak1_setup(hour: f32) -> String {
+  format!(
+    "(begin (set! *load-boundary-list* #f) (set-time-of-day {:.2}) 0)",
+    hour.clamp(0.0, 23.99)
+  )
+}
+
 /// Every frame, the visibility bits of the levels with no visibility data (the builder's) set, so
 /// that their objects are born with the option "PS2 actor visibility" on (entity.gc's
 /// actors-update checks `is-object-visible?` then); the objects' vis-id is 0
@@ -1529,9 +1574,21 @@ fn make(goalc: &mut Goalc, target: &str, src: &Path) -> Result<(), String> {
   let mut made: Vec<String> = Vec::new();
   loop {
     let r = goalc.eval(&format!("(make \"{target}\")"), Duration::from_secs(600));
+    // the file that failed is not the one to make first (a type it uses before defining it, which
+    // another file declares)
+    let mut skip = made.clone();
+    skip.extend(
+      goalc
+        .last
+        .split("Build failed on ")
+        .nth(1)
+        .and_then(|f| f.split(".gc").next())
+        .and_then(|f| f.rsplit('/').next())
+        .map(String::from),
+    );
     let missing = unknown_name(&goalc.last)
-      .and_then(|(name, ways)| file_defining(src, &name, ways))
-      .filter(|f| !made.contains(f) && made.len() < 32);
+      .and_then(|(name, ways)| file_defining(src, &name, ways, &skip))
+      .filter(|_| made.len() < 32);
     match (r, missing) {
       (_, Some(file)) => {
         log_info!("game_test: %s first (it defines a parent type)", &file);
@@ -1551,10 +1608,11 @@ fn make(goalc: &mut Goalc, target: &str, src: &Path) -> Result<(), String> {
 }
 
 /// what goalc says it does not know, and the forms that define such a thing: a type ("Type
-/// squad-control is unknown"), a global ("The symbol *race-state* was looked up as a global
-/// variable, but it does not exist")
+/// squad-control is unknown", Jak 1's "Type battlecontroller is not fully defined"), a global ("The
+/// symbol *race-state* was looked up as a global variable, but it does not exist", "No method or
+/// function named bot-simple-check-too-far for type sig-atoll")
 fn unknown_name(answer: &str) -> Option<(String, &'static [&'static str])> {
-  const TYPE: &[&str] = &["deftype"];
+  const TYPE: &[&str] = &["deftype", "declare-type"];
   const GLOBAL: &[&str] = &[
     "define",
     "define-perm",
@@ -1564,6 +1622,8 @@ fn unknown_name(answer: &str) -> Option<(String, &'static [&'static str])> {
   ];
   for (start, end, ways) in [
     ("Type Error: Type ", "is unknown", TYPE),
+    ("Type Error: Type ", "is not fully defined", TYPE),
+    ("No method or function named ", "for type", GLOBAL),
     (
       "The symbol ",
       "was looked up as a global variable, but it does not exist",
@@ -1585,8 +1645,8 @@ fn unknown_name(answer: &str) -> Option<(String, &'static [&'static str])> {
 }
 
 /// the file (its name without .gc) of the game's sources under `src` that defines `t` with one of
-/// the forms `ways`
-fn file_defining(src: &Path, t: &str, ways: &[&str]) -> Option<String> {
+/// the forms `ways`, but those of `skip`
+fn file_defining(src: &Path, t: &str, ways: &[&str], skip: &[String]) -> Option<String> {
   let want: Vec<String> = ways
     .iter()
     .flat_map(|w| {
@@ -1606,6 +1666,9 @@ fn file_defining(src: &Path, t: &str, ways: &[&str]) -> Option<String> {
       if p.is_dir() {
         dirs.push(p);
       } else if p.extension().is_some_and(|x| x == "gc")
+        && p
+          .file_stem()
+          .is_some_and(|s| !skip.iter().any(|k| s.to_string_lossy() == *k))
         && std::fs::read_to_string(&p)
           .is_ok_and(|text| want.iter().any(|w| text.contains(w.as_str())))
       {

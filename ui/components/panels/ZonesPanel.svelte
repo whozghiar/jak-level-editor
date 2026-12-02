@@ -8,7 +8,7 @@
   import IconEdit from "~icons/mdi/pencil";
   import IconLeaveOut from "~icons/mdi/eye-off-outline";
   import IconPutBack from "~icons/mdi/restore";
-  import IconZone from "~icons/mdi/music-note";
+  import IconZone from "~icons/mdi/cube-scan";
   import { toggleView } from "../../lib/actions.svelte";
   import { engine } from "../../lib/engine.svelte";
   import { t } from "../../lib/i18n";
@@ -16,6 +16,7 @@
   import {
     refreshRegions,
     regionColors,
+    regionLabel,
     regions,
     type Region,
   } from "../../render/regions_overlay.svelte";
@@ -38,6 +39,7 @@
     position: [number, number, number];
     level?: number;
     description?: string;
+    color?: string;
   };
   let all = $state<Listed[]>([]);
   const zones = $derived(
@@ -108,7 +110,6 @@
   const css = (c: [number, number, number]) =>
     `rgb(${c.map((v) => Math.round(v * 255)).join(" ")})`;
 
-
   const tile =
     "flex items-center gap-2 rounded border px-2 py-1.5 text-left text-sm";
   const idle =
@@ -160,7 +161,9 @@
               : ''}"
             onclick={() => find(z)}
           >
-            <span class="inline-block size-2 shrink-0 rounded-full bg-violet-500"
+            <span
+              class="inline-block size-2 shrink-0 rounded-full"
+              style:background={`#${z.color || "a855f7"}`}
             ></span>
             <span class="shrink-0">{z.name}</span>
             {#if z.description}<span class="truncate text-neutral-400"
@@ -226,6 +229,7 @@
                 class="flex min-w-0 flex-1 items-center gap-1.5 text-left {r.replaced
                   ? 'line-through opacity-50'
                   : ''}"
+                title={r.name}
                 onclick={() => frameRegion(r)}
               >
                 <span
@@ -235,7 +239,7 @@
                 <span class="shrink-0 text-neutral-400"
                   >{t(`game.region.${r.kind}`)}</span
                 >
-                <span class="truncate">{r.name || r.level}</span>
+                <span class="truncate">{regionLabel(r)}</span>
               </button>
               <Tip text={r.script} />
               {#if customizable(r) && !r.replaced}
@@ -269,6 +273,5 @@
         <p class="mt-1 {muted}">{t("game.zones.none")}</p>
       {/if}
     {/if}
-
   {/if}
 </div>

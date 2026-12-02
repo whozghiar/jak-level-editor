@@ -409,7 +409,7 @@ const K_HOURS: [Hour; 24] = [
 ];
 
 // the 4 directions of the sun (*mood-direction-table*), toward it
-const K_DIRECTIONS: [[f32; 3]; 4] = [
+pub(crate) const K_DIRECTIONS: [[f32; 3]; 4] = [
   [0.906, 0.397, 0.143],
   [0.5, 0.814, 0.296],
   [-0.5, 0.814, 0.296],

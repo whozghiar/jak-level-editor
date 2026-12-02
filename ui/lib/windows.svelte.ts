@@ -21,7 +21,6 @@ import SaveAsWindow from "../components/windows/SaveAsWindow.svelte";
 import SettingsWindow from "../components/windows/SettingsWindow.svelte";
 import GatherWindow from "../components/windows/GatherWindow.svelte";
 import GroupsPanel from "../components/panels/GroupsPanel.svelte";
-import CollisionWindow from "../components/windows/CollisionWindow.svelte";
 import TexturesWindow from "../components/windows/TexturesWindow.svelte";
 import WelcomeWindow from "../components/windows/WelcomeWindow.svelte";
 
@@ -64,14 +63,6 @@ export const registry: Record<string, WindowDef> = {
     width: 340,
     height: 480,
     anchor: "top-right",
-  },
-  // the collision tool's: open while the tool is; closed, the tool ends
-  collision: {
-    title: "collision.title",
-    component: CollisionWindow,
-    width: 330,
-    anchor: "top-right",
-    onclose: () => void call("stop_collision_tool"),
   },
   textures: {
     title: "textures.title",

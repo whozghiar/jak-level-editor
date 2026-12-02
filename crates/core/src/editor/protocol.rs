@@ -38,6 +38,8 @@ pub const FLAG_UNDER_ACTOR: u8 = 8;
 pub const FLAG_GAME_LIGHT: u8 = 16;
 pub const FLAG_SELECTED: u8 = 32;
 pub const FLAG_WATER: u8 = 64;
+/// a box the game never draws (zones::editor_only): the editor draws it in the game view too
+pub const FLAG_EDITOR_ONLY: u8 = 128;
 
 /// What the scene's answers are made from: every node's record, and the meshes by uid (the
 /// document's and the ocean's) for `mesh/<uid>`.
@@ -79,6 +81,9 @@ impl Editor {
       if self.selection.contains(&n.id) {
         flags |= FLAG_SELECTED;
       }
+      if crate::io::zones::editor_only(n.kind, &n.extras) {
+        flags |= FLAG_EDITOR_ONLY;
+      }
       let (mut mesh, mut mesh_version) = (0, 0);
       if let Some(m) = &n.mesh {
         mesh = m.uid as u32;
@@ -116,9 +121,6 @@ impl Editor {
     }
     if let Some(p) = self.placement_preview_mesh() {
       snap.meshes.insert(p.uid as u32, p.clone());
-    }
-    for m in self.build_preview_meshes() {
-      snap.meshes.insert(m.uid as u32, m);
     }
     if let Some(i) = self.preview_icon_mesh() {
       snap.meshes.insert(i.uid as u32, i);

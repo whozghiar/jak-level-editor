@@ -1,7 +1,10 @@
 <script lang="ts">
-  // What a zone does while Jak is in it (io/zones.rs), with a few words saying what it is for: water he swims in, a voice line of the game
-  // with its hint (heard with its small player), an ambient loop, a music (Jak 3's, or Jak 1's and
-  // Jak II's: "jak1-<name>", their game's mark before them), the follow camera, a task closed.
+  // A box of the editor's (io/zones.rs). A water (made from the Gameplay tab: it has a look): only
+  // its water, how Jak moves in it and how it looks. A zone: its name and its color (to know it in
+  // the view, where its name is written), a few words saying what it is for, and what it does while
+  // Jak is in it: a voice line of the game with its hint (heard with its small player), an ambient
+  // loop, a music (Jak 3's, or Jak 1's and Jak II's: "jak1-<name>", their game's mark before them),
+  // the follow camera, a task closed, the levels loaded and let go.
   // The engine's calls:
   // zone, zone_choices, set_zone (behaviors.rs); one undo step per change, per drag when it ends.
   import { t } from "../../lib/i18n";
@@ -24,6 +27,7 @@
     loads?: string;
     unloads?: string;
     description?: string;
+    color?: string;
     camera_distance: number;
     camera_height: number;
   };
@@ -39,6 +43,27 @@
   let { id }: { id: number } = $props();
   const q = query<Zone>("zone", () => ({ id }));
   const z = $derived(q.value);
+  const nodeQ = query<{ name: string }>("node", () => ({ id }));
+  // a water has a look (set when it is made, kept while it is one)
+  const isWater = $derived(!!z && !!(z.water || z.look));
+  // the colors offered to know a zone by (the default: purple)
+  const swatches = [
+    "a855f7",
+    "ef4444",
+    "f97316",
+    "eab308",
+    "22c55e",
+    "06b6d4",
+    "3b82f6",
+    "ec4899",
+    "f5f5f5",
+  ];
+  const colorOf = $derived(z?.color || "a855f7");
+  function rename(name: string) {
+    name = name.trim();
+    if (name && nodeQ.value && name !== nodeQ.value.name)
+      commit("set_node", { id, name });
+  }
   let choices = $state<Choices>({
     musics: [],
     voices: [],
@@ -83,11 +108,86 @@
   const label = "w-24 shrink-0 text-xs text-neutral-400";
 </script>
 
-{#if z}
+{#if z && isWater}
+  <!-- a water: only its water -->
+  <h3 class={heading}>{t("zone.water.title")}</h3>
+  <div class="flex flex-col gap-1.5 text-sm">
+    <span class={label}>{t("zone.water")}</span>
+    <Choice
+      prefix="zone.water."
+      value={z.water || "swim"}
+      groups={[[null, ["swim", "wade"]]]}
+      onchange={(v) => set({ water: v })}
+    />
+    <!-- the look of its water: a texture of the game's levels and the color of their water -->
+    <span class={label}>{t("zone.look")}</span>
+    <div class="flex flex-wrap gap-1.5">
+      {#each choices.looks as l (l.id)}
+        <button
+          type="button"
+          class="flex items-center gap-1.5 rounded border px-1.5 py-0.5 text-xs {z.look ===
+          l.id
+            ? 'border-orange-500 bg-orange-500/15'
+            : 'border-[#2a2a2a] bg-[#0b0b0b] hover:border-[#3a3a3a]'}"
+          title={t(`zone.look.${l.id}.tip`)}
+          onclick={() => set({ look: l.id })}
+        >
+          <span
+            class="inline-block h-3 w-3 rounded-sm border border-white/20"
+            style="background: {css(l.tint)}"
+          ></span>
+          {t(`zone.look.${l.id}`)}{#if l.id === choices.look}<span
+              class="text-neutral-500">·&nbsp;{t("zone.look.level")}</span
+            >{/if}
+        </button>
+      {/each}
+    </div>
+    <Tip text={t("zone.look.tip")} />
+    <p class={muted}>{t("zone.water.export")}</p>
+  </div>
+{:else if z}
   <h3 class={heading}>{t("zone.title")}</h3>
   <Tip text={t("zone.tip")} />
   <div class="flex flex-col gap-1.5 text-sm">
-    <!-- what it is for, in a few words (shown by its name in the view) -->
+    <!-- its name and its color: written and drawn in the view, to know it -->
+    <div class={row}>
+      <span class={label}>{t("zone.name")}</span>
+      <input
+        class="{field} min-w-0 flex-1"
+        maxlength="40"
+        value={nodeQ.value?.name ?? ""}
+        title={t("zone.name.tip")}
+        onchange={(e) => rename(e.currentTarget.value)}
+        onkeydown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      />
+    </div>
+    <div class={row}>
+      <span class={label}>{t("zone.color")}</span>
+      <div class="flex flex-wrap items-center gap-1">
+        {#each swatches as c (c)}
+          <button
+            type="button"
+            class="size-5 rounded border {colorOf === c
+              ? 'border-orange-400 ring-1 ring-orange-400'
+              : 'border-white/20'}"
+            style:background={`#${c}`}
+            aria-label={`#${c}`}
+            aria-pressed={colorOf === c}
+            onclick={() => set({ color: c === "a855f7" ? "" : c })}
+          ></button>
+        {/each}
+        <input
+          type="color"
+          class="size-5 cursor-pointer rounded border border-white/20 bg-transparent p-0"
+          value={`#${colorOf}`}
+          title={t("zone.color.other")}
+          onchange={(e) =>
+            set({ color: e.currentTarget.value.replace("#", "") })}
+        />
+      </div>
+    </div>
+    <Tip text={t("zone.color.tip")} />
+    <!-- what it is for, in a few words -->
     <textarea
       class="{field} min-h-[2.5rem] resize-y"
       rows="2"
@@ -97,39 +197,6 @@
       title={t("zone.description.tip")}
       onchange={(e) => set({ description: e.currentTarget.value.trim() })}
     ></textarea>
-    <span class={label}>{t("zone.water")}</span>
-    <Choice
-      prefix="zone.water."
-      value={z.water || "none"}
-      groups={[[null, ["none", "swim", "wade"]]]}
-      onchange={(v) => set({ water: v === "none" ? "" : v })}
-    />
-    {#if z.water}
-      <!-- the look of its water: a texture of the game's levels and the color of their water -->
-      <span class={label}>{t("zone.look")}</span>
-      <div class="flex flex-wrap gap-1.5">
-        {#each choices.looks as l (l.id)}
-          <button
-            type="button"
-            class="flex items-center gap-1.5 rounded border px-1.5 py-0.5 text-xs {z.look ===
-            l.id
-              ? 'border-orange-500 bg-orange-500/15'
-              : 'border-[#2a2a2a] bg-[#0b0b0b] hover:border-[#3a3a3a]'}"
-            title={t(`zone.look.${l.id}.tip`)}
-            onclick={() => set({ look: l.id })}
-          >
-            <span
-              class="inline-block h-3 w-3 rounded-sm border border-white/20"
-              style="background: {css(l.tint)}"
-            ></span>
-            {t(`zone.look.${l.id}`)}{#if l.id === choices.look}<span
-                class="text-neutral-500">·&nbsp;{t("zone.look.level")}</span
-              >{/if}
-          </button>
-        {/each}
-      </div>
-      <Tip text={t("zone.look.tip")} />
-    {/if}
 
     <div class={row}>
       <span class={label}>{t("zone.voice")}</span>

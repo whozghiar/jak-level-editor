@@ -1,6 +1,6 @@
 <script lang="ts">
   // The toolbar (ui_toolbar in panels.cpp): the gizmo's modes, the eraser, Snap and its steps, the
-  // try in the game, undo / redo. The rest is in the menus (Edit: Local, the collision tool, the topology), the
+  // try in the game, undo / redo. The rest is in the menus (Edit: Local), the
   // inspector (duplicate, delete, a prefab) and the keys.
   import { onMount, type Component } from "svelte";
   import IconChevronDown from "~icons/mdi/chevron-down";
@@ -9,7 +9,6 @@
   import IconMove from "~icons/mdi/cursor-move";
   import IconMagnet from "~icons/mdi/magnet";
   import IconRedo from "~icons/mdi/redo";
-  import IconScale from "~icons/mdi/resize";
   import IconRotate from "~icons/mdi/rotate-3d-variant";
   import IconUndo from "~icons/mdi/undo";
   import { engine, type GizmoMode } from "../../lib/engine.svelte";
@@ -117,10 +116,6 @@
     on: s.tool !== "erase" && s.gizmo.mode === "rotate",
     guide: "rotate",
   })}
-  {@render button(IconScale, t("toolbar.scale"), () => gizmo("scale"), {
-    on: s.tool !== "erase" && s.gizmo.mode === "scale",
-    guide: "scale",
-  })}
   {@render button(
     IconEraser,
     t("toolbar.eraser"),
@@ -153,7 +148,7 @@
         class="absolute top-full left-0 mt-1 w-max rounded-md border border-white/10 bg-[#101010] p-3 text-sm shadow-xl shadow-black/60"
       >
         <p class="mb-2 text-xs text-neutral-500">{t("toolbar.snap.steps")}</p>
-        {#each [{ k: "translate", key: "toolbar.snap.move", min: 0.05, max: 64, step: 0.05, unit: "m", presets: [0.1, 0.25, 0.5, 1, 2, 4] }, { k: "rotate_deg", key: "toolbar.snap.turn", min: 1, max: 180, step: 1, unit: "deg", presets: [5, 15, 45, 90] }, { k: "scale", key: "toolbar.snap.scale", min: 0.01, max: 10, step: 0.01, unit: "", presets: [] }] as f}
+        {#each [{ k: "translate", key: "toolbar.snap.move", min: 0.05, max: 64, step: 0.05, unit: "m", presets: [0.1, 0.25, 0.5, 1, 2, 4] }, { k: "rotate_deg", key: "toolbar.snap.turn", min: 1, max: 180, step: 1, unit: "deg", presets: [5, 15, 45, 90] }] as f}
           <div class="mb-1.5 flex items-center gap-1.5">
             <input
               type="number"

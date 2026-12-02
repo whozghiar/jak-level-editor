@@ -381,7 +381,6 @@ impl Editor {
       || c.store.pending() > 0
       || c.palette.busy()
       || self.placement_waiting()
-      || self.build_waiting()
       || self.style_waiting()
       || self.recipe_bake_busy();
     if !busy {
@@ -398,9 +397,6 @@ impl Editor {
     self.index_progress();
     if self.tool == ToolMode::Place {
       self.placement_mesh();
-    }
-    if self.tool == ToolMode::Build {
-      self.build_meshes();
     }
     let level = self.placing.style_level.clone();
     if self.style_waiting() {

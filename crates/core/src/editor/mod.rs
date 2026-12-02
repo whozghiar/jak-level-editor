@@ -13,7 +13,7 @@
 //!   surfaces.rs   a shape's size, the materials, a model imported (surface_panel.cpp)
 //!   ocean.rs      the ocean of the level
 //!   state.rs      what the interface shows: get_state, a node, the levels' list
-//!   tools.rs      placeholders of the Place, topology and terrain tools (their areas replace them)
+//!   tools.rs      what the tools share: Escape
 //!   effects.rs    the particle effects the view runs
 //!   protocol.rs   the jle:// protocol's encoders (the plugin serves them)
 //!   extract.rs    the extraction of the game's assets (extract.cpp)
@@ -27,16 +27,13 @@
 //!   remote.rs     the remote control (MCP server): a local port, one JSON line per request
 //!   remote_tools/    the tools of the MCP server (levels, find, change, view, catalog)
 //!   terrain_tool.rs  the terrain brush (terrain_tool.cpp)
-//!   topology_tool.rs the points and faces of one element's mesh (topology_tool.cpp)
 //!   preview.rs    the inspector's preview of an animation or an effect (preview.cpp)
 
 mod api;
 pub mod arrange;
 mod assembly;
 mod behaviors;
-pub mod build_tool;
 mod catalog;
-mod collision_tool;
 mod effects;
 mod eraser;
 pub mod export;
@@ -46,6 +43,7 @@ mod ground_details;
 mod groups;
 mod inspector;
 pub mod levels;
+mod lighting;
 mod library;
 mod ocean;
 mod panels;
@@ -54,22 +52,19 @@ pub mod placement;
 mod preview;
 mod project;
 pub mod protocol;
-pub mod ramparts;
 mod regions;
 pub mod remote;
 mod remote_tools;
 mod selection;
-pub mod stairs;
 mod state;
 pub mod stretch;
-pub mod structures;
 mod surfaces;
+mod roles;
 pub mod terrain_tool;
 #[cfg(test)]
 mod tests;
 pub mod thumbs;
 mod tools;
-mod topology_tool;
 mod variant;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -119,14 +114,8 @@ pub enum ToolMode {
   Select,
   /// put the chosen prefab, object or decor part where the cursor points
   Place,
-  /// the points and faces of one element's mesh
-  Topology,
   /// the terrain brush: ground painted, raised, dug, walls
   Terrain,
-  /// the collision's faces: painted, deleted, moved, added (collision_tool.rs)
-  Collision,
-  /// walls, gates, floors, stairs of a zone's kit drawn with the mouse (build_tool.rs)
-  Build,
   /// what the cursor points at deleted with a click (eraser.rs)
   Erase,
 }
@@ -137,7 +126,6 @@ pub enum GizmoMode {
   #[default]
   Translate,
   Rotate,
-  Scale,
 }
 
 /// The gizmo's steps (tools/gizmo.h GizmoSnap)
@@ -148,8 +136,6 @@ pub struct GizmoSnap {
   /// meters
   pub translate: f32,
   pub rotate_deg: f32,
-  /// steps of the scale factor
-  pub scale: f32,
 }
 
 impl Default for GizmoSnap {
@@ -158,7 +144,6 @@ impl Default for GizmoSnap {
       enabled: false,
       translate: 0.5,
       rotate_deg: 15.0,
-      scale: 0.1,
     }
   }
 }
@@ -193,8 +178,6 @@ pub struct ViewSettings {
   /// the distance fog of the backdrops
   pub fog: bool,
   pub navmesh: bool,
-  /// the levels' collision over the view, a color per surface (the collision tool shows it too)
-  pub collision: bool,
   pub labels: bool,
   pub grid: bool,
   pub textures: bool,
@@ -217,7 +200,6 @@ impl Default for ViewSettings {
       gameplay: true,
       fog: true,
       navmesh: true,
-      collision: false,
       labels: true,
       grid: true,
       textures: true,
@@ -363,15 +345,11 @@ pub struct Editor {
   pub extraction: extract::Extraction,
   // ---- the Place tool, prefabs (placement.rs); the library's lists and workers (catalog.rs)
   pub(crate) placing: placement::PlacingState,
-  /// the Build tool (build_tool.rs)
-  pub(crate) build: build_tool::BuildState,
   pub(crate) catalog: catalog::CatalogState,
   /// a repeat of the selection being shown (arrange.rs)
   pub(crate) repeating: Option<arrange::Repeating>,
-  // ---- the terrain brush, the topology tool, the animation preview
+  // ---- the terrain brush, the animation preview
   pub terrain: terrain_tool::TerrainState,
-  pub(crate) topology: topology_tool::TopologyState,
-  pub(crate) collision: collision_tool::CollisionToolState,
   pub(crate) preview: preview::PreviewState,
   // ---- the export for the game, the nav meshes (export.rs)
   pub export: export::ExportState,
@@ -449,12 +427,9 @@ impl Editor {
       extraction: extract::Extraction::default(),
       host: Default::default(),
       placing: Default::default(),
-      build: Default::default(),
       catalog: Default::default(),
       repeating: None,
       terrain: Default::default(),
-      topology: Default::default(),
-      collision: Default::default(),
       preview: Default::default(),
       export: Default::default(),
       nav: Default::default(),

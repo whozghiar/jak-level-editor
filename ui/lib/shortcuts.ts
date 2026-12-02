@@ -74,7 +74,7 @@ export function handleShortcut(e: KeyboardEvent): void {
   else if (ctrl && shift && k === "g") sel && windows.open("new_group");
   else if (ctrl && k === "g")
     s.selection.primary && call("select_assembly", { id: s.selection.primary });
-  // stops placing, the topology, a terrain stroke shown, the brush, else selects nothing
+  // stops placing, a terrain stroke shown, the brush, else selects nothing
   else if (k === "escape") call("escape");
   else if (!ctrl && k === "b")
     call(tool === "terrain" ? "stop_terrain_brush" : "start_terrain_brush");
@@ -87,16 +87,10 @@ export function handleShortcut(e: KeyboardEvent): void {
         Math.max(0.5, s.brush.size * (bracket === "]" ? 1.25 : 0.8)),
       ),
     });
-  else if (!ctrl && k === "t")
-    call(tool === "topology" ? "stop_topology" : "start_topology");
-  else if (!ctrl && k === "c")
-    call(tool === "collision" ? "stop_collision_tool" : "start_collision_tool");
   else if (!ctrl && k === "x")
     call(tool === "erase" ? "stop_eraser" : "start_eraser");
   else if (tool === "place" && !ctrl && k === "r")
     call("turn_placement", { degrees: shift ? -45 : 45 });
-  else if (tool === "build" && !ctrl && k === "r")
-    call("build_turn", { degrees: shift ? -90 : 90 });
   else if (
     tool === "place" &&
     !ctrl &&
@@ -109,13 +103,11 @@ export function handleShortcut(e: KeyboardEvent): void {
         ? { mirror: !s.placement?.mirror }
         : { variant: ((s.placement?.variant as number) ?? 0) + 1 },
     );
-  else if (k === "delete" && tool !== "topology")
-    call(tool === "collision" ? "collision_delete" : "delete_selection");
+  else if (k === "delete") call("delete_selection");
   else if (!ctrl && k === "f") frameView("selection");
   else if (k === "home") frameView("all");
   else if (!ctrl && k === "w") call("set_gizmo", { mode: "translate" });
   else if (!ctrl && k === "e") call("set_gizmo", { mode: "rotate" });
-  else if (!ctrl && k === "r") call("set_gizmo", { mode: "scale" });
   else if (k === "f1") windows.toggle("guide", { tab: 0 });
   else if (k === "f5") testInGame();
   else if (!ctrl && k === "g" && s.view.game_view_ready)

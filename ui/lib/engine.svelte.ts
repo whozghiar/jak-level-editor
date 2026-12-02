@@ -10,11 +10,11 @@
 //   projects_root: <library>/projects (where File > Open starts)
 //   recent_projects: string[] (File > Recent projects, Prefs::recent_projects)
 //   history: { can_undo, can_redo, undo_label, redo_label, revision }
-//   selection: { count, primary, hash, group, level, topology_editable }
-//       group: group_of(primary), 0 none; level: level_of_node(primary); topology_editable(primary)
+//   selection: { count, primary, hash, group, level }
+//       group: group_of(primary), 0 none; level: level_of_node(primary)
 //   clipboard_empty: nothing copied yet
-//   tool: "select" | "place" | "topology" | "terrain" | "collision" | "build" | "erase"
-//   gizmo: { mode: "translate" | "rotate" | "scale", local, snap: { enabled, translate, rotate_deg, scale } }
+//   tool: "select" | "place" | "terrain" | "erase"
+//   gizmo: { mode: "translate" | "rotate", local, snap: { enabled, translate, rotate_deg } }
 //   brush: { magnet, size } (the terrain brush: M and [ ] change them)
 //   view: { game_view, game_view_ready, game_view_error, effects, actors, ocean, gameplay, fog,
 //           navmesh, labels, grid, textures, zones, select_terrain } (the View menu; game_view_error: why it is not ready)
@@ -37,9 +37,8 @@ export type Job = {
   total: number;
   finished?: boolean;
 };
-export type Tool =
-  "select" | "place" | "topology" | "terrain" | "collision" | "build" | "erase";
-export type GizmoMode = "translate" | "rotate" | "scale";
+export type Tool = "select" | "place" | "terrain" | "erase";
+export type GizmoMode = "translate" | "rotate";
 
 const defaults = () => ({
   // level: the level opened (settings.level); replaces: the game's level it replaces (Level > Replace);
@@ -77,7 +76,6 @@ const defaults = () => ({
     hash: 0,
     group: 0,
     level: 0,
-    topology_editable: false,
   },
   clipboard_empty: true,
   tool: "select" as Tool,

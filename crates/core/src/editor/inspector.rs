@@ -477,35 +477,11 @@ mod tests {
     assert_eq!(ed.history.labels().len(), steps);
   }
 
+  /// only the boxes made in the editor have stretch handles: a piece of decor keeps its size
   #[test]
-  fn any_element_stretched_by_its_sides() {
+  fn a_piece_of_decor_has_no_stretch_handles() {
     let Doc { mut ed, walls, .. } = doc();
-    let h = call(&mut ed, "stretch_handles", json!({"id": walls[0]}));
-    let handles = h["handles"].as_array().unwrap();
-    // width both ways, depth both ways, height up
-    assert_eq!(handles.len(), 5);
-    let (i, width) = handles
-      .iter()
-      .enumerate()
-      .find(|(_, h)| h["what"] == "width" && h["side"] == 1.0)
-      .map(|(i, h)| (i, h["size"].as_f64().unwrap() as f32))
-      .unwrap();
-    let left = |ed: &Editor| {
-      ed.scene.cache().bounds[ed.scene.index_of(walls[0]).unwrap()]
-        .lo
-        .x
-    };
-    let before = left(&ed);
-    call(
-      &mut ed,
-      "stretch",
-      json!({"id": walls[0], "handle": i, "size": width * 2.0}),
-    );
-    assert!((ed.scene.find(walls[0]).unwrap().local.s.x - 2.0).abs() < 1e-3);
-    // its other side where it was
-    assert!((left(&ed) - before).abs() < 1e-3);
-    call(&mut ed, "undo", json!({}));
-    assert!((ed.scene.find(walls[0]).unwrap().local.s.x - 1.0).abs() < 1e-3);
+    assert!(call(&mut ed, "stretch_handles", json!({"id": walls[0]})).is_null());
   }
 
   #[test]

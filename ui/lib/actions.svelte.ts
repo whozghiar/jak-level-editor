@@ -15,7 +15,8 @@ export type LeftTab =
   | "catalog"
   | "gameplay"
   | "zones"
-  | "navmesh";
+  | "navmesh"
+  | "lighting";
 
 export const ui = $state({
   leftTab: "levels" as LeftTab,

@@ -22,14 +22,12 @@
   import { windows } from "../../lib/windows.svelte";
   import Tip from "../common/Tip.svelte";
   import BehaviorPanel from "./BehaviorPanel.svelte";
-  import BuildToolSection from "./BuildToolSection.svelte";
+  import LampSection from "./LampSection.svelte";
   import DecorBehavior from "./DecorBehavior.svelte";
   import DragNumber from "./DragNumber.svelte";
   import NavMeshSection from "./NavMeshSection.svelte";
   import PreviewSection from "./PreviewSection.svelte";
-  import StructureSection from "./StructureSection.svelte";
   import SurfacePanel from "./SurfacePanel.svelte";
-  import TopologySection from "./TopologySection.svelte";
   import ZoneSection from "./ZoneSection.svelte";
   import {
     button,
@@ -68,14 +66,20 @@
   // what it is, in a word
   const isRender = $derived(n?.kind === "render");
   const isActor = $derived(n?.kind === "actor");
+  // a lamp of the level (scene/light_bake.rs): its settings, no behavior of the game
+  const isLamp = $derived(isActor && n?.extras?.etype === "light-lamp");
   const isZone = $derived(!!n?.extras?.og_zone);
   const isTerrain = $derived(!!n?.extras?.og_terrain_grid);
   const what = $derived(
     !n
       ? ""
       : isZone
-        ? "inspector.what.zone"
-        : isTerrain
+        ? n.extras.og_zone.water || n.extras.og_zone.look
+          ? "inspector.what.water"
+          : "inspector.what.zone"
+        : isLamp
+          ? "inspector.what.lamp"
+          : isTerrain
           ? "inspector.what.terrain"
           : info?.group?.prefab
             ? "inspector.what.prefab"
@@ -222,12 +226,6 @@
       >
     </div>
   {/if}
-  {#if s.tool === "build"}
-    <BuildToolSection />
-  {/if}
-  {#if s.tool === "topology"}
-    <TopologySection />
-  {/if}
 
   {#if n}
     <!-- the card: what it is, its name, what can be done with it -->
@@ -263,8 +261,15 @@
     {/if}
 
     <!-- what matters for its kind -->
-    <StructureSection id={primary} />
-    {#if isActor}
+    {#if isLamp}
+      <div class="mt-3">
+        <LampSection
+          lamp={{ ...{ color: "ffd08a", radius: 10, intensity: 1, when: "night" }, ...(n.extras.og_lamp ?? {}) }}
+          onchange={(p) => commit("set_lamp", { id: n!.id, ...p })}
+        />
+      </div>
+      <p class="{muted} mt-2">{t("light.lamp.hint")}</p>
+    {:else if isActor}
       <BehaviorPanel id={n.id} />
     {/if}
     {#if isZone}
@@ -325,8 +330,6 @@
         >{t("inspector.more")}</summary
       >
       <div class="mt-2 flex flex-col">
-        <!-- a structure's look -->
-        <StructureSection id={primary} more />
         {#if isActor}
           <p class={muted}>
             {t("inspector.type", n.actor?.etype || n.extras?.etype || "?")}
@@ -395,7 +398,7 @@
           {#if info && info.copies > 1}<p class={muted}>
               {t("inspector.copies", info.copies)}
             </p>{/if}
-          <!-- a zone is a box: no assembly, no topology -->
+          <!-- a zone is a box: no assembly -->
           <div class="mt-1 flex flex-wrap gap-1.5" class:hidden={isZone}>
             <button
               class={small}
@@ -403,12 +406,6 @@
               >{t("inspector.select_assembly")}</button
             >
             <Tip text={t("menu.edit.select_assembly.tip")} />
-            {#if s.selection.topology_editable}
-              <button class={small} onclick={() => call("start_topology")}
-                >{t("toolbar.topology")}</button
-              >
-              <Tip guide="topology" />
-            {/if}
           </div>
         {/if}
       </div>

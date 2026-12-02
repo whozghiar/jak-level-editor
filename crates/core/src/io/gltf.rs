@@ -69,6 +69,9 @@ pub struct ExportOptions {
   /// Project mode: these groups written without what they hold (the levels linked into a project
   /// of several, saved in their own projects)
   pub bare: Vec<u32>,
+  /// Builder mode: the 8 palettes of each vertex written as Jak 1's times of the day (a level for
+  /// Jak 1: scene/jak1_light::colors_for_jak1), not as Jak 3's and Jak II's layers of light
+  pub jak1_light: bool,
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1087,6 +1090,15 @@ fn import_file(
         .map(Arc::new);
     }
     obj.remove("og_tod");
+    if let Some(mi) = mesh
+      && let Some(j) = obj.get("og_tod_unlit")
+    {
+      n.unlit = im
+        .read_tod(j, mi)
+        .filter(|t| t.fits(&im.meshes[mi].as_ref().unwrap().0))
+        .map(Arc::new);
+    }
+    obj.remove("og_tod_unlit");
 
     let mut kind = if mesh.is_some() {
       NodeKind::Render
@@ -1470,6 +1482,8 @@ struct ExportContext<'a> {
   prim_map: HashMap<(u64, usize), Value>,
   /// builder: the lighting of the geometry without its own
   tod_ratios: [f32; 8],
+  /// builder, a level for Jak 1: its palettes from Jak 3's (ExportOptions::jak1_light)
+  jak1_light: Option<[[[f32; 8]; 8]; 3]>,
   builder: bool,
 }
 
@@ -1489,6 +1503,7 @@ impl<'a> ExportContext<'a> {
       palette_map: HashMap::new(),
       prim_map: HashMap::new(),
       tod_ratios: [0.0; 8],
+      jak1_light: None,
       builder: false,
     }
   }
@@ -1846,6 +1861,10 @@ impl<'a> ExportContext<'a> {
             tod_from_color(shown, &self.tod_ratios)
           }
         };
+        let c = match &self.jak1_light {
+          Some(w) => crate::scene::jak1_light::colors_for_jak1(&c, w),
+          None => c,
+        };
         // the alpha the PS2's (128 is 1.0): the builder halves the alpha it reads, as a texture's
         for k in 0..8 {
           pal[k][v * 4..v * 4 + 4].copy_from_slice(&c[k * 4..k * 4 + 4]);
@@ -1954,6 +1973,9 @@ pub fn export_glb(
     // flat: every node at its world matrix, the builder's extras only
     ctx.builder = true;
     ctx.tod_ratios = tod_ratios(scene, &opts.only);
+    ctx.jak1_light = opts
+      .jak1_light
+      .then(crate::scene::jak1_light::jak3_to_jak1);
     for &id in &opts.only {
       let Some(n) = scene.find(id) else { continue };
       let mut jn = json!({"name": n.name});
@@ -2023,6 +2045,13 @@ pub fn export_glb(
       && tod.fits(mesh)
     {
       extras["og_tod"] = ctx.tod(mesh, tod);
+    }
+    // the light before it was computed (scene/light_bake): a project's only
+    if let (Some(mesh), Some(unlit)) = (&n.mesh, &n.unlit)
+      && opts.mode == ExportMode::Project
+      && unlit.fits(mesh)
+    {
+      extras["og_tod_unlit"] = ctx.tod(mesh, unlit);
     }
     if opts.mode == ExportMode::Project {
       extras["og_id"] = json!(n.id);

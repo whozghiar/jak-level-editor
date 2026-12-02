@@ -545,6 +545,26 @@ fn groups() {
     "duo",
     "groups: ungrouping undone"
   );
+  // a click on an element of a prefab placed takes all of it (its model and its collision move
+  // together), a click again that element alone; a group made by hand: the element alone
+  let col = ed.scene.add(Node {
+    name: "stall-collision".into(),
+    kind: NodeKind::Render,
+    ..Default::default()
+  });
+  for (id, prefab) in [(ida, true), (col, true), (copies[0], false)] {
+    let n = ed.scene.find_mut(id).unwrap();
+    set_group_tag(n, if prefab { 9 } else { 10 }, "stall", prefab);
+  }
+  let click = |ed: &mut Editor, id: u32, prefab: bool| {
+    ed.call("select_only", &json!({"id": id, "prefab": prefab})).unwrap();
+    ed.selection.len()
+  };
+  assert_eq!(
+    (click(&mut ed, ida, true), click(&mut ed, ida, false), click(&mut ed, copies[0], true)),
+    (2, 1, 1),
+    "groups: a prefab selected whole by a click"
+  );
 }
 
 #[test]

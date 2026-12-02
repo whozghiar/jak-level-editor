@@ -501,9 +501,6 @@ impl Editor {
     }
     self.stop_placement();
     self.stop_preview();
-    if self.tool == ToolMode::Topology {
-      self.stop_topology();
-    }
     self.terrain_sync();
     // its look: the style chosen before, else the open level's
     if self.placing.style_level.is_empty()
@@ -1636,11 +1633,6 @@ impl Editor {
         let level = a.get("level").and_then(Value::as_str).unwrap_or_default();
         let textures = self.level_textures(level);
         return Ok(json!({"ready": self.catalog.index.ready(), "textures": textures}));
-      }
-      // {level} -> its ground as the brush lays it (ground_details.rs terrain_ground)
-      "terrain_ground" => {
-        let level = a.get("level").and_then(Value::as_str).unwrap_or_default();
-        return Ok(self.terrain_ground(level));
       }
       _ => return Err(format!("unknown call: {name}")),
     }

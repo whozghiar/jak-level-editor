@@ -23,9 +23,6 @@ impl Editor {
     self.stop_preview();
     match self.tool {
       ToolMode::Terrain => self.stop_terrain_brush(),
-      ToolMode::Topology => self.stop_topology(),
-      ToolMode::Collision => self.stop_collision_tool(),
-      ToolMode::Build => self.stop_build(),
       _ => {}
     }
     self.tool = ToolMode::Erase;

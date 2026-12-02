@@ -108,7 +108,7 @@ pub fn lit_here_nodes(scene: &Scene, ids: &[u32]) -> Vec<u32> {
 }
 
 /// a normal in the world, of length 1 (0 when it has none)
-fn world_normal(w: &Mat4, nrm: Option<&Vec3>) -> Vec3 {
+pub(crate) fn world_normal(w: &Mat4, nrm: Option<&Vec3>) -> Vec3 {
   let Some(&n) = nrm else {
     return Vec3::default();
   };
@@ -478,7 +478,7 @@ fn lights(
 /// `src` with its colors in the editor's own view, as the extracted levels': each channel's
 /// brightest palette of its colors (`index` into `rgba`; the editor's materials, at 1 where the
 /// game's are at 2, twice that)
-fn shown_colors(scene: &Scene, src: &Mesh, rgba: &[u8], index: &[Vec<u16>]) -> Mesh {
+pub(crate) fn shown_colors(scene: &Scene, src: &Mesh, rgba: &[u8], index: &[Vec<u16>]) -> Mesh {
   let mut mesh = src.clone();
   for (pi, p) in mesh.prims.iter_mut().enumerate() {
     let mat = usize::try_from(p.material)
@@ -648,7 +648,7 @@ pub fn tod_mix(a: &TodColors, b: &TodColors, take_a: &[Vec<bool>]) -> Option<Tod
   Some(out)
 }
 
-fn add_color(colors: &mut HashMap<[u8; 32], u16>, palette: &mut TodPalette, col: [u8; 32]) -> u16 {
+pub(crate) fn add_color(colors: &mut HashMap<[u8; 32], u16>, palette: &mut TodPalette, col: [u8; 32]) -> u16 {
   let next = colors.len() as u16;
   *colors.entry(col).or_insert_with(|| {
     palette.rgba.extend_from_slice(&col);

@@ -241,7 +241,7 @@ fn tools() -> Value {
        in the level's own sound bank, to copy into the game's out/jak3/iso/); \
        camera_distance and camera_height (the follow camera, meters behind and above him, 0 the \
        game's); task (a task node of the story closed when he enters); loads and unloads (the \
-       levels loaded and let go when he enters); description (a few words saying what it is for, shown in the editor). \
+       levels loaded and let go when he enters); description (a few words saying what it is for, shown in the editor); color (the color the editor draws it in). \
        '' or 0 removes one; the names are the game's: zone_choices. Undoable.",
       vec![
         ("id", integer("the zone")),
@@ -256,6 +256,10 @@ fn tools() -> Value {
         ("camera_distance", num("meters behind Jak (0: the game's)")),
         ("camera_height", num("meters above Jak (0: the game's)")),
         ("task", str("a task node of the story (zone_choices tasks)")),
+        (
+          "color",
+          str("the color the editor draws it in, to know it: 'rrggbb' or '#rrggbb'; '' its default purple")
+        ),
         (
           "loads",
           str(
@@ -275,6 +279,36 @@ fn tools() -> Value {
           "description",
           str("what the zone is for, in a few words, shown in the editor (the game never reads it)"),
         ),
+      ],
+      &["id"],
+    ),
+    tool(
+      "bake_light",
+      "Computes the level's light, as the game shows it at every hour: the sky and the sun from its \
+       4 directions with their shadows (darker corners, under roofs, behind buildings), and the \
+       lamps (place kind 'gameplay', name 'lamp'), into the palettes of the decor, the terrain and \
+       the shapes (the export writes them). The elements among `ids` and under them, all the \
+       level's when none. Each element keeps its own color: computing again never darkens it. \
+       Look at it with set_view hour (night: the lamps). Undoable.",
+      vec![
+        ("ids", ids("elements to light (none: the whole level)")),
+        ("sun", num("0..1: how much of the day's light comes from the sun (its shadows), 0.4")),
+        ("corners", num("0..1: how dark the corners and what is under a roof get, 0.5")),
+        ("daylight", boolean("the sky and the sun computed (false: kept as they are), true")),
+        ("lamps", boolean("the lamps computed (false: kept as they are), true")),
+      ],
+      &[],
+    ),
+    tool(
+      "set_lamp",
+      "A lamp's settings (place kind 'gameplay', name 'lamp'); what it lights is lit again at once. \
+       Undoable.",
+      vec![
+        ("id", integer("the lamp")),
+        ("color", str("'rrggbb'")),
+        ("radius", num("meters it lights, 1..100")),
+        ("intensity", num("0..4: 1 the texture at its full color at its foot")),
+        ("when", str("night (from 18:00 to 6:00), always, flicker")),
       ],
       &["id"],
     ),
@@ -436,26 +470,26 @@ fn tools() -> Value {
       "Puts in the document an object of the catalog (kind 'object', name from list_catalog), a \
        model (kind 'model', from list_models, or a .glb or .gltf file made elsewhere, Blender's, \
        with path: imported into the library's My models first, then in list_models), a decor \
-       part (kind 'decor', name and level from list_decor), a prefab (kind 'prefab'; a building of the game as a `variant` of it) or a new \
-       shape (kind 'shape', name box, floor, wall, doorway, window, pillar, ramp, stairs, roof, \
-       roof-hip, cylinder or ground, with size, and opening [width, height] for a doorway or a \
-       window; its base's middle at the position; ramps and stairs rise towards +z before the \
-       turn, a roof's ridge runs along z), or what makes the level playable (kind 'gameplay': \
+       part (kind 'decor', name and level from list_decor), a prefab (kind 'prefab'; a building \
+       of the game as a `variant` of it; prefabs made in Blender with the add-on are in \
+       list_prefabs), or what makes the level playable (kind 'gameplay': \
        'start' where Jak starts, one per level; 'checkpoint' where he continues from once he \
        passed by; 'creature' where a creature of the game appears, its type in `creature`, on a \
        nav mesh (generate_navmesh) or the export leaves it out; 'death_zone' an invisible box he \
-       falls to his death in, `size` like a shape's, under the level; 'water' an invisible box \
+       falls to his death in, `size` [width, height, depth], under the level; 'water' an invisible box \
        Jak wades and swims in up to its top, its surface drawn; 'zone' an invisible box changing \
        the game while he \
-       is in it, set by set_zone: the export writes them), at a position in meters (Y is up). Returns the \
+       is in it, set by set_zone: the export writes them; 'lamp' a light of the level, its bulb \
+       2.5 m above the position, lighting what is around it at once, its settings in `lamp`, \
+       changed by set_lamp), at a position in meters (Y is up). Returns the \
        new elements with their id. Undoable in the editor.",
       vec![
         (
           "kind",
           json!({"type": "string",
-                 "enum": ["object", "model", "decor", "prefab", "shape", "gameplay"]}),
+                 "enum": ["object", "model", "decor", "prefab", "gameplay"]}),
         ),
-        ("name", str("the object, part, prefab or shape")),
+        ("name", str("the object, part, prefab or gameplay element")),
         (
           "variant",
           integer(
@@ -465,75 +499,25 @@ fn tools() -> Value {
         ("mirror", boolean("kind 'prefab': mirrored, left to right")),
         (
           "creature",
-          str("kind 'gameplay', name 'creature': its type: grunt, kg-grunt, flitter or roboguard")
+          str("kind 'gameplay', name 'creature': its actor type, one of the creatures of the level's game (the `spawn` types of the editor's data/creatures.json; a wrong one answers the list), e.g. grunt for Jak 3 or Jak II, babak for Jak 1")
         ),
         (
           "path",
           str("kind 'model': a .glb or .gltf file (Blender's) instead of a model of the game")
         ),
         (
+          "lamp",
+          any("kind 'gameplay', name 'lamp': {color: 'rrggbb', radius (meters it lights, 10), intensity (1: the texture at its full color at its foot), when: night|always|flicker}")
+        ),
+        (
           "size",
-          vec3("kind 'shape': [width, height, depth] in meters")
+          vec3("kind 'gameplay' (death_zone, water, zone): [width, height, depth] in meters")
         ),
         (
           "shape",
           str(
             "kind 'gameplay', 'water' or 'zone': 'cylinder' for a round one (a fountain's basin), a box else"
           )
-        ),
-        (
-          "tile",
-          num("kind 'shape': meters per repeat of its texture (2 by default)")
-        ),
-        (
-          "steps",
-          integer("kind 'shape', stairs: the number of steps")
-        ),
-        (
-          "bend",
-          num(
-            "kind 'shape': bent around a vertical axis, in degrees over its length (x; ramps and \
-             stairs along their climb): a wall bent 90 is a quarter of a round tower, stairs bent \
-             180 a spiral",
-          ),
-        ),
-        (
-          "round",
-          num("kind 'shape', box: the radius of its upright edges in meters (rounded corners)"),
-        ),
-        (
-          "style",
-          str(
-            "kind 'shape': a level of the game whose look it takes: a floor or a ground its \
-             floors' texture (at their size), light and bumps, the other shapes its walls' (e.g. \
-             'ctysluma')",
-          ),
-        ),
-        (
-          "surface",
-          json!({"type": "string", "enum": ["floor", "wall", "building", "roof", "trim"],
-                 "description": "kind 'shape' with a style: which of the level's looks it takes: \
-                   its floors', its walls (its banks, ditches, outer walls), its buildings' walls \
-                   (their facades'), their roofs' or their frames' (building_kit); omitted: a \
-                   floor or a ground its floors', the rest its walls'"}),
-        ),
-        (
-          "bumps",
-          num("kind 'shape', ground: meters its top goes up and down")
-        ),
-        (
-          "bump_size",
-          num("kind 'shape', ground: meters across a bump")
-        ),
-        ("seed", integer("kind 'shape', ground: another pattern of bumps")),
-        (
-          "sides",
-          integer("kind 'shape', cylinder: its number of sides"),
-        ),
-        (
-          "opening",
-          json!({"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2,
-                 "description": "kind 'shape', doorway or window: the opening [width, height] in meters"}),
         ),
         (
           "level",
@@ -576,58 +560,6 @@ fn tools() -> Value {
                "items": {"type": "object"}}),
       )],
       &["items"],
-    ),
-    tool(
-      "build_house",
-      "Builds a whole house in the style of a level of the game, from its own parts: walls of \
-       its buildings' texture on a plinth, bands between the floors and pillars at the corners \
-       (relief), the level's windows and door in openings their size, a pipe down a wall, wear \
-       on the walls (stains, holes, broken plaster), a roof of its roofs' texture (flat in \
-       Spargus, sloped elsewhere), a chimney, an awning, a lamp and a sign by the door. Its front \
-       (the door) faces yaw_deg (0: +z). One undo entry, one group 'house-<level>'. The game's \
-       buildings are large: a floor is about as high as two of its windows (11 m in the \
-       slums). Returns the group, its elements' ids, its size and the parts used.",
-      vec![
-        (
-          "level",
-          str(
-            "the level it looks like (e.g. 'ctysluma' the slums, 'wascitya' Spargus, 'ctygenb' \
-             Haven City)",
-          ),
-        ),
-        (
-          "position",
-          vec3("the middle of its footprint, [x, y, z] in meters")
-        ),
-        (
-          "yaw_deg",
-          num("the direction its front faces, in degrees (0: +z)")
-        ),
-        ("floors", integer("1 to 4 (2 by default)")),
-        (
-          "width",
-          num("meters along its front; omitted: three windows wide"),
-        ),
-        ("depth", num("meters; omitted: two windows deep")),
-        (
-          "roof",
-          json!({"type": "string", "enum": ["auto", "gable", "hip", "flat"],
-                 "description": "auto (default): the level's roofs (flat or sloped)"}),
-        ),
-        (
-          "wear",
-          num("0 (new) to 1 (worn out): how many stains, holes and broken plaster (0.5)"),
-        ),
-        (
-          "seed",
-          integer("another number: other windows, wear and chimney")
-        ),
-        (
-          "on_ground",
-          boolean("false: at the position exactly; true (default): on the surface below"),
-        ),
-      ],
-      &["level", "position"],
     ),
     tool(
       "arrange",
@@ -678,144 +610,6 @@ fn tools() -> Value {
       &["mode"],
     ),
     tool(
-      "build_structure",
-      "Builds a structure of a level's own pieces that grows when it is resized (set_structure): \
-       a 'wall' (solid: the level's texture on both faces and its top, pillars and a plinth \
-       standing out of both faces, bands between its floors, a coping; in each bay the level's \
-       relief, wear, pipes, lamps, beams, windows if asked), a 'floor' (a solid slab of the level's \
-       ground, a curb, the seams of its paving, dirt patches and vents in its cells) or a 'house' \
-       (build_house). A wall runs along x before the turn (its front +z), a floor lies in x and \
-       z. Its bays and cells keep their details when it grows: a longer wall gets new bays, a \
-       larger floor new cells. Or a 'rampart': a wall of a zone's kit of prefabs (kit, e.g. \
-       'j3-ctyind'; list_prefabs' custom prefab-<zone>-kit-*), corners every module and walls \
-       between, along x (size [length, 0, 0]) or round an enclosure (size [length, 0, depth]), \
-       or along `path`, the corners where it turns (meters from `position`; ending on its first \
-       corner closes it); gates: the bays that are gates, towers: the corners that are \
-       watchtowers (counted from the first, along the path or round the enclosure from its front \
-       left). It grows by whole modules, its pieces meet exactly. The kit's floor, ceiling and \
-       stairs prefabs (-kit-floor, -kit-ceiling, -kit-stairs) go with it (place). Or 'stairs': \
-       flights of the game's stairs (`level` and `piece`: e.g. 'ctyslumc' and \
-       'ctyslumc-road-stair', 'wascitya' and 'wascity-stadium-entrance-steps-01'), else of a kit's \
-       stairs (`kit`), repeated up their slope and side by side to size [width, height climbed, \
-       0], a block of their stone under each flight but the first; position is the middle of \
-       their footprint, \
-       they go up along +z turned by yaw_deg. One undo entry, one group '<kind>-<level, kit or \
-       piece>'.",
-      vec![
-        (
-          "kind",
-          json!({"type": "string", "enum": ["wall", "floor", "house", "rampart", "stairs"]}),
-        ),
-        (
-          "level",
-          str("the level it looks like (e.g. 'ctyinda' the industrial zone); not for a rampart")
-        ),
-        (
-          "kit",
-          str(
-            "a rampart: its zone's kit (e.g. 'j3-ctyind', 'j2-ctygen', 'j1-village1'); stairs of the kit's stairs"
-          )
-        ),
-        (
-          "piece",
-          str(
-            "stairs: the game's stair piece of `level` its flights are (ctyslumc-road-stair, ctyslumc-road-stair2 of ctyslumb, wascity-stadium-entrance-steps-01 of wascitya, wstd-stands-stairs-a of wasstada, tpl-entry-stair-step of templea)"
-          )
-        ),
-        (
-          "gates",
-          json!({"type": "array", "items": {"type": "integer"}, "description": "a rampart: its bays that are gates"}),
-        ),
-        (
-          "towers",
-          json!({"type": "array", "items": {"type": "integer"}, "description": "a rampart: its corners that are watchtowers"}),
-        ),
-        (
-          "path",
-          json!({"type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
-            "description": "a rampart: the corners where it turns, [x, z] meters from position (whole modules apart)"}),
-        ),
-        (
-          "position",
-          vec3("the middle of its base, [x, y, z] in meters")
-        ),
-        (
-          "yaw_deg",
-          num("its turn, in degrees (a wall's front, a house's door: 0 is +z)")
-        ),
-        (
-          "size",
-          vec3(
-            "meters: a wall's [length, height, thickness], a floor's [width, thickness, depth], a \
-             house's [width, 0, depth]; 0: from the level's pieces",
-          ),
-        ),
-        ("floors", integer("a house: 1 to 6")),
-        (
-          "windows",
-          boolean("a wall: the level's windows in some of its bays")
-        ),
-        (
-          "roof",
-          json!({"type": "string", "enum": ["auto", "gable", "hip", "flat"]}),
-        ),
-        (
-          "wear",
-          num("0 (new) to 1 (worn out): stains, holes, dirt (0.5)")
-        ),
-        (
-          "seed",
-          integer("another number: other details, the same rules")
-        ),
-        (
-          "on_ground",
-          boolean("false: at the position exactly; true (default): on the surface below"),
-        ),
-      ],
-      &["kind", "position"],
-    ),
-    tool(
-      "set_structure",
-      "Makes a structure (any of its elements' id) again at another size or look, where it \
-       stands: more or fewer of the level's pieces, never stretched (a wall twice as long gets \
-       twice as many bays and pillars). Give what changes: size (or length, width, height, \
-       depth), floors, windows, roof, wear, seed; a rampart's gates and towers (the whole lists). \
-       One undo entry.",
-      vec![
-        ("id", integer("an element of the structure")),
-        ("size", vec3("meters, as build_structure's")),
-        ("length", num("a wall's length (or a house's width)")),
-        ("height", num("a wall's height (a floor's thickness)")),
-        (
-          "depth",
-          num("a floor's or a house's depth (a wall's thickness)")
-        ),
-        ("floors", integer("a house: 1 to 6")),
-        ("width", num("a house's width")),
-        (
-          "roof",
-          str("a house's roof: auto, gable, hip or flat"),
-        ),
-        (
-          "path",
-          json!({"type": "array", "items": {"type": "array", "items": {"type": "number"}},
-                 "description": "a rampart: its corners again, [[x, z], ...] in meters from where it stands"}),
-        ),
-        ("windows", boolean("a wall: windows in some bays")),
-        ("wear", num("0 to 1")),
-        ("seed", integer("another look")),
-        (
-          "gates",
-          json!({"type": "array", "items": {"type": "integer"}, "description": "a rampart: its bays that are gates"}),
-        ),
-        (
-          "towers",
-          json!({"type": "array", "items": {"type": "integer"}, "description": "a rampart: its corners that are watchtowers"}),
-        ),
-      ],
-      &["id"],
-    ),
-    tool(
       "set_route",
       "Gives a moving object (a platform, an elevator: an object whose type has a path) its \
        route: the points it goes through, in meters in the world, from where it is; in the game \
@@ -833,31 +627,8 @@ fn tools() -> Value {
       &["id", "points"],
     ),
     tool(
-      "create_prefab_set",
-      "Saves a set of prefabs of a level's structures with the user's prefabs (only when the user \
-       asks for prefabs): walls of 2 and 4 bays, a high wall, a wall with windows, floors of 16 m \
-       and 32 m, houses of 1, 2 and 3 floors, named '<level>-...'. Each is solid and grows when it \
-       is resized once placed (set_structure, the scale gizmo). Returns their names.",
-      vec![("level", str("the level they look like"))],
-      &["level"],
-    ),
-    tool(
-      "building_kit",
-      "What a level's buildings are made of, to build other structures in its style (walls, \
-       towers, floors, ceilings) with place and place_many: its decor parts by role (window, \
-       glass, shade, door, doorframe, pipe, pipe_ring, wear, roof, chimney, awning, sign, lamp, \
-       vine), each with its size once turned to face +z ([width, height, depth] in meters) and \
-       the rotation_deg that turns it so (give it to place, adding your wall's yaw to its y); \
-       the textures of its walls, roofs and frames (place's shape with style and surface).",
-      vec![(
-        "level",
-        str("a level name from list_levels (one of Jak II's: \"jak2/<level>\", e.g. jak2/castle)"),
-      )],
-      &["level"],
-    ),
-    tool(
       "reference_image",
-      "Shows you a picture the user gives (a building, a street, a concept) to build it in a level: the picture itself and its main colors. Choose the level by what the picture shows (its architecture) and the user's words. Then list_prefabs gives that level's own buildings: place each one the picture shows (place kind 'prefab' with a `variant`, and `mirror`, so that no two look alike) where the picture has it, build_structure the walls and floors between, and capture_view from the picture's viewpoint to compare.",
+      "Shows you a picture the user gives (a building, a street, a concept) to build it in a level: the picture itself and its main colors. Choose the level by what the picture shows (its architecture) and the user's words. Then list_prefabs gives that level's own buildings: place each one the picture shows (place kind 'prefab' with a `variant`, and `mirror`, so that no two look alike) where the picture has it, and capture_view from the picture's viewpoint to compare.",
       vec![
         ("path", str("the picture's file (.png, .jpg)")),
         ("colors", integer("how many colors to read, 6 by default")),
@@ -959,23 +730,11 @@ fn tools() -> Value {
     ),
     tool(
       "set_shape",
-      "Changes a shape made in the editor (place kind 'shape'): its size in meters, how many \
-       meters one repeat of its texture covers, its steps (stairs) or sides (cylinder), its bend \
-       (degrees) and the radius of its corners (round, a box). Undoable.",
+      "Changes the size in meters of a box made in the editor (a zone, water, the death zone: \
+       place kind 'gameplay'). Undoable.",
       vec![
-        ("id", integer("the shape")),
+        ("id", integer("the zone, water or death zone")),
         ("size", vec3("[width, height, depth] in meters")),
-        ("tile", num("meters per repeat of the texture")),
-        ("steps", integer("stairs")),
-        ("sides", integer("cylinder")),
-        (
-          "bend",
-          num("degrees around a vertical axis over its length (not a cylinder)")
-        ),
-        (
-          "round",
-          num("a box: the radius of its upright edges, meters")
-        ),
       ],
       &["id"],
     ),
@@ -1497,16 +1256,9 @@ const K_INSTRUCTIONS: &str = "Tools of Jak Level Editor (levels of Jak 3, Jak II
   the sides with set_camera and capture_view: what the player can reach must never show its \
   back. 3. Look before you report: \
   capture_view from the player's height (1.6 m above the ground) around what you built. 4. Build \
-  like the level, and solid: build_structure makes walls, floors and houses of the level's own \
-  pieces, closed on every side (a wall has the level's texture and relief on both faces, a floor \
-  a slab with its sides and underside); prefer them to the game's facades wherever the player \
-  could get behind. To make one larger or smaller, set_structure (or the scale gizmo) builds it \
-  again with more or fewer of its pieces: never stretch it with transform_nodes. For anything \
-  else, building_kit gives the level's parts by role and its textures: masses as shapes in its \
-  style (style and surface: building, wall, floor, roof, trim), never a bare flat wall (a plinth, \
-  bands, pillars a little out of the wall, overhangs), the level's own parts on them (windows in \
-  openings their size, a door in a doorway, wear, pipes, roof plates), turned by the \
-  rotation_deg of the kit plus the wall's yaw.";
+  like the level: place its own buildings as prefabs with a `variant` (and `mirror`) so that no \
+  two look alike; anything the game lacks is modeled in Blender (the editor's add-on) and placed \
+  as a prefab: the editor only places.";
 
 /// the tools that may wait for a level to load or for the editor to read the levels
 const SLOW: &[&str] = &[
@@ -1514,11 +1266,6 @@ const SLOW: &[&str] = &[
   "open_project",
   "list_decor",
   "place",
-  "build_house",
-  "build_structure",
-  "set_structure",
-  "create_prefab_set",
-  "building_kit",
   "list_catalog",
   "list_models",
   "place_many",
@@ -1840,7 +1587,7 @@ mod tests {
       .answer(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#)
       .unwrap();
     let tools = list["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 59);
+    assert_eq!(tools.len(), 56);
     let place = tools.iter().find(|t| t["name"] == "place").unwrap();
     assert_eq!(
       place["inputSchema"]["required"],

@@ -7,7 +7,7 @@
 //! instead, for each of its elements:
 //! - a piece of the game: the level it comes from and the name of the level's node whose mesh it
 //!   copies, with what was done to it (moved, cut to a box, given a thickness, its colors made
-//!   neutral or lit, its Jak II textures renamed), and the node whose lighting it keeps;
+//!   neutral or lit, its Jak II or Jak 1 textures renamed), and the node whose lighting it keeps;
 //! - its collision: boxes of its elements and copies of their triangles, by reference;
 //! - anything else (a roof, a part modelled in Blender or by hand): its own triangles, which are no
 //!   one's but the prefab's author's, and the NAMES of the game's textures it is painted with (the
@@ -178,10 +178,13 @@ pub struct RPart {
   pub material: i32,
   #[serde(default, skip_serializing_if = "is_false")]
   pub jak2: bool,
+  /// Jak 1's: its materials renamed jak1-<name>
+  #[serde(default, skip_serializing_if = "is_false")]
+  pub jak1: bool,
   /// pictures of the level swapped for others, as a piece's
   #[serde(default, skip_serializing_if = "Vec::is_empty")]
   pub tex: Vec<RTex>,
-  /// with `jak2`, its pictures the prefab names as the level does (not jak2-<name>)
+  /// with `jak2` (`jak1`), its pictures the prefab names as the level does (not jak2-<name>)
   #[serde(default, skip_serializing_if = "Vec::is_empty")]
   pub plain: Vec<String>,
   /// its lighting in the element's own (`light`): per primitive kept, per vertex
@@ -284,7 +287,8 @@ fn collision_refs(out: &Scene, rn: &RNode, i: usize) -> Result<Vec<Tri>, String>
 
 /// A copy of a level's mesh and what was done to it, in that order: its positions moved by
 /// `offset`, cut to `crop` (or to the triangles `keep`), given `solidify` meters of thickness
-/// behind its faces, its colors made neutral or lit, its Jak II materials renamed jak2-<name>
+/// behind its faces, its colors made neutral or lit, its Jak II materials renamed jak2-<name> (Jak
+/// 1's jak1-<name>)
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct RPiece {
   /// index in `sources`
@@ -309,6 +313,8 @@ pub struct RPiece {
   pub col: Vec<f32>,
   #[serde(default, skip_serializing_if = "is_false")]
   pub jak2: bool,
+  #[serde(default, skip_serializing_if = "is_false")]
+  pub jak1: bool,
   /// the level's node whose lighting (its time-of-day colors) the copy keeps, "" none
   #[serde(default, skip_serializing_if = "String::is_empty")]
   pub tod: String,
@@ -1361,30 +1367,57 @@ fn solidify(p: &mut Primitive, thickness: f32) -> Vec<u32> {
 
 /// The output scene's materials and textures, copied once from the levels
 struct Copier {
-  /// (source, level material, jak2, the piece's swaps) -> material
-  mats: HashMap<(usize, i32, bool, String), i32>,
-  /// (source, level texture, jak2) -> texture
-  texs: HashMap<(usize, i32, bool), i32>,
+  /// (source, level material, its game's prefix, the piece's swaps) -> material
+  mats: HashMap<(usize, i32, &'static str, String), i32>,
+  /// (source, level texture, its game's prefix) -> texture
+  texs: HashMap<(usize, i32, &'static str), i32>,
 }
 
-fn jak2_name(s: &str) -> String {
-  if s.starts_with("jak2-") || s.is_empty() {
+/// What a prefab puts before the names of another game's pictures and materials, apart from Jak 3's
+/// of the same names (editor/levels.rs make_game_level): Jak II's jak2-<name>, Jak 1's jak1-<name>
+const GAME_PREFIXES: [&str; 2] = ["jak2-", "jak1-"];
+
+/// a picture's or material's name without its game's prefix ("jng-grass" for "jak1-jng-grass")
+fn plain_name(s: &str) -> &str {
+  GAME_PREFIXES
+    .iter()
+    .find_map(|p| s.strip_prefix(p))
+    .unwrap_or(s)
+}
+
+/// the prefix a piece's or a part's flags say ("" none)
+fn game_prefix(jak1: bool, jak2: bool) -> &'static str {
+  match (jak1, jak2) {
+    (_, true) => "jak2-",
+    (true, _) => "jak1-",
+    _ => "",
+  }
+}
+
+/// `s` named with `prefix` (once)
+fn game_name(prefix: &str, s: &str) -> String {
+  if prefix.is_empty() || s.is_empty() || s.starts_with(prefix) {
     s.to_string()
   } else {
-    format!("jak2-{s}")
+    format!("{prefix}{s}")
   }
 }
 
 impl Copier {
-  fn texture(&mut self, out: &mut Scene, src: usize, lvl: &Level, t: i32, jak2: bool) -> i32 {
+  fn texture(
+    &mut self,
+    out: &mut Scene,
+    src: usize,
+    lvl: &Level,
+    t: i32,
+    prefix: &'static str,
+  ) -> i32 {
     if t < 0 || t as usize >= lvl.scene.textures.len() {
       return -1;
     }
-    *self.texs.entry((src, t, jak2)).or_insert_with(|| {
+    *self.texs.entry((src, t, prefix)).or_insert_with(|| {
       let mut tex: Texture = lvl.scene.textures[t as usize].clone();
-      if jak2 {
-        tex.name = jak2_name(&tex.name);
-      }
+      tex.name = game_name(prefix, &tex.name);
       out.textures.push(tex);
       out.textures.len() as i32 - 1
     })
@@ -1399,14 +1432,14 @@ impl Copier {
     src: usize,
     lvl: &Level,
     m: i32,
-    jak2: bool,
+    prefix: &'static str,
     swaps: &[Swap],
     swap_key: &str,
   ) -> i32 {
     if m < 0 || m as usize >= lvl.scene.materials.len() {
       return -1;
     }
-    let key = (src, m, jak2, swap_key.to_string());
+    let key = (src, m, prefix, swap_key.to_string());
     if let Some(&i) = self.mats.get(&key) {
       return i;
     }
@@ -1416,7 +1449,7 @@ impl Copier {
       .textures
       .get(mat.texture.max(0) as usize)
       .filter(|_| mat.texture >= 0)
-      .map(|t| t.name.strip_prefix("jak2-").unwrap_or(&t.name).to_string())
+      .map(|t| plain_name(&t.name).to_string())
       .unwrap_or_default();
     mat.texture = match swaps.iter().find(|(from, _, _, _, _)| *from == tname) {
       Some((_, ssrc, slvl, st, rename)) if !rename.is_empty() => {
@@ -1425,12 +1458,10 @@ impl Copier {
         out.textures.push(tex);
         out.textures.len() as i32 - 1
       }
-      Some((_, ssrc, slvl, st, _)) => self.texture(out, *ssrc, slvl, *st, jak2),
-      None => self.texture(out, src, lvl, mat.texture, jak2),
+      Some((_, ssrc, slvl, st, _)) => self.texture(out, *ssrc, slvl, *st, prefix),
+      None => self.texture(out, src, lvl, mat.texture, prefix),
     };
-    if jak2 {
-      mat.name = jak2_name(&mat.name);
-    }
+    mat.name = game_name(prefix, &mat.name);
     out.materials.push(mat);
     let i = out.materials.len() as i32 - 1;
     self.mats.insert(key, i);
@@ -1478,7 +1509,7 @@ pub fn bake_scene(
       mat.texture = out.textures.len() as i32 - 1;
     } else if !m.texture.is_empty() && m.src >= 0 && (m.src as usize) < srcs.len() {
       let lvl = &srcs[m.src as usize];
-      let plain = m.texture.strip_prefix("jak2-").unwrap_or(&m.texture);
+      let plain = plain_name(&m.texture);
       let t = lvl
         .textures
         .get(&m.texture)
@@ -1486,9 +1517,13 @@ pub fn bake_scene(
         .copied();
       match t {
         Some(t) => {
-          let jak2 = m.texture.starts_with("jak2-") && !lvl.textures.contains_key(&m.texture);
+          // named <game>-<name> by the prefab, <name> by the level
+          let prefix = GAME_PREFIXES
+            .into_iter()
+            .find(|p| m.texture.starts_with(p) && !lvl.textures.contains_key(&m.texture))
+            .unwrap_or("");
           if m.rename.is_empty() {
-            mat.texture = copier.texture(&mut out, m.src as usize, lvl, t as i32, jak2);
+            mat.texture = copier.texture(&mut out, m.src as usize, lvl, t as i32, prefix);
           } else {
             let mut tex = lvl.scene.textures[t].clone();
             tex.name = m.rename.clone();
@@ -1588,7 +1623,7 @@ pub fn bake_scene(
             p.src,
             &lvl,
             prim.material,
-            p.jak2,
+            game_prefix(p.jak1, p.jak2),
             &swaps,
             &swap_key,
           );
@@ -1708,10 +1743,22 @@ pub fn bake_scene(
                   .get(x.texture.max(0) as usize)
                   .filter(|_| x.texture >= 0)
               })
-              .map(|t| t.name.strip_prefix("jak2-").unwrap_or(&t.name).to_string())
+              .map(|t| plain_name(&t.name).to_string())
               .unwrap_or_default();
-            let j2 = part.jak2 && !part.plain.contains(&tname);
-            copier.material(&mut out, part.src, &lvl, sp.material, j2, &swaps, &swap_key)
+            let prefix = if part.plain.contains(&tname) {
+              ""
+            } else {
+              game_prefix(part.jak1, part.jak2)
+            };
+            copier.material(
+              &mut out,
+              part.src,
+              &lvl,
+              sp.material,
+              prefix,
+              &swaps,
+              &swap_key,
+            )
           };
           m.prims.push(p);
         }
@@ -1777,7 +1824,11 @@ fn swaps_of(
     let ti = sl
       .textures
       .get(&x.to)
-      .or_else(|| sl.textures.get(&jak2_name(&x.to)))
+      .or_else(|| {
+        GAME_PREFIXES
+          .iter()
+          .find_map(|p| sl.textures.get(&game_name(p, &x.to)))
+      })
       .copied()
       .ok_or_else(|| {
         format!(
@@ -2036,19 +2087,25 @@ pub fn decompose(
           let ptex = tri_textures(&scene, mesh);
           let mut used = vec![false; tris.len()];
           let order = part_levels(n, &scene, mesh, &look, hints);
-          let jak2 = mesh.prims.iter().any(|q| {
-            scene
-              .materials
-              .get(q.material.max(0) as usize)
-              .is_some_and(|m| {
-                m.name.starts_with("jak2-")
-                  || scene
-                    .textures
-                    .get(m.texture.max(0) as usize)
-                    .is_some_and(|t| m.texture >= 0 && t.name.starts_with("jak2-"))
+          // Jak II's or Jak 1's materials renamed <game>-<name> by the prefab
+          let prefix = GAME_PREFIXES
+            .into_iter()
+            .find(|g| {
+              mesh.prims.iter().any(|q| {
+                scene
+                  .materials
+                  .get(q.material.max(0) as usize)
+                  .is_some_and(|m| {
+                    m.name.starts_with(g)
+                      || scene
+                        .textures
+                        .get(m.texture.max(0) as usize)
+                        .is_some_and(|t| m.texture >= 0 && t.name.starts_with(g))
+                  })
               })
-          });
-          // the pictures' names as the prefab has them (jak2- kept)
+            })
+            .unwrap_or("");
+          // the pictures' names as the prefab has them (jak2-, jak1- kept)
           let raw: Vec<String> = mesh
             .prims
             .iter()
@@ -2077,7 +2134,7 @@ pub fn decompose(
             &order,
             &mut sources,
             -1,
-            jak2,
+            prefix,
           )?;
           // the swapped pictures: the prefab's, found in the levels by name or pixels
           for part in rn.parts.iter_mut() {
@@ -2085,7 +2142,7 @@ pub fn decompose(
               let pt = scene
                 .textures
                 .iter()
-                .find(|t| t.name.strip_prefix("jak2-").unwrap_or(&t.name) == x.to)
+                .find(|t| plain_name(&t.name) == x.to)
                 .cloned()
                 .ok_or_else(|| format!("{}: no picture {}", n.name, x.to))?;
               let mut look2 = vec![sources.list[part.src].clone()];
@@ -2304,7 +2361,7 @@ fn collision_of(
       &order,
       &mut sources,
       material,
-      false,
+      "",
     )?;
     // the rest, its own: positions only (a collision's normals are its faces'), each once
     let mut rest = (**mesh).clone();
@@ -2437,7 +2494,7 @@ fn candidates(name: &str, lvl: &Level) -> Vec<usize> {
   out
 }
 
-/// each triangle's picture name (Jak II's "jak2-" left out), "" for none
+/// each triangle's picture name (Jak II's "jak2-", Jak 1's "jak1-" left out), "" for none
 fn tri_textures(sc: &Scene, mesh: &Mesh) -> Vec<String> {
   let mut out = Vec::new();
   for q in &mesh.prims {
@@ -2450,7 +2507,7 @@ fn tri_textures(sc: &Scene, mesh: &Mesh) -> Vec<String> {
           .get(m.texture.max(0) as usize)
           .filter(|_| m.texture >= 0)
       })
-      .map(|t| t.name.strip_prefix("jak2-").unwrap_or(&t.name).to_string())
+      .map(|t| plain_name(&t.name).to_string())
       .unwrap_or_default();
     for _ in 0..q.tri_count() {
       out.push(name.clone());
@@ -2599,7 +2656,7 @@ fn find_piece(
               .get(x.texture.max(0) as usize)
               .filter(|_| x.texture >= 0)
           })
-          .find(|t| t.name.strip_prefix("jak2-").unwrap_or(&t.name) == to.as_str())
+          .find(|t| plain_name(&t.name) == to.as_str())
           .cloned();
         let mut look2: Vec<[String; 2]> = vec![s.clone()];
         look2.extend(look.iter().cloned());
@@ -2655,7 +2712,7 @@ fn find_piece(
       if piece_kind == "solidify" {
         p.solidify = round(thin_thickness(scene, n, cm), 6);
       }
-      // the materials: Jak II's renamed jak2-<name>?
+      // the materials: Jak II's renamed jak2-<name>, Jak 1's jak1-<name>?
       let lm: Vec<String> = cm
         .prims
         .iter()
@@ -2677,8 +2734,10 @@ fn find_piece(
             .map(|x| x.name.clone())
         })
         .collect();
-      p.jak2 =
-        pm.iter().any(|x| x.starts_with("jak2-")) && !lm.iter().any(|x| x.starts_with("jak2-"));
+      let renamed =
+        |g: &str| pm.iter().any(|x| x.starts_with(g)) && !lm.iter().any(|x| x.starts_with(g));
+      p.jak2 = renamed("jak2-");
+      p.jak1 = renamed("jak1-");
       // the colors: kept, neutral, lit, or listed
       let (op, list) = colors_op(
         mesh,
@@ -2802,7 +2861,7 @@ fn find_parts(
   order: &[[String; 2]],
   sources: &mut Sources,
   material: i32,
-  jak2: bool,
+  prefix: &'static str,
 ) -> Result<Vec<RPart>, String> {
   let index = TriIndex::new(tris.to_vec());
   let mut parts = Vec::new();
@@ -2957,18 +3016,18 @@ fn find_parts(
           .unwrap_or(0) as u32;
         let mut keep: Vec<u32> = hits.iter().map(|h| h.0).collect();
         keep.sort();
-        // Jak II's pictures renamed jak2-<name> by the prefab, or some of them kept as they are
+        // Jak II's (Jak 1's) pictures renamed jak2-<name> (jak1-) by the prefab, or some of them
+        // kept as they are
         let (mut renamed, mut plain) = (false, Vec::new());
         if let Some(raw) = raw {
           for &(j, i) in &hits {
-            if raw[i].starts_with("jak2-") {
+            if !prefix.is_empty() && raw[i].starts_with(prefix) {
               renamed = true;
             } else if !plain.contains(&nx[j as usize]) {
               plain.push(nx[j as usize].clone());
             }
           }
         }
-        let jak2 = jak2 && renamed;
         plain.sort();
         parts.push(RPart {
           src: sources.index(s),
@@ -2981,7 +3040,8 @@ fn find_parts(
             keep
           },
           material,
-          jak2,
+          jak2: renamed && prefix == "jak2-",
+          jak1: renamed && prefix == "jak1-",
           // where the swapped pictures are is told by the caller
           tex: swap
             .into_iter()
@@ -2992,7 +3052,7 @@ fn find_parts(
               rename: String::new(),
             })
             .collect(),
-          plain: if jak2 { plain } else { Vec::new() },
+          plain: if renamed { plain } else { Vec::new() },
           light: Vec::new(),
         });
         break;
@@ -3510,8 +3570,8 @@ fn tod_source(n: &Node, lvl: &Level, ci: usize, hints: &Hints) -> (String, u32) 
 }
 
 /// Where a picture of the prefab is in the levels: (the source, the picture's name there). By its
-/// name (Jak II's "jak2-" left out), else under a shorter name with the same pixels (an older
-/// editor named "ctyn-beams" "fl-ctyn-beams")
+/// name (Jak II's "jak2-", Jak 1's "jak1-" left out), else under a shorter name with the same
+/// pixels (an older editor named "ctyn-beams" "fl-ctyn-beams")
 fn find_texture(
   t: &Texture,
   levels: &mut Levels,
@@ -3520,7 +3580,7 @@ fn find_texture(
   sources: &mut Sources,
 ) -> Result<Option<(usize, String)>, String> {
   let tex = t.name.clone();
-  let plain = tex.strip_prefix("jak2-").unwrap_or(&tex).to_string();
+  let plain = plain_name(&tex).to_string();
   let mut names = vec![tex.clone(), plain.clone()];
   if let Some(p) = plain.find('-') {
     names.push(plain[p + 1..].to_string());
@@ -3615,9 +3675,7 @@ fn own_prims(
         }
       }
       // the picture named as the prefab names it, taken under the level's name
-      let rename = if !level_name.is_empty()
-        && level_name != tex
-        && level_name != tex.trim_start_matches("jak2-")
+      let rename = if !level_name.is_empty() && level_name != tex && level_name != plain_name(&tex)
       {
         tex.clone()
       } else {
@@ -3625,8 +3683,8 @@ fn own_prims(
       };
       let rm = RMaterial {
         name: m.name.clone(),
-        // the prefab's name when the level's is the same without Jak II's "jak2-"
-        texture: if level_name.is_empty() || level_name == tex.trim_start_matches("jak2-") {
+        // the prefab's name when the level's is the same without its game's prefix ("jak2-")
+        texture: if level_name.is_empty() || level_name == plain_name(&tex) {
           tex
         } else {
           level_name
@@ -3930,6 +3988,45 @@ pub fn ensure_baked(
 mod tests {
   use super::*;
 
+  /// the shipped recipes (data/prefabs) never name a piece of a Jak 1 level as Jak II's: its pictures
+  /// jak1-<name> (never jak2-), its og_import Jak 1's (the export's Jak 1 props read it), and a piece
+  /// flagged Jak 1 comes from a Jak 1 level
+  #[test]
+  fn shipped_recipes_keep_each_piece_s_game() {
+    fn files(dir: &Path, out: &mut Vec<PathBuf>) {
+      for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let p = e.path();
+        if p.is_dir() {
+          files(&p, out);
+        } else if p.extension().is_some_and(|x| x == "json") {
+          out.push(p);
+        }
+      }
+    }
+    let mut list = Vec::new();
+    files(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/prefabs"), &mut list);
+    assert!(!list.is_empty());
+    let mut wrong = Vec::new();
+    for f in list {
+      let j: Value = serde_json::from_slice(&std::fs::read(&f).unwrap()).unwrap();
+      let sources = j["sources"].as_array().cloned().unwrap_or_default();
+      for n in j["nodes"].as_array().into_iter().flatten() {
+        for p in [&n["piece"], &n["part"]] {
+          let Some(src) = p["src"].as_i64().filter(|s| *s >= 0) else {
+            continue;
+          };
+          let game = sources.get(src as usize).and_then(|s| s[0].as_str()).unwrap_or("");
+          let imported = n["extras"]["og_import"]["game"].as_str().unwrap_or(game);
+          let jak1 = game == "jak1";
+          if (jak1 && (p["jak2"] == true || imported == "jak2")) || (p["jak1"] == true && !jak1) {
+            wrong.push(format!("{}: {} ({game}, og_import {imported})", f.display(), n["name"]));
+          }
+        }
+      }
+    }
+    assert!(wrong.is_empty(), "{} pieces of Jak 1 named as Jak II's, e.g. {:?}", wrong.len(), &wrong[..wrong.len().min(3)]);
+  }
+
   /// a flat sheet facing up gets its copy `thickness` under it and a rim of two triangles per edge
   #[test]
   fn solidify_flat_sheet() {
@@ -3971,5 +4068,91 @@ mod tests {
     let m = rigid_from(&a, &b).unwrap();
     let probe = Vec3::new(1.5, -0.7, 3.0);
     assert!(length(apply_move(&m, probe) - turn(probe)) < 1e-4);
+  }
+
+  /// a piece of Jak 1 baked from its level: the level's picture and material named as the editor
+  /// names a level of Jak 1's (jak1-<name>: editor/levels.rs make_game_level), and the recipe says so
+  #[test]
+  fn jak1_piece_renamed() {
+    assert_eq!(plain_name("jak1-jng-grass"), "jng-grass");
+    assert_eq!(plain_name("jak2-city-wall"), "city-wall");
+    assert_eq!(plain_name("city-wall"), "city-wall");
+    assert_eq!(game_name("jak1-", "jak1-jng-grass"), "jak1-jng-grass");
+    // the level (what Levels::get reads from <library>/jak1/jungle/decor/)
+    let mut scene = Scene::new();
+    scene.textures.push(Texture {
+      name: "jng-grass".into(),
+      width: 1,
+      height: 1,
+      rgba: vec![255; 4],
+      ..Default::default()
+    });
+    scene.materials.push(Material {
+      name: "jng-grass".into(),
+      texture: 0,
+      ..Default::default()
+    });
+    let mut mesh = Mesh::new();
+    let mut prim = Primitive {
+      pos: vec![
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(1.0, 0.0, 0.0),
+        Vec3::new(0.0, 1.0, 0.0),
+      ],
+      idx: vec![0, 1, 2],
+      material: 0,
+      ..Default::default()
+    };
+    prim.compute_normals();
+    mesh.prims.push(prim);
+    scene.add(Node {
+      name: "jng-rock-0".into(),
+      kind: crate::scene::NodeKind::Render,
+      mesh: Some(Arc::new(mesh)),
+      ..Default::default()
+    });
+    let level = Level {
+      by_name: HashMap::from([("jng-rock-0".to_string(), vec![0])]),
+      by_base: HashMap::new(),
+      by_loose: HashMap::new(),
+      textures: HashMap::from([("jng-grass".to_string(), 0)]),
+      scene,
+    };
+    let mut levels = Levels::new("no-library");
+    levels
+      .cache
+      .push((("jak1".into(), "jungle".into()), Arc::new(level)));
+    let piece = RPiece {
+      node: "jng-rock-0".into(),
+      jak1: true,
+      ..Default::default()
+    };
+    assert!(
+      serde_json::to_string(&piece)
+        .unwrap()
+        .contains("\"jak1\":true")
+    );
+    let recipe = Recipe {
+      format: FORMAT,
+      file: "game/jak1/jungle/rock.glb".into(),
+      sources: vec![["jak1".into(), "jungle".into()]],
+      nodes: vec![RNode {
+        name: "jng-rock-0".into(),
+        parent: -1,
+        kind: "render".into(),
+        matrix: Mat4::default().m,
+        visible: true,
+        piece: Some(piece),
+        ..Default::default()
+      }],
+      ..Default::default()
+    };
+    let (out, roots) = bake_scene(&recipe, &mut levels, &mut |n| Err(n.to_string())).unwrap();
+    assert_eq!(roots.len(), 1);
+    assert_eq!(out.textures.len(), 1);
+    assert_eq!(out.textures[0].name, "jak1-jng-grass");
+    assert_eq!(out.materials[0].name, "jak1-jng-grass");
+    let m = out.nodes[0].mesh.as_ref().unwrap();
+    assert_eq!(out.materials[m.prims[0].material as usize].texture, 0);
   }
 }

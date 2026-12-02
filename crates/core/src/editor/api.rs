@@ -310,8 +310,19 @@ impl Editor {
       }
 
       // ---- the selection
+      // {id, prefab}: prefab true, an element of a prefab placed takes the whole prefab (its
+      // models and their collision move together)
       "select_only" => {
-        self.select_only(u(a, "id"));
+        let id = u(a, "id");
+        let g = self.group_of(id);
+        if a.get("prefab").and_then(Value::as_bool) == Some(true)
+          && g != 0
+          && self.group_info(g).is_some_and(|g| g.prefab)
+        {
+          self.select_group(g);
+        } else {
+          self.select_only(id);
+        }
         done
       }
       "select" => {
@@ -517,21 +528,6 @@ impl Editor {
       | "terrain_start_new"
       | "terrain_ground"
       | "level_textures" => self.terrain_call(name, a),
-      "start_topology" | "stop_topology" | "topology_view" | "topology_pick" | "topology_box"
-      | "topology_select" | "topology_drag" | "topology_drag_end" => self.topology_call(name, a),
-      "start_collision_tool"
-      | "stop_collision_tool"
-      | "collision_color_by"
-      | "collision_overlay"
-      | "collision_pick"
-      | "collision_box"
-      | "collision_select"
-      | "collision_paint"
-      | "collision_delete"
-      | "collision_move"
-      | "collision_add"
-      | "collision_from_pieces"
-      | "collision_check" => self.collision_call(name, a),
       "game_installs" => Ok(self.game_installs()),
       "set_game_install" => self.set_game_install(s(a, "game"), s(a, "folder")),
       "test_in_game" => self.test_in_game().map(|()| self.game_test_state()),
@@ -579,7 +575,6 @@ impl Editor {
       | "start_object_placement"
       | "start_part_placement"
       | "start_prefab_placement"
-      | "start_style_placement"
       | "import_model"
       | "stop_placement"
       | "turn_placement"
@@ -607,22 +602,6 @@ impl Editor {
       | "gameplay_list" => self
         .arrange_call(name, a)
         .unwrap_or_else(|| Err(format!("unknown call: {name}"))),
-      // build_tool.rs
-      "start_build" | "stop_build" | "set_build" | "build_turn" | "build_hover" | "build_press"
-      | "build_release" | "build_cancel" => self
-        .build_call(name, a)
-        .unwrap_or_else(|| Err(format!("unknown call: {name}"))),
-      // structures.rs
-      "building_kit"
-      | "start_house_placement"
-      | "start_structure_placement"
-      | "structure_info"
-      | "rampart_kits"
-      | "game_stairs"
-      | "set_structure"
-      | "create_prefab_set" => self
-        .structures_call(name, a)
-        .unwrap_or_else(|| Err(format!("unknown call: {name}"))),
       // stretch.rs, eraser.rs
       "stretch_handles" | "stretch" => self
         .stretch_call(name, a)
@@ -634,6 +613,10 @@ impl Editor {
         .catalog_call(name, a)
         .unwrap_or_else(|| Err(format!("unknown call: {name}"))),
       "thumb_store" => super::thumbs::store_thumb(s(a, "name"), s(a, "png")).map(|_| Value::Null),
+      // lighting.rs
+      "bake_light" | "set_lamp" => self
+        .lighting_call(name, a)
+        .unwrap_or_else(|| Err(format!("unknown call: {name}"))),
       _ => Err(format!("unknown call: {name}")),
     }
   }

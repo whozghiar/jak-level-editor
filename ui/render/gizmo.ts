@@ -1,6 +1,8 @@
-// Transform gizmo (src/tools/gizmo.{h,cpp}): move (axes, planes, view plane), rotate (rings) and
-// scale (along an axis of the selection, or all of them from the center). Math in 3D, drawing in
-// 2D on the viewport's overlay canvas.
+// Transform gizmo: move (axes, planes, view plane) and rotate. Math in 3D, drawing in 2D on the viewport's overlay
+// canvas. Rotating looks like the animation studio's handles (three.js' TransformControls): the
+// front halves of the X, Y and Z rings, a yellow ring around them turning about the view's axis,
+// a grey circle inside which the mouse turns the selection freely (a trackball), the pivot an
+// orange dot.
 //
 // While dragging: Shift moves ten times finer, Ctrl turns the snap on (or off when it is on). In
 // world space the snap puts the gizmo's pivot on the grid (absolute), in local space it moves by
@@ -28,7 +30,6 @@ import {
   rayAt,
   rayPlane,
   rotate,
-  scale,
   setCol3,
   sub,
   translate,
@@ -39,14 +40,13 @@ import {
 } from "./math";
 import type { SceneStore } from "./scene_store";
 
-export const GizmoOp = { Translate: 0, Rotate: 1, Scale: 2 } as const;
+export const GizmoOp = { Translate: 0, Rotate: 1 } as const;
 export const GizmoSpace = { World: 0, Local: 1 } as const;
 
 export interface GizmoSnap {
   enabled: boolean;
   translate: number; // meters
   rotate_deg: number;
-  scale: number; // steps of the scale factor
 }
 
 export interface GizmoInput {
@@ -65,9 +65,6 @@ export interface GizmoResult {
   finished: boolean; // drag ended now
   // world delta: new_world = delta * start_world (move, rotate)
   delta: Mat4;
-  // scale: the factors along the axes of the gizmo's frame (the selection's own axes), to multiply
-  // the scale the elements had when the drag began: new_world = start_world * scale(factors)
-  scale: Vec3;
 }
 
 // what the gizmo projects with (Renderer.project: CSS pixels, null behind the camera)
@@ -109,10 +106,13 @@ function pointInQuad(p: Vec2, q: Vec2[]): boolean {
 const rgba = (r: number, g: number, b: number, a = 255) =>
   `rgba(${r},${g},${b},${a / 255})`;
 const AXIS_RGB: [number, number, number][] = [
-  [232, 72, 72],
-  [96, 206, 90],
-  [80, 132, 245],
+  [255, 56, 56],
+  [56, 224, 56],
+  [64, 104, 255],
 ];
+const PIVOT = rgba(249, 115, 22); // the studio's picked joint
+const VIEW_RING = 1.25; // the view ring's radius, in the rings' radius
+const kTrackball = 0.012; // radians a pixel of free rotation, at a ring of 100 pixels
 const axisColor = (i: number, hot: boolean, a = 255) =>
   hot
     ? rgba(255, 220, 70, 255)
@@ -149,11 +149,9 @@ export class Gizmo {
     enabled: false,
     translate: 0.5,
     rotate_deg: 15,
-    scale: 0.1,
   };
 
-  // handle ids: 0-2 axes (rings when rotating), 3-5 planes (yz, xz, xy), 6 view plane (all axes
-  // when scaling)
+  // handle ids: 0-2 axes (rings when rotating), 3-5 planes (yz, xz, xy), 6 view plane; rotating: 7 the view ring, 8 the trackball
   private hot = -1;
   private active_ = -1;
   private start_frame: Mat4 = identity();
@@ -166,13 +164,13 @@ export class Gizmo {
   private edge_on = false; // a ring seen edge-on: turned along its tangent on screen
   private tangent: Vec2 = [1, 0]; // that tangent (unit, screen), and the ring's radius on screen
   private radius_px = 1;
+  private rot_axis: Vec3 = [0, 1, 0]; // what a ring or the view ring turns about
+  private ball: Mat4 = identity(); // the trackball's turn so far
   // what the mouse did since the drag began (raw), and what it does (Shift: a tenth of it)
   private raw_move: Vec3 = [0, 0, 0];
   private move: Vec3 = [0, 0, 0];
   private raw_angle = 0;
   private angle = 0;
-  private raw_scale = 1;
-  private scale_ = 1;
   private readout_ = "";
   private mouse: Vec2 = [0, 0];
 
@@ -189,8 +187,7 @@ export class Gizmo {
 
   // the orthonormal gizmo frame, its size in the world (a fixed size on screen), the view's way
   private place(cam: Camera, frame: Mat4) {
-    // scaling is along the selection's own axes
-    const local = this.space === GizmoSpace.Local || this.op === GizmoOp.Scale;
+    const local = this.space === GizmoSpace.Local;
     const f = identity();
     if (local) {
       let x = normalize(col3(frame, 0));
@@ -231,33 +228,40 @@ export class Gizmo {
     return q.every((p) => p) ? (q as Vec2[]) : null;
   }
 
+  // a ring's points on screen, null on its back half (the side away from the camera)
   private ring(
     project: Project,
     f: Mat4,
     pivot: Vec3,
     size: number,
     i: number,
+    eye: Vec3,
   ): (Vec2 | null)[] {
     const a = col3(f, i);
     const u = perpendicular(a),
       v = cross(a, u);
+    const toward = normalize(sub(eye, pivot));
     const pts: (Vec2 | null)[] = [];
     for (let k = 0; k <= 64; k++) {
       const ang = (k / 64) * 2 * kPi;
+      const d = add(mul(u, Math.cos(ang)), mul(v, Math.sin(ang)));
       pts.push(
-        project(
-          add(
-            pivot,
-            mul(add(mul(u, Math.cos(ang)), mul(v, Math.sin(ang))), size),
-          ),
-        ),
+        dot(d, toward) < -0.02 ? null : project(add(pivot, mul(d, size))),
       );
     }
     return pts;
   }
 
+  // the rings' radius on screen, in pixels
+  private radiusPx(project: Project, cam: Camera, pivot: Vec3, size: number) {
+    const o = project(pivot),
+      e = project(add(pivot, mul(cam.right(), size)));
+    return o && e ? Math.max(v2len(v2sub(e, o)), 10) : 60;
+  }
+
   private hitTest(
     project: Project,
+    cam: Camera,
     m: Vec2,
     f: Mat4,
     size: number,
@@ -272,7 +276,7 @@ export class Gizmo {
       let best = -1,
         best_d = kAxisPick;
       for (let i = 0; i < 3; i++) {
-        const pts = this.ring(project, f, pivot, size, i);
+        const pts = this.ring(project, f, pivot, size, i, cam.pos);
         for (let k = 1; k < pts.length; k++) {
           const a = pts[k - 1],
             b = pts[k];
@@ -284,7 +288,11 @@ export class Gizmo {
           }
         }
       }
-      return best;
+      if (best >= 0) return best;
+      const r = this.radiusPx(project, cam, pivot, size);
+      const dm = v2len(v2sub(m, o));
+      if (Math.abs(dm - r * VIEW_RING) < kAxisPick) return 7;
+      return dm < r ? 8 : -1;
     }
     if (this.op === GizmoOp.Translate) {
       for (let k = 0; k < 3; k++) {
@@ -320,7 +328,6 @@ export class Gizmo {
       dragging: false,
       finished: false,
       delta: identity(),
-      scale: [1, 1, 1],
     };
     const { f, size, view, pivot } = this.place(cam, frame);
     this.mouse = input.mouse;
@@ -335,7 +342,7 @@ export class Gizmo {
     if (this.active_ < 0) {
       this.readout_ = "";
       this.hot = input.mouseInViewport
-        ? this.hitTest(project, input.mouse, f, size, view)
+        ? this.hitTest(project, cam, input.mouse, f, size, view)
         : -1;
       if (input.pressed && this.hot >= 0) {
         this.active_ = this.hot;
@@ -345,13 +352,13 @@ export class Gizmo {
         this.raw_move = [0, 0, 0];
         this.move = [0, 0, 0];
         this.raw_angle = this.angle = 0;
-        this.raw_scale = this.scale_ = 1;
         this.edge_on = false;
         const a = this.active_;
+        this.ball = identity();
         if (this.op === GizmoOp.Rotate) {
-          this.plane_normal = col3(f, a);
-        } else if (this.op === GizmoOp.Scale && a === 6) {
-          this.plane_normal = mul(cam.forward(), -1);
+          this.rot_axis = a === 7 ? mul(view, -1) : a === 8 ? view : col3(f, a);
+          this.plane_normal = this.rot_axis;
+          this.radius_px = this.radiusPx(project, cam, pivot, size);
         } else if (a < 3) {
           const ax = col3(f, a);
           const n = cross(ax, cross(view, ax));
@@ -362,7 +369,9 @@ export class Gizmo {
         } else {
           this.plane_normal = mul(cam.forward(), -1);
         }
-        if (
+        if (this.op === GizmoOp.Rotate && a === 8) {
+          res.started = true; // the trackball: the mouse's moves on screen
+        } else if (
           this.op === GizmoOp.Rotate &&
           Math.abs(dot(this.plane_normal, view)) < 0.25
         ) {
@@ -407,31 +416,12 @@ export class Gizmo {
         const sf = this.start_frame;
         const sp = col3(sf, 3);
         res.dragging = true;
-        const p = this.edge_on ? null : this.rayOnDragPlane(ray_of());
+        const p =
+          this.edge_on || (this.op === GizmoOp.Rotate && a === 8)
+            ? null
+            : this.rayOnDragPlane(ray_of());
         let text = "";
-        if (this.op === GizmoOp.Scale && p) {
-          // along an axis: how far the handle went, in sizes of the gizmo; all axes: the mouse
-          // going up (or right) grows, down shrinks
-          const d = sub(p, this.start_hit);
-          let raw = 1;
-          if (a < 3) {
-            raw = 1 + dot(d, col3(sf, a)) / size;
-          } else {
-            const md = v2sub(input.mouse, this.start_mouse);
-            raw = Math.exp((md[0] - md[1]) * 0.01);
-          }
-          this.scale_ += (raw - this.raw_scale) * k_fine;
-          this.raw_scale = raw;
-          let k = snapping
-            ? snapValue(this.scale_, this.snap.scale)
-            : this.scale_;
-          k = Math.max(k, 0.01);
-          res.scale =
-            a < 3
-              ? [a === 0 ? k : 1, a === 1 ? k : 1, a === 2 ? k : 1]
-              : [k, k, k];
-          text = `${a < 3 ? NAMES[a] : "XYZ"} x${k.toFixed(2)}`;
-        } else if (this.op === GizmoOp.Translate && p) {
+        if (this.op === GizmoOp.Translate && p) {
           const d = sub(p, this.start_hit);
           let raw: Vec3 = [0, 0, 0];
           if (a < 3) {
@@ -474,8 +464,24 @@ export class Gizmo {
             a < 3
               ? `${NAMES[a]} ${fmt(dot(offset, col3(sf, a)), 2)} m`
               : `${fmt(offset[0], 2)}  ${fmt(offset[1], 2)}  ${fmt(offset[2], 2)} m`;
+        } else if (this.op === GizmoOp.Rotate && a === 8) {
+          // the trackball: a move on screen turns about the axis across it, in the view's plane
+          const md = v2sub(input.mouse, this.last_mouse);
+          const len = v2len(md);
+          if (len > 0) {
+            const axis = normalize(
+              add(mul(cam.up(), md[0]), mul(cam.right(), md[1])),
+            );
+            const ang = ((len * kTrackball * 100) / this.radius_px) * k_fine;
+            this.ball = matMul(rotate(axisAngle(axis, ang)), this.ball);
+          }
+          res.delta = matMul(
+            matMul(translate(sp), this.ball),
+            translate(mul(sp, -1)),
+          );
+          text = "XYZ free";
         } else if (this.op === GizmoOp.Rotate) {
-          const ax = col3(sf, a);
+          const ax = this.rot_axis;
           let step = 0;
           if (this.edge_on) {
             // along the ring's tangent on screen: its radius in pixels makes a radian
@@ -500,7 +506,7 @@ export class Gizmo {
             matMul(translate(sp), rotate(axisAngle(ax, ang))),
             translate(mul(sp, -1)),
           );
-          text = `${NAMES[a]} ${fmt(degrees(ang), 1)} deg`;
+          text = `${a === 7 ? "View" : NAMES[a]} ${fmt(degrees(ang), 1)} deg`;
         }
         this.last_mouse = input.mouse;
         if (text) {
@@ -545,10 +551,6 @@ export class Gizmo {
       ctx.closePath();
       ctx.fill();
     };
-    const square = (c: Vec2, r: number, color: string) => {
-      ctx.fillStyle = color;
-      ctx.fillRect(c[0] - r, c[1] - r, r * 2, r * 2);
-    };
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -559,38 +561,51 @@ export class Gizmo {
         b = project(add(pivot, mul(d, size * 40)));
       if (a && b) line(a, b, axisColor(this.active_, false, 0x90), 1.5);
     }
-    if (this.op === GizmoOp.Scale) {
-      // an axis with a square at its end for each direction, a square in the center for all
-      for (let i = 0; i < 3; i++) {
-        if (!axisUsable(col3(f, i), view) && hot !== i) continue;
-        const e = project(add(pivot, mul(col3(f, i), size)));
-        if (!e) continue;
-        const c = axisColor(i, hot === i);
-        line(o, e, c, hot === i ? 4 : 2.8);
-        square(e, 5, c);
-      }
-      square(o, 6, hot === 6 ? rgba(255, 220, 70) : rgba(235, 235, 235, 230));
-    } else if (this.op === GizmoOp.Rotate) {
-      for (let i = 0; i < 3; i++) {
-        const pts = this.ring(project, f, pivot, size, i).filter(
-          (p): p is Vec2 => !!p,
-        );
-        if (pts.length < 2) continue;
-        ctx.strokeStyle = axisColor(i, hot === i);
-        ctx.lineWidth = hot === i ? 3.5 : 2.2;
+    if (this.op === GizmoOp.Rotate) {
+      const r = this.radiusPx(project, cam, pivot, size);
+      const circle = (radius: number, color: string, w: number) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = w;
         ctx.beginPath();
-        pts.forEach((p, k) =>
-          k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]),
-        );
+        ctx.arc(o[0], o[1], radius, 0, 2 * kPi);
+        ctx.stroke();
+      };
+      // the trackball's circle (lit while the mouse is inside it), the view's ring
+      if (hot === 8) {
+        ctx.fillStyle = rgba(255, 255, 255, 18);
+        ctx.beginPath();
+        ctx.arc(o[0], o[1], r, 0, 2 * kPi);
+        ctx.fill();
+      }
+      circle(r, hot === 8 ? rgba(255, 220, 70) : rgba(150, 150, 150, 220), 2);
+      circle(
+        r * VIEW_RING,
+        hot === 7 ? rgba(255, 220, 70) : rgba(200, 200, 40, 200),
+        hot === 7 ? 3.5 : 2.2,
+      );
+      for (let i = 0; i < 3; i++) {
+        const pts = this.ring(project, f, pivot, size, i, cam.pos);
+        ctx.strokeStyle = axisColor(i, hot === i);
+        ctx.lineWidth = hot === i ? 3.5 : 2.4;
+        ctx.beginPath();
+        let pen = false;
+        for (const p of pts) {
+          if (!p) pen = false;
+          else if (pen) ctx.lineTo(p[0], p[1]);
+          else {
+            ctx.moveTo(p[0], p[1]);
+            pen = true;
+          }
+        }
         ctx.stroke();
       }
       // the turn so far: from where the ring was grabbed to where it is now
       if (
         this.active_ >= 0 &&
-        this.active_ < 3 &&
+        this.active_ !== 8 &&
         Math.abs(this.angle) > 1e-4
       ) {
-        const a = col3(this.start_frame, this.active_);
+        const a = this.rot_axis;
         let from = sub(this.start_hit, col3(this.start_frame, 3));
         from = sub(from, mul(a, dot(from, a)));
         if (length2(from) > 1e-8) {
@@ -614,10 +629,6 @@ export class Gizmo {
           if (fan.length > 2) fill(fan, rgba(255, 220, 70, 50));
         }
       }
-      ctx.fillStyle = rgba(240, 240, 240, 220);
-      ctx.beginPath();
-      ctx.arc(o[0], o[1], 3, 0, 2 * kPi);
-      ctx.fill();
     } else {
       // plane handles
       for (let k = 0; k < 3; k++) {
@@ -656,6 +667,11 @@ export class Gizmo {
       ctx.lineWidth = 2;
       ctx.strokeRect(o[0] - 6, o[1] - 6, 12, 12);
     }
+    // the pivot
+    ctx.fillStyle = PIVOT;
+    ctx.beginPath();
+    ctx.arc(o[0], o[1], 4.5, 0, 2 * kPi);
+    ctx.fill();
     // the value next to the cursor
     if (this.active_ >= 0 && this.readout_) {
       ctx.font = "13px sans-serif";
@@ -699,7 +715,7 @@ export interface GizmoCallbacks {
   onStart?: (ids: number[]) => void;
   onDrag?: (worlds: Map<number, Mat4>) => void;
   // the drag ended: the default sends transform_nodes and keeps the preview until the scene's
-  // answer comes back. label: "undo.move", "undo.rotate" or "undo.scale" (translation keys)
+  // answer comes back. label: "undo.move" or "undo.rotate" (translation keys)
   onEnd?: (
     ids: number[],
     worlds: Mat4[],
@@ -844,14 +860,7 @@ export class GizmoController {
     }
     if (res.dragging) {
       const worlds = new Map<number, Mat4>();
-      for (const [id, s] of this.start)
-        // scale: each element along its own axes, around its origin
-        worlds.set(
-          id,
-          this.gizmo.op === GizmoOp.Scale
-            ? matMul(s, scale(res.scale))
-            : matMul(res.delta, s),
-        );
+      for (const [id, s] of this.start) worlds.set(id, matMul(res.delta, s));
       this.moved ||= [...worlds].some(([id, w]) =>
         w.some((v, i) => v !== this.start.get(id)![i]),
       );
@@ -884,11 +893,7 @@ export class GizmoController {
     const worlds = this.last;
     this.last = null;
     const label =
-      this.gizmo.op === GizmoOp.Translate
-        ? "undo.move"
-        : this.gizmo.op === GizmoOp.Rotate
-          ? "undo.rotate"
-          : "undo.scale";
+      this.gizmo.op === GizmoOp.Translate ? "undo.move" : "undo.rotate";
     const store = this.host.store;
     if (!worlds || !this.moved) {
       if (!this.callbacks.onDrag) store.setPreview(null);

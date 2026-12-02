@@ -30,6 +30,7 @@ export const NodeFlag = {
   GameLight: 16, // has game lighting (tod/<node>)
   Selected: 32,
   Water: 64, // a water surface: its texture flows
+  EditorOnly: 128, // a box the game never draws (a zone, a death zone): drawn by the editor in the game view too
 } as const;
 
 // JLEM primitive flags

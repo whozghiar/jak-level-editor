@@ -74,7 +74,7 @@ impl Editor {
       .scene
       .find(id)
       .and_then(node_shape)
-      .ok_or("id: a shape (place kind 'shape')")?;
+      .ok_or("id: a box made in the editor (a zone, water, the death zone)")?;
     let mut j = p.to_json();
     for k in ["size", "tile", "steps", "sides", "opening", "bend", "round"] {
       if let Some(v) = a.get(k) {

@@ -1,6 +1,6 @@
 <script lang="ts" module>
   // kept while the tab is closed (the C++ panel's statics)
-  let game = $state(""); // "" Jak 3's, "jak2"
+  let game = $state(""); // "" Jak 3's, "jak2", "jak1"
   let level = $state("");
   let category = $state("");
   let search = $state("");
@@ -49,7 +49,6 @@
     game: Prefab[];
     custom: Prefab[];
     library: boolean;
-    jak2: boolean;
     // the recipes being baked from the user's games, those waiting for a game not extracted
     baking: { done: number; total: number } | null;
     waiting: { count: number; games: string[] };
@@ -74,9 +73,20 @@
     p.name.toLowerCase().includes(f) ||
     p.description.toLowerCase().includes(f);
 
-  // the game's: Jak 3's or Jak II's, a level, a type, a search
+  // the game's: Jak 3's, Jak II's or Jak 1's (those the library has), a level, a type, a search
+  const gameNames: Record<string, string> = {
+    "": "Jak 3",
+    jak2: "Jak II",
+    jak1: "Jak 1",
+  };
+  const games = $derived(
+    Object.keys(gameNames).filter((g) =>
+      (list?.game ?? []).some((p) => p.game === g),
+    ),
+  );
+  const chosenGame = $derived(games.includes(game) ? game : (games[0] ?? ""));
   const ofGame = $derived(
-    (list?.game ?? []).filter((p) => p.game === (list?.jak2 ? game : "")),
+    (list?.game ?? []).filter((p) => p.game === chosenGame),
   );
   const levels = $derived([...new Set(ofGame.map((p) => p.level))].sort());
   const chosenLevel = $derived(levels.includes(level) ? level : "");
@@ -209,19 +219,19 @@
       {#if !list.game.length}
         <p class={muted}>{t("prefabs.game.empty")}</p>
       {/if}
-      {#if list.jak2}
+      {#if games.length > 1}
         <div class="flex items-center gap-3">
           <span class="text-neutral-400">{t("catalog.game")}</span>
-          {#each ["", "jak2"] as g}
+          {#each games as g (g)}
             <label class="flex cursor-pointer items-center gap-1.5">
               <input
                 type="radio"
                 class={check}
                 name="prefab-game"
-                checked={game === g}
+                checked={chosenGame === g}
                 onchange={() => ((game = g), (level = category = ""))}
               />
-              {g ? "Jak II" : "Jak 3"}
+              {gameNames[g]}
             </label>
           {/each}
         </div>
@@ -261,14 +271,14 @@
         items={shown}
         size={96}
         height={customOpen || mineOpen ? 330 : undefined}
-        reset={[game, chosenLevel, chosenCategory, search]}
+        reset={[chosenGame, chosenLevel, chosenCategory, search]}
       >
         {#snippet cell(p: Prefab)}
           {@render placeable(
             p,
             [
               p.name,
-              `${typeName(p.category)} - ${p.game === "jak2" ? "Jak II, " : ""}${p.level}`,
+              `${typeName(p.category)} - ${p.game ? `${gameNames[p.game] ?? p.game}, ` : ""}${p.level}`,
               p.description,
               t("prefabs.cell_tip"),
             ]

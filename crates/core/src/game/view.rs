@@ -7,8 +7,8 @@
 //!
 //! The level is made in chunks: the pieces sharing a palette (a tree of an extracted level, or the
 //! new geometry) in a cell of the map. An edit makes the chunks it touched again, alone.
-//! Actors' models, the levels shown for reference and the editor's overlays are the editor's to
-//! draw, with the game's camera and depth.
+//! Actors' models, the levels shown for reference, the boxes the game never draws (zones, death zones)
+//! and the editor's overlays are the editor's to draw, with the game's camera and depth.
 //!
 //! The interface reads them on the jle:// protocol (docs/architecture.md §14, "Game view"):
 //! `gameview` (update, then encode_chunk_list), `gameview/chunk/<id>` (encode_chunk),
@@ -21,7 +21,7 @@ use std::time::Instant;
 
 use serde_json::Value;
 
-use crate::math::{AABB, Vec3, Vec4};
+use crate::math::{AABB, Mat4, Vec3, Vec4};
 use crate::scene::{
   AlphaMode, BlendMode, Material, NodeKind, Scene, SceneCache, TodPalette, tod_from_color,
   tod_ratios, translucent_in_game,
@@ -241,11 +241,21 @@ fn build(
     let mut synth: Vec<u8> = Vec::new(); // the palette of the new geometry
     let mut synth_index: HashMap<[u8; 32], u16> = HashMap::new();
     let mut bounds = AABB::default();
+    let identity = Mat4::identity();
     for &i in nodes {
       let n = &scene.nodes[i as usize];
       let Some(mesh) = &n.mesh else { continue };
-      let w = &cache.worlds[i as usize];
-      let tod = n.tod.as_deref().filter(|t| t.fits(mesh));
+      // a water: what the game draws of it (the export's), the surface at its top, not its box
+      let surface =
+        crate::io::zones::zone_water_surface(&n.extras, &cache.worlds[i as usize], mesh);
+      let (mesh, w) = match &surface {
+        Some(s) => (s, &identity),
+        None => (&**mesh, &cache.worlds[i as usize]),
+      };
+      let tod = n
+        .tod
+        .as_deref()
+        .filter(|t| surface.is_none() && t.fits(mesh));
       let lit =
         shared.is_some_and(|s| tod.is_some_and(|t| Arc::ptr_eq(t.palette.as_ref().unwrap(), s)));
       let own = !lit && tod.is_some_and(|t| t.palette.as_ref().unwrap().local || compact);
@@ -280,6 +290,12 @@ fn build(
                 .get(v)
                 .copied()
                 .unwrap_or(Vec4::new(1.0, 1.0, 1.0, 1.0));
+              if surface.is_some() {
+                // a water's surface: the export writes its vertex colors alone, which the
+                // builder puts in its 8 palettes as they are (gltf_util.cpp, COLOR_0)
+                let c = [shown.x, shown.y, shown.z, shown.w].map(|x| (x * 255.0) as u8);
+                return std::array::from_fn(|k| c[k % 4]);
+              }
               if let Some(m) = mat {
                 shown = Vec4::new(
                   shown.x * m.base_color.x,
@@ -449,6 +465,7 @@ impl GameViewChunks {
       if cache.reference.get(i) == Some(&true)
         || invisible(&n.extras)
         || !crate::io::zones::view_shows(n.kind, &n.extras, self.shown)
+        || crate::io::zones::editor_only(n.kind, &n.extras)
       {
         continue;
       }
@@ -853,16 +870,57 @@ mod tests {
     gv.set_filter(None);
     gv.update(&doc);
     assert_eq!((gv.stats.chunks, gv.stats.triangles), (2, 6));
-    // View > Zones off: a zone's box left out
+    // a zone's box: never the game's to draw (the editor draws it, see-through), shown or not
     let mut doc = doc;
     doc.find_mut(box_id).unwrap().extras = serde_json::json!({"og_zone": {}});
     doc.begin_frame();
-    gv.set_shown(crate::io::zones::Shown {
-      zones: false,
+    for zones in [true, false] {
+      gv.set_shown(crate::io::zones::Shown {
+        zones,
+        ..Default::default()
+      });
+      gv.update(&doc);
+      assert_eq!((gv.stats.chunks, gv.stats.triangles), without_box);
+    }
+  }
+
+  #[test]
+  fn water_drawn_as_the_game_draws_it() {
+    use crate::scene::shapes::{ShapeParams, make_shape};
+    // a water's box is where Jak swims: the game draws only its top (the export's surface)
+    let mut doc = Scene::new();
+    let shape = ShapeParams {
+      kind: "box".into(),
+      size: Vec3::new(20.0, 2.0, 4.0),
+      tile: 4.0,
       ..Default::default()
-    });
+    };
+    let mut n = Node {
+      kind: NodeKind::Render,
+      name: "water".into(),
+      mesh: Some(make_shape(&shape, -1)),
+      ..Default::default()
+    };
+    n.extras = serde_json::json!({"og_zone": {"water": "swim", "look": "city"}});
+    n.local.t = Vec3::new(5.0, 1.0, 0.0);
+    let id = doc.add(n);
+    doc.begin_frame();
+    let mut gv = GameViewChunks::default();
     gv.update(&doc);
-    assert_eq!((gv.stats.chunks, gv.stats.triangles), without_box);
+    // its top at 3 m in cells of 8 m at most: 3 along x, 1 along z
+    assert_eq!(gv.stats.triangles, 6);
+    let c = gv.chunks().next().unwrap();
+    assert_eq!((c.bounds.lo.y, c.bounds.hi.y), (3.0, 3.0));
+    // lit as the builder lights it: its white vertex colors in its 8 palettes
+    let p = gv.encode_palette(c.palette).unwrap();
+    assert_eq!((u32_at(&p, 8), &p[12..]), (1, &[255u8; 32][..]));
+    // Haven's sea: the game's ocean draws it, not the level (the box shown as before)
+    let n = doc.find_mut(id).unwrap();
+    n.extras["og_zone"]["look"] = "ocean".into();
+    n.mesh = Some(make_shape(&shape, -1)); // set_zone makes it again
+    doc.begin_frame();
+    gv.update(&doc);
+    assert_eq!(gv.stats.triangles, 12);
   }
 
   #[test]
