@@ -159,7 +159,7 @@ def scan_glb(path, tex, level, kind):
                     e["mpr"].append(round(math.sqrt(a3 / a2), 2))
 
 
-def build(library, games=("jak2", "jak3")):
+def build(library, games=("jak1", "jak2", "jak3")):
     out = {}
     for game in games:
         tex = {}

@@ -65,7 +65,6 @@ ZONES = {
     "sandover": ("j1-village1", "jak1", "sandover-"),
     "j2ind": ("j2-ctyind", "jak2", ""),
     "j2slum": ("j2-ctyslum", "jak2", ""),
-    "kits": ("", "", ""),          # recipes_kits.py: each piece names its own zone
     "fortress": ("j3-fortress", "jak3", ""),   # recipes_fortress.py: the fortress, its outside and inside
     "stairs": ("", "", ""),        # recipes_stairs.py: stairs of several shapes, each names its own zone
     "airlock": ("j3-ctywide", "jak3", ""),   # recipes_airlock.py: a bay of Haven's wall with Jak II's airlock through it
@@ -88,11 +87,6 @@ def custom_meta(s, name, recipe, default_level):
     meta = {"kind": "custom", "name": custom_name(s, name), "game": game,
             "level": levels.most_common(1)[0][0] if levels else default_level, "zone": zone,
             "description": recipe.get("desc", "")}
-    if "module" in recipe:
-        meta["module"] = recipe["module"]          # a kit's piece: U, T, L, H (recipes_kits.py)
-    for k in ("turn", "objects"):                  # a kit's corner turned on a turn's bisector; a gate's objects of the game
-        if k in recipe:
-            meta[k] = recipe[k]
     return meta
 
 

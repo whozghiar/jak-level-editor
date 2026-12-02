@@ -1,0 +1,2170 @@
+{
+    "_about": "Creatures (enemies, bosses, wildlife) of the three games: their name on the Jak and Daxter wiki, their official French name, the game's actor types (etype). Written from jakanddaxter.fandom.com and the games' code and texts; a French name the games never show is translated (fr_source: translated).",
+    "jak1": [
+        {
+            "en": "Aphid lurker",
+            "fr": "Lurker puceron",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "aphid"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Aphid_lurker",
+            "levels": [
+                "Forbidden Jungle"
+            ],
+            "spawn": {
+                "type": "aphid",
+                "code": [
+                    "aphid"
+                ],
+                "art": [
+                    "aphid-lurker-ag"
+                ]
+            }
+        },
+        {
+            "en": "Babak",
+            "fr": "Babak",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "babak",
+                "babak-with-cannon",
+                "yeti",
+                "yeti-slave"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Babak",
+            "levels": [
+                "Sentinel Beach",
+                "Forbidden Jungle",
+                "Mountain Pass",
+                "Lava Tube",
+                "Fire Canyon",
+                "Snowy Mountain"
+            ],
+            "spawn": {
+                "type": "babak",
+                "code": [],
+                "art": [
+                    "babak-ag"
+                ]
+            }
+        },
+        {
+            "en": "Bone armor lurker",
+            "fr": "Lurker à armure d'os",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "bonelurker"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Bone_armor_lurker",
+            "levels": [
+                "Misty Island"
+            ],
+            "spawn": {
+                "type": "bonelurker",
+                "code": [
+                    "bonelurker"
+                ],
+                "art": [
+                    "bonelurker-ag"
+                ]
+            }
+        },
+        {
+            "en": "Bully",
+            "fr": "Brute",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "bully"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Bully",
+            "levels": [
+                "Lost Precursor city"
+            ],
+            "spawn": {
+                "type": "bully",
+                "code": [
+                    "bully"
+                ],
+                "art": [
+                    "bully-ag"
+                ]
+            }
+        },
+        {
+            "en": "Bunny",
+            "fr": "Lapin",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "snow-bunny",
+                "citb-bunny"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Bunny",
+            "levels": [
+                "Snowy Mountain",
+                "Gol and Maia's citadel"
+            ],
+            "spawn": {
+                "type": "snow-bunny",
+                "code": [
+                    "snow-bunny"
+                ],
+                "art": [
+                    "snow-bunny-ag"
+                ]
+            }
+        },
+        {
+            "en": "Dark eco plant",
+            "fr": "Plante d'éco noire",
+            "fr_source": "game text",
+            "kind": "boss",
+            "types": [
+                "plant-boss"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Dark_eco_plant",
+            "levels": [
+                "Forbidden Jungle"
+            ]
+        },
+        {
+            "en": "Double lurker",
+            "fr": "Double lurker",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "double-lurker",
+                "double-lurker-top"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Double_lurker",
+            "levels": [
+                "Lost Precursor city"
+            ],
+            "spawn": {
+                "type": "double-lurker",
+                "code": [
+                    "double-lurker"
+                ],
+                "art": [
+                    "double-lurker-ag",
+                    "double-lurker-top-ag"
+                ]
+            }
+        },
+        {
+            "en": "Driller lurker",
+            "fr": "Lurker mineur",
+            "fr_source": "game text",
+            "kind": "enemy",
+            "types": [
+                "driller-lurker"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Driller_lurker",
+            "levels": [
+                "Spider Cave"
+            ]
+        },
+        {
+            "en": "Flut flut",
+            "fr": "Flut-flut",
+            "fr_source": "game text",
+            "kind": "animal",
+            "types": [
+                "flutflut"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Flut_flut",
+            "levels": [
+                "Sentinel Beach",
+                "Rock Village",
+                "Boggy Swamp",
+                "Snowy Mountain"
+            ]
+        },
+        {
+            "en": "Glacier troop",
+            "fr": "Troupe des glaciers",
+            "fr_source": "game text",
+            "kind": "enemy",
+            "types": [
+                "ram-boss"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Glacier_troop",
+            "levels": [
+                "Snowy Mountain"
+            ]
+        },
+        {
+            "en": "Gnawing lurker",
+            "fr": "Lurker rongeur",
+            "fr_source": "game text",
+            "kind": "enemy",
+            "types": [
+                "gnawer"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Gnawing_lurker",
+            "levels": [
+                "Spider Cave"
+            ]
+        },
+        {
+            "en": "Gol and Maia's Precursor robot",
+            "fr": "Robot précurseur de Gol et Maia",
+            "fr_source": "translated",
+            "kind": "boss",
+            "types": [
+                "robotboss"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Gol_and_Maia's_Precursor_robot",
+            "levels": [
+                "Gol and Maia's citadel"
+            ]
+        },
+        {
+            "en": "Green eco lurker",
+            "fr": "Lurker d'éco vert",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "green-eco-lurker"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Green_eco_lurker",
+            "levels": [
+                "Gol and Maia's citadel"
+            ],
+            "spawn": {
+                "type": "green-eco-lurker",
+                "code": [
+                    "green-eco-lurker"
+                ],
+                "art": [
+                    "green-eco-lurker-ag"
+                ]
+            }
+        },
+        {
+            "en": "Hip hog",
+            "fr": "Hip hog",
+            "fr_source": "translated",
+            "kind": "animal",
+            "types": [],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Hip_hog",
+            "levels": [
+                "Boggy Swamp"
+            ]
+        },
+        {
+            "en": "Hopper (lurker)",
+            "fr": "Sauteur (lurker)",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "hopper"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Hopper_(lurker)",
+            "levels": [
+                "Forbidden Jungle"
+            ],
+            "spawn": {
+                "type": "hopper",
+                "code": [
+                    "hopper"
+                ],
+                "art": [
+                    "hopper-ag"
+                ]
+            }
+        },
+        {
+            "en": "Ice lurker",
+            "fr": "Lurker de glace",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "ice-cube"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Ice_lurker",
+            "levels": [
+                "Snowy Mountain"
+            ],
+            "spawn": {
+                "type": "ice-cube",
+                "code": [
+                    "ice-cube"
+                ],
+                "art": [
+                    "ice-cube-break-ag",
+                    "ice-cube-ag"
+                ]
+            }
+        },
+        {
+            "en": "Jungle fish",
+            "fr": "Poisson de la jungle",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "junglefish"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Jungle_fish",
+            "levels": [
+                "Forbidden Jungle"
+            ]
+        },
+        {
+            "en": "Klaww",
+            "fr": "Klaww",
+            "fr_source": "game text",
+            "kind": "boss",
+            "types": [
+                "ogreboss"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Klaww",
+            "levels": [
+                "Mountain Pass",
+                "Rock Village"
+            ]
+        },
+        {
+            "en": "Lightning mole",
+            "fr": "Taupe",
+            "fr_source": "game text",
+            "kind": "animal",
+            "types": [
+                "lightning-mole"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Lightning_mole",
+            "levels": [
+                "Precursor Basin"
+            ]
+        },
+        {
+            "en": "Lurker crab",
+            "fr": "Crabe lurker",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "lurkercrab"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Lurker_crab",
+            "levels": [
+                "Sentinel Beach"
+            ],
+            "spawn": {
+                "type": "lurkercrab",
+                "code": [
+                    "lurkercrab"
+                ],
+                "art": [
+                    "lurkercrab-ag"
+                ]
+            }
+        },
+        {
+            "en": "Lurker puppy",
+            "fr": "Chiot lurker",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "lurkerpuppy"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Lurker_puppy",
+            "levels": [
+                "Sentinel Beach"
+            ],
+            "spawn": {
+                "type": "lurkerpuppy",
+                "code": [
+                    "lurkerpuppy"
+                ],
+                "art": [
+                    "lurkerpuppy-ag"
+                ]
+            }
+        },
+        {
+            "en": "Lurker shark",
+            "fr": "Requin lurker",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "sharkey"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Lurker_shark",
+            "levels": [
+                "Sandover Village",
+                "Sentinel Beach",
+                "Geyser Rock",
+                "Forbidden Jungle",
+                "Misty Island",
+                "Rock Village",
+                "Boggy Swamp"
+            ]
+        },
+        {
+            "en": "Lurker snake",
+            "fr": "Serpent lurker",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "junglesnake"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Lurker_snake",
+            "levels": [
+                "Forbidden Jungle"
+            ],
+            "spawn": {
+                "type": "junglesnake",
+                "nav": false,
+                "code": [
+                    "junglesnake"
+                ],
+                "art": [
+                    "junglesnake-ag"
+                ]
+            }
+        },
+        {
+            "en": "Lurker toad",
+            "fr": "Crapaud lurker",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "kermit"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Lurker_toad",
+            "levels": [
+                "Boggy Swamp"
+            ],
+            "spawn": {
+                "type": "kermit",
+                "code": [
+                    "kermit"
+                ],
+                "art": [
+                    "kermit-ag"
+                ]
+            }
+        },
+        {
+            "en": "Maia",
+            "fr": "Maia",
+            "fr_source": "game text",
+            "kind": "boss",
+            "types": [
+                "evilsis"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Maia",
+            "levels": [
+                "Gol and Maia's citadel"
+            ]
+        },
+        {
+            "en": "Muse",
+            "fr": "Muse",
+            "fr_source": "game text",
+            "kind": "animal",
+            "types": [
+                "muse"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Muse",
+            "levels": [
+                "Misty Island"
+            ]
+        },
+        {
+            "en": "Pedal-copter lurker",
+            "fr": "Lurker à pédalocoptère",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "flying-lurker"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Pedal-copter_lurker",
+            "levels": [
+                "Mountain Pass"
+            ]
+        },
+        {
+            "en": "Pelican",
+            "fr": "Pélican",
+            "fr_source": "game text",
+            "kind": "animal",
+            "types": [
+                "pelican"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Pelican",
+            "levels": [
+                "Sentinel Beach"
+            ]
+        },
+        {
+            "en": "Poisonous eel",
+            "fr": "Anguille venimeuse",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "fisher-fish"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Poisonous_eel",
+            "levels": [
+                "Forbidden Jungle"
+            ]
+        },
+        {
+            "en": "Puffer",
+            "fr": "Puffer",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "puffer"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Puffer",
+            "levels": [
+                "Lost Precursor city"
+            ]
+        },
+        {
+            "en": "Quicksand lurker",
+            "fr": "Lurker des sables mouvants",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "quicksandlurker",
+                "plunger-lurker"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Quicksand_lurker",
+            "levels": [
+                "Misty Island",
+                "Mountain Pass"
+            ],
+            "spawn": {
+                "type": "quicksandlurker",
+                "nav": false,
+                "code": [
+                    "quicksandlurker"
+                ],
+                "art": [
+                    "quicksandlurker-ag"
+                ]
+            }
+        },
+        {
+            "en": "Robber",
+            "fr": "Lurker volant",
+            "fr_source": "game text",
+            "kind": "enemy",
+            "types": [
+                "robber"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Robber",
+            "levels": [
+                "Precursor Basin"
+            ]
+        },
+        {
+            "en": "Sand worm",
+            "fr": "Ver des sables",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "lurkerworm"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Sand_worm",
+            "levels": [
+                "Sentinel Beach"
+            ],
+            "spawn": {
+                "type": "lurkerworm",
+                "nav": false,
+                "code": [
+                    "twister",
+                    "lurkerworm"
+                ],
+                "art": [
+                    "lurkerworm-ag"
+                ]
+            }
+        },
+        {
+            "en": "Spider (lurker)",
+            "fr": "Araignée (lurker)",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "mother-spider",
+                "baby-spider"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Spider_(lurker)",
+            "levels": [
+                "Spider Cave"
+            ],
+            "spawn": {
+                "type": "baby-spider",
+                "code": [
+                    "cavecrystal-light",
+                    "baby-spider"
+                ],
+                "art": [
+                    "baby-spider-ag"
+                ]
+            }
+        },
+        {
+            "en": "Swamp bat",
+            "fr": "Chauve-souris des marais",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "swamp-bat",
+                "swamp-bat-slave"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Swamp_bat",
+            "levels": [
+                "Boggy Swamp"
+            ]
+        },
+        {
+            "en": "Swamp rat",
+            "fr": "Rat des marais",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "swamp-rat"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Swamp_rat",
+            "levels": [
+                "Boggy Swamp"
+            ],
+            "spawn": {
+                "type": "swamp-rat",
+                "lump": {
+                    "water-height": [
+                        "meters",
+                        -1000.0
+                    ]
+                },
+                "code": [
+                    "swamp-rat"
+                ],
+                "art": [
+                    "swamp-rat-ag"
+                ]
+            }
+        },
+        {
+            "en": "Yakow",
+            "fr": "Yacow",
+            "fr_source": "game text",
+            "kind": "animal",
+            "types": [
+                "yakow"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Yakow",
+            "levels": [
+                "Sandover Village"
+            ],
+            "spawn": {
+                "type": "yakow",
+                "lump": {
+                    "water-height": [
+                        "meters",
+                        -1000.0
+                    ]
+                },
+                "code": [
+                    "yakow"
+                ],
+                "art": [
+                    "village1cam-ag",
+                    "yakow-ag"
+                ]
+            }
+        }
+    ],
+    "jak2": [
+        {
+            "en": "Baron Praxis",
+            "fr": "Baron Praxis",
+            "fr_source": "game text",
+            "kind": "boss",
+            "types": [
+                "baron-npc"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Baron_Praxis",
+            "levels": [
+                "Haven Palace",
+                "Tomb of Mar"
+            ]
+        },
+        {
+            "en": "Blast bot",
+            "fr": "Explorobot",
+            "fr_source": "game text",
+            "kind": "enemy",
+            "types": [
+                "bombbot"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Blast_bot",
+            "levels": [
+                "Hideout",
+                "Haven City",
+                "Naughty Ottsel",
+                "Port",
+                "Industrial Section"
+            ]
+        },
+        {
+            "en": "Centurion",
+            "fr": "Centurion",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "centurion"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Centurion",
+            "levels": [
+                "Mountain Temple",
+                "Drill platform"
+            ],
+            "spawn": {
+                "type": "centurion",
+                "code": [
+                    "centurion"
+                ],
+                "art": [
+                    "centurion-ag"
+                ]
+            }
+        },
+        {
+            "en": "Cloaker",
+            "fr": "Furtif",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "predator",
+                "metalhead-predator"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Cloaker",
+            "levels": [
+                "Haven Forest",
+                "Haven City"
+            ]
+        },
+        {
+            "en": "Croca-dog",
+            "fr": "Croco-chien",
+            "fr_source": "game text",
+            "kind": "animal",
+            "types": [
+                "crocadog-npc",
+                "crocadog-escort"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Croca-dog",
+            "levels": [
+                "Haven City"
+            ]
+        },
+        {
+            "en": "Flying spider",
+            "fr": "Araignée volante",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "flying-spider"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Flying_spider",
+            "levels": [
+                "Metal Head nest (Jak II)"
+            ],
+            "spawn": {
+                "type": "flying-spider",
+                "code": [
+                    "flying-spider"
+                ],
+                "art": [
+                    "flying-spider-ag"
+                ]
+            }
+        },
+        {
+            "en": "Fodder",
+            "fr": "Fodder",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "monster-frog"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Fodder",
+            "levels": [
+                "Tomb of Mar"
+            ],
+            "spawn": {
+                "type": "monster-frog",
+                "lump": {
+                    "water-height": [
+                        "meters",
+                        -1000.0
+                    ]
+                },
+                "code": [
+                    "monster-frog"
+                ],
+                "art": [
+                    "monster-frog-ag"
+                ]
+            }
+        },
+        {
+            "en": "Ginsu",
+            "fr": "Ginsu",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "ginsu"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Ginsu",
+            "levels": [
+                "Drill platform"
+            ],
+            "spawn": {
+                "type": "ginsu",
+                "code": [
+                    "ginsu"
+                ],
+                "art": [
+                    "ginsu-ag"
+                ]
+            }
+        },
+        {
+            "en": "Glub",
+            "fr": "Glub",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "fodder"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Glub",
+            "levels": [
+                "Dead Town",
+                "Pumping station",
+                "Haven sewers"
+            ],
+            "spawn": {
+                "type": "fodder",
+                "code": [
+                    "fodder"
+                ],
+                "art": [
+                    "fodder-ag"
+                ]
+            }
+        },
+        {
+            "en": "Grunt",
+            "fr": "Grunt",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "grunt",
+                "metalhead-grunt",
+                "tanker-grunt",
+                "sew-scare-grunt"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Grunt",
+            "levels": [
+                "Haven sewers",
+                "Fortress",
+                "Strip mine (Jak II)",
+                "Dead Town",
+                "Drill platform",
+                "Haven City",
+                "Underport"
+            ],
+            "spawn": {
+                "type": "grunt",
+                "code": [],
+                "art": [
+                    "grunt-ag"
+                ]
+            }
+        },
+        {
+            "en": "Grunt elephant",
+            "fr": "Grunt éléphant",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "mammoth"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Grunt_elephant",
+            "levels": [
+                "Metal Head nest (Jak II)"
+            ]
+        },
+        {
+            "en": "Guard",
+            "fr": "Grenagarde",
+            "fr_source": "game text",
+            "kind": "enemy",
+            "types": [
+                "crimson-guard",
+                "crimson-guard-level",
+                "crimson-guard-hover"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Guard",
+            "levels": [
+                "Fortress",
+                "Haven City",
+                "Drill platform",
+                "Dig site",
+                "Haven Forest",
+                "Haven Palace",
+                "Weapons factory"
+            ],
+            "spawn": {
+                "type": "crimson-guard-level",
+                "code": [
+                    "crimson-guard-level"
+                ],
+                "art": [
+                    "crimson-guard-ag"
+                ]
+            }
+        },
+        {
+            "en": "Hopper (metal head)",
+            "fr": "Sauteur (Metal Head)",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "hopper"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Hopper_(metal_head)",
+            "levels": [
+                "Mountain Temple",
+                "Haven City"
+            ],
+            "spawn": {
+                "type": "hopper",
+                "code": [
+                    "hopper"
+                ],
+                "art": [
+                    "hopper-ag"
+                ]
+            }
+        },
+        {
+            "en": "Hosehead",
+            "fr": "Hosehead",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "hosehead"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Hosehead",
+            "levels": [
+                "Haven sewers"
+            ]
+        },
+        {
+            "en": "Juice goon",
+            "fr": "Sbire à jus",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "juicer",
+                "tanker-juicer"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Juice_goon",
+            "levels": [
+                "Pumping station",
+                "Haven sewers"
+            ],
+            "spawn": {
+                "type": "juicer",
+                "code": [
+                    "ai-task-h",
+                    "bot-h",
+                    "juicer"
+                ],
+                "art": [
+                    "juicer-ag"
+                ]
+            }
+        },
+        {
+            "en": "Kor",
+            "fr": "Kor",
+            "fr_source": "game text",
+            "kind": "boss",
+            "types": [
+                "metalkor",
+                "kor"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Kor",
+            "levels": [
+                "Metal Head nest (Jak II)"
+            ]
+        },
+        {
+            "en": "Krew",
+            "fr": "Krew",
+            "fr_source": "game text",
+            "kind": "boss",
+            "types": [
+                "krew-boss"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Krew",
+            "levels": [
+                "Weapons factory"
+            ]
+        },
+        {
+            "en": "Krew clone",
+            "fr": "Clone de Krew",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "krew-boss-clone"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Krew_clone",
+            "levels": [
+                "Weapons factory"
+            ]
+        },
+        {
+            "en": "Manic head",
+            "fr": "Tête maniaque",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "metalmonk"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Manic_head",
+            "levels": [
+                "Pumping station",
+                "Mountain Temple",
+                "Dig site"
+            ],
+            "spawn": {
+                "type": "metalmonk",
+                "code": [
+                    "metalmonk"
+                ],
+                "art": [
+                    "metalmonk-ag"
+                ]
+            }
+        },
+        {
+            "en": "Mantis",
+            "fr": "Mante",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "mantis"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Mantis",
+            "levels": [
+                "Metal Head nest (Jak II)",
+                "Mar Memorial Stadium"
+            ],
+            "spawn": {
+                "type": "mantis",
+                "code": [
+                    "mantis"
+                ],
+                "art": [
+                    "mantis-ag"
+                ]
+            }
+        },
+        {
+            "en": "Metal jacket",
+            "fr": "Metal jacket",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "flamer"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Metal_jacket",
+            "levels": [
+                "Strip mine (Jak II)"
+            ],
+            "spawn": {
+                "type": "flamer",
+                "code": [
+                    "hover-formation-h",
+                    "flamer"
+                ],
+                "art": [
+                    "flamer-ag"
+                ]
+            }
+        },
+        {
+            "en": "Metal-pede (Jak II)",
+            "fr": "Metalpode",
+            "fr_source": "game text",
+            "kind": "enemy",
+            "types": [
+                "centipede"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Metal-pede_(Jak_II)",
+            "levels": [
+                "Underport"
+            ]
+        },
+        {
+            "en": "Ram head",
+            "fr": "Tête de bélier",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "rhino"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Ram_head",
+            "levels": [
+                "Mountain Temple"
+            ],
+            "spawn": {
+                "type": "rhino",
+                "code": [
+                    "rhino"
+                ],
+                "art": [
+                    "rhino-ag"
+                ]
+            }
+        },
+        {
+            "en": "Rapid gunner",
+            "fr": "Mitrailleur",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "rapid-gunner"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Rapid_gunner",
+            "levels": [
+                "Dead Town"
+            ],
+            "spawn": {
+                "type": "rapid-gunner",
+                "code": [
+                    "mech",
+                    "rapid-gunner"
+                ],
+                "art": [
+                    "mech-ag",
+                    "rapid-gunner-ag"
+                ]
+            }
+        },
+        {
+            "en": "Roboguard",
+            "fr": "Roboguard",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "roboguard-level"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Roboguard",
+            "levels": [
+                "Weapons factory",
+                "Industrial Section"
+            ],
+            "spawn": {
+                "type": "roboguard-level",
+                "code": [
+                    "roboguard-level"
+                ],
+                "art": [
+                    "roboguard-ag"
+                ]
+            }
+        },
+        {
+            "en": "Robot guard",
+            "fr": "Garde robot",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "gun-buoy"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Robot_guard",
+            "levels": [
+                "Pumping station",
+                "Water Slums",
+                "Metal Head nest (Jak II)"
+            ]
+        },
+        {
+            "en": "Scout",
+            "fr": "Éclaireur",
+            "fr_source": "game text",
+            "kind": "enemy",
+            "types": [
+                "pegasus"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Scout",
+            "levels": [
+                "Haven Forest"
+            ]
+        },
+        {
+            "en": "Security tank",
+            "fr": "Tank de sécurité",
+            "fr_source": "game text",
+            "kind": "enemy",
+            "types": [
+                "fort-robotank"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Security_tank",
+            "levels": [
+                "Fortress",
+                "Metal Head nest (Jak II)"
+            ]
+        },
+        {
+            "en": "Sling blaster",
+            "fr": "Grenadier Metal Head",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "grenadier"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Sling_blaster",
+            "levels": [
+                "Dead Town",
+                "Dig site",
+                "Haven sewers"
+            ],
+            "spawn": {
+                "type": "grenadier",
+                "code": [
+                    "grenadier"
+                ],
+                "art": [
+                    "grenadier-ag"
+                ]
+            }
+        },
+        {
+            "en": "Spyder gunner",
+            "fr": "Spyder mitrailleur",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "spyder"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Spyder_gunner",
+            "levels": [
+                "Pumping station",
+                "Haven Forest",
+                "Mar Memorial Stadium"
+            ],
+            "spawn": {
+                "type": "spyder",
+                "code": [
+                    "spyder"
+                ],
+                "art": [
+                    "spyder-ag"
+                ]
+            }
+        },
+        {
+            "en": "Spydroid",
+            "fr": "Spydroid",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "spydroid"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Spydroid",
+            "levels": [
+                "Tomb of Mar",
+                "Fortress",
+                "Industrial Section",
+                "Haven sewers"
+            ],
+            "spawn": {
+                "type": "spydroid",
+                "code": [
+                    "spydroid"
+                ],
+                "art": [
+                    "spydroid-ag"
+                ]
+            }
+        },
+        {
+            "en": "Squid head",
+            "fr": "Tête de calmar",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "jellyfish"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Squid_head",
+            "levels": [
+                "Underport"
+            ]
+        },
+        {
+            "en": "Squid mech",
+            "fr": "Mécha calmar",
+            "fr_source": "translated",
+            "kind": "boss",
+            "types": [
+                "squid"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Squid_mech",
+            "levels": [
+                "Haven Palace"
+            ]
+        },
+        {
+            "en": "Stinger",
+            "fr": "Dard",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "flitter",
+                "metalhead-flitter",
+                "metalkor-flitter"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Stinger",
+            "levels": [
+                "Haven City",
+                "Strip mine (Jak II)",
+                "Metal Head nest (Jak II)",
+                "Dead Town",
+                "Dig site"
+            ],
+            "spawn": {
+                "type": "flitter",
+                "code": [],
+                "art": [
+                    "flitter-ag"
+                ]
+            }
+        },
+        {
+            "en": "Wasp",
+            "fr": "Guêpe",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "wasp",
+                "metalkor-wasp"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Wasp",
+            "levels": [
+                "Metal Head nest (Jak II)",
+                "Haven City",
+                "Drill platform",
+                "Haven sewers"
+            ]
+        },
+        {
+            "en": "Widow mech",
+            "fr": "Mécha Veuve",
+            "fr_source": "translated",
+            "kind": "boss",
+            "types": [
+                "widow"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Widow_mech",
+            "levels": [
+                "Tomb of Mar"
+            ]
+        },
+        {
+            "en": "Widowmaker",
+            "fr": "Faiseuse de veuves",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "tomb-baby-spider",
+                "dig-spider"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Widowmaker",
+            "levels": [
+                "Tomb of Mar"
+            ],
+            "spawn": {
+                "type": "tomb-baby-spider",
+                "code": [
+                    "tomb-baby-spider"
+                ],
+                "art": [
+                    "tomb-baby-spider-ag"
+                ]
+            }
+        },
+        {
+            "en": "Yakow",
+            "fr": "Yacow",
+            "fr_source": "game text",
+            "kind": "animal",
+            "types": [
+                "yakow"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Yakow",
+            "levels": [
+                "Sandover Village",
+                "Gardens"
+            ]
+        },
+        {
+            "en": "Znorkle tooth",
+            "fr": "Dent de Znorkle",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "amphibian"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Znorkle_tooth",
+            "levels": [
+                "Dead Town",
+                "Pumping station",
+                "Haven sewers"
+            ],
+            "spawn": {
+                "type": "amphibian",
+                "code": [
+                    "amphibian"
+                ],
+                "art": [
+                    "amphibian-ag"
+                ]
+            }
+        }
+    ],
+    "jak3": [
+        {
+            "en": "Bat (metal head)",
+            "fr": "Chauve-souris (Metal Head)",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "mh-bat"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Bat_(metal_head)",
+            "levels": [
+                "Metal Head nest (Jak 3)"
+            ]
+        },
+        {
+            "en": "Blade beater",
+            "fr": "Batteur à lames",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "flyingsaw"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Blade_beater",
+            "levels": [
+                "Haven sewers"
+            ]
+        },
+        {
+            "en": "Blast bot",
+            "fr": "Explorobot",
+            "fr_source": "game text",
+            "kind": "enemy",
+            "types": [
+                "bombbot",
+                "kg-bombbot"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Blast_bot",
+            "levels": [
+                "Haven City",
+                "Naughty Ottsel",
+                "Port",
+                "Industrial Section"
+            ]
+        },
+        {
+            "en": "Cloaker",
+            "fr": "Furtif",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "metalhead-predator"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Cloaker",
+            "levels": [
+                "Haven City",
+                "Metal Head city"
+            ]
+        },
+        {
+            "en": "Dark satellite",
+            "fr": "Satellite noir",
+            "fr_source": "game text",
+            "kind": "boss",
+            "types": [
+                "neo-sat"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Dark_satellite",
+            "levels": [
+                "Main Town",
+                "Oasis"
+            ]
+        },
+        {
+            "en": "Dark splitter",
+            "fr": "Diviseur noir",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "large-eco-creature",
+                "medium-eco-creature",
+                "small-eco-creature",
+                "prebot-large-eco-creature",
+                "prebot-medium-eco-creature",
+                "prebot-small-eco-creature"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Dark_splitter",
+            "levels": [
+                "Eco mine",
+                "Metal Head tower",
+                "Wasteland"
+            ]
+        },
+        {
+            "en": "Dogat",
+            "fr": "Dogat",
+            "fr_source": "translated",
+            "kind": "animal",
+            "types": [
+                "dogat"
+            ],
+            "levels": [
+                "Spargus City"
+            ],
+            "spawn": {
+                "type": "dogat"
+            }
+        },
+        {
+            "en": "Errol",
+            "fr": "Errol",
+            "fr_source": "game text",
+            "kind": "boss",
+            "types": [
+                "factory-boss"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Errol",
+            "levels": [
+                "KG war factory"
+            ]
+        },
+        {
+            "en": "Fodder",
+            "fr": "Fodder",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "monster-frog"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Fodder",
+            "levels": [
+                "Eco mine"
+            ],
+            "spawn": {
+                "type": "monster-frog"
+            }
+        },
+        {
+            "en": "Gekko",
+            "fr": "Gekko",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "gekko",
+                "gecko"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Gekko",
+            "levels": [
+                "Eco mine"
+            ]
+        },
+        {
+            "en": "Grunt",
+            "fr": "Grunt",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "grunt",
+                "metalhead-grunt"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Grunt",
+            "levels": [
+                "Haven sewers",
+                "Haven City",
+                "Eco mine",
+                "Metal Head city"
+            ],
+            "spawn": {
+                "type": "grunt"
+            }
+        },
+        {
+            "en": "Hopper bot",
+            "fr": "Robot sauteur",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "kg-hopper"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Hopper_bot",
+            "levels": [
+                "Haven sewers"
+            ],
+            "spawn": {
+                "type": "kg-hopper"
+            }
+        },
+        {
+            "en": "Hornet",
+            "fr": "Frelon",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "neo-wasp"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Hornet",
+            "levels": [
+                "Dark Maker ship",
+                "Metal Head tower",
+                "South Haven Forest",
+                "Main Town"
+            ]
+        },
+        {
+            "en": "Juice goon",
+            "fr": "Sbire à jus",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "neo-juicer"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Juice_goon",
+            "levels": [
+                "Haven sewers"
+            ],
+            "spawn": {
+                "type": "neo-juicer"
+            }
+        },
+        {
+            "en": "Kanga-rat",
+            "fr": "Kangou-rat",
+            "fr_source": "game text",
+            "kind": "animal",
+            "types": [
+                "kanga-lizard"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Kanga-rat",
+            "levels": [
+                "Spargus"
+            ]
+        },
+        {
+            "en": "KG fighter",
+            "fr": "Chasseur Grenagarde",
+            "fr_source": "game text",
+            "kind": "enemy",
+            "types": [
+                "factory-fighter"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/KG_fighter",
+            "levels": [
+                "KG war factory"
+            ]
+        },
+        {
+            "en": "KG robot transport",
+            "fr": "Transport robot Grenagarde",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "protect-gunship"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/KG_robot_transport",
+            "levels": [
+                "New Haven"
+            ]
+        },
+        {
+            "en": "Leaper lizard",
+            "fr": "Lézardosaur",
+            "fr_source": "game text",
+            "kind": "animal",
+            "types": [
+                "desert-lizard",
+                "flut-wild",
+                "flut-racer"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Leaper_lizard",
+            "levels": [
+                "Wasteland",
+                "Leaper lizard pen",
+                "Spargus",
+                "Great Volcano"
+            ]
+        },
+        {
+            "en": "Manta",
+            "fr": "Raie manta",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "manta"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Manta",
+            "levels": [
+                "Eco mine"
+            ],
+            "spawn": {
+                "type": "manta"
+            }
+        },
+        {
+            "en": "Mantis",
+            "fr": "Mante",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "mantis"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Mantis",
+            "levels": [
+                "Great Volcano"
+            ]
+        },
+        {
+            "en": "Marauders",
+            "fr": "Maraudeurs",
+            "fr_source": "game text",
+            "kind": "enemy",
+            "types": [
+                "marauder"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Marauders",
+            "levels": [
+                "Wasteland"
+            ]
+        },
+        {
+            "en": "Metal head beast",
+            "fr": "Créature des Metal Heads",
+            "fr_source": "game text",
+            "kind": "enemy",
+            "types": [
+                "des-beast",
+                "des-beast-2"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Metal_head_beast",
+            "levels": [
+                "Wasteland"
+            ]
+        },
+        {
+            "en": "Metal head flyer",
+            "fr": "Volant Metal Head",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "mh-flyer"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Metal_head_flyer",
+            "levels": [
+                "Wasteland"
+            ]
+        },
+        {
+            "en": "Metal jacket",
+            "fr": "Metal jacket",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "flamer-lava",
+                "flamer-hover"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Metal_jacket",
+            "levels": [
+                "Monk Temple",
+                "Great Volcano"
+            ],
+            "spawn": {
+                "type": "flamer-lava"
+            }
+        },
+        {
+            "en": "Metal-pede (Jak 3)",
+            "fr": "Metalpode",
+            "fr_source": "game text",
+            "kind": "enemy",
+            "types": [
+                "mh-centipede"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Metal-pede_(Jak_3)",
+            "levels": [
+                "Metal Head nest (Jak 3)"
+            ]
+        },
+        {
+            "en": "Mine rat",
+            "fr": "Rat de la mine",
+            "fr_source": "translated",
+            "kind": "animal",
+            "types": [
+                "rat"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Mine_rat",
+            "levels": [
+                "Eco mine"
+            ]
+        },
+        {
+            "en": "Mine spider",
+            "fr": "Araignée de la mine",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "dm-mine-spider"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Mine_spider",
+            "levels": [
+                "Ruined stadium"
+            ]
+        },
+        {
+            "en": "Missile bot",
+            "fr": "Robot lance-missiles",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "missile-bot"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Missile_bot",
+            "levels": [
+                "KG war factory"
+            ]
+        },
+        {
+            "en": "Needle fish",
+            "fr": "Poisson-aiguille",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "needle-fish",
+                "sew-needle-fish"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Needle_fish",
+            "levels": [
+                "Haven sewers"
+            ]
+        },
+        {
+            "en": "Pod spider",
+            "fr": "Araignée à cocon",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "egg-spider"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Pod_spider",
+            "levels": [
+                "Metal Head nest (Jak 3)",
+                "South Haven Forest",
+                "Oasis"
+            ]
+        },
+        {
+            "en": "Precursor robot",
+            "fr": "Robot Précurseur",
+            "fr_source": "game text",
+            "kind": "boss",
+            "types": [
+                "prebot"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Precursor_robot",
+            "levels": [
+                "Eco mine"
+            ]
+        },
+        {
+            "en": "Robo-goon",
+            "fr": "Robo-sbire",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "kg-grunt"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Robo-goon",
+            "levels": [
+                "KG war factory",
+                "Industrial Section",
+                "Haven sewers"
+            ],
+            "spawn": {
+                "type": "kg-grunt"
+            }
+        },
+        {
+            "en": "Roboguard",
+            "fr": "Roboguard",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "roboguard",
+                "roboguard-city",
+                "robo-hover"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Roboguard",
+            "levels": [
+                "Industrial Section",
+                "KG war factory"
+            ],
+            "spawn": {
+                "type": "roboguard"
+            }
+        },
+        {
+            "en": "Saw fish",
+            "fr": "Poisson-scie",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "saberfish"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Saw_fish",
+            "levels": [
+                "Haven sewers"
+            ]
+        },
+        {
+            "en": "Security tank",
+            "fr": "Tank de sécurité",
+            "fr_source": "game text",
+            "kind": "enemy",
+            "types": [
+                "fac-robotank"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Security_tank",
+            "levels": [
+                "KG war factory"
+            ]
+        },
+        {
+            "en": "Sentinel",
+            "fr": "Sentinelle",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "kg-flyer"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Sentinel",
+            "levels": [
+                "Industrial Section"
+            ]
+        },
+        {
+            "en": "Sewer frog",
+            "fr": "Grenouille des égouts",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "sewer-frog"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Sewer_frog",
+            "levels": [
+                "Haven sewers"
+            ],
+            "spawn": {
+                "type": "sewer-frog"
+            }
+        },
+        {
+            "en": "Sling blaster",
+            "fr": "Grenadier Metal Head",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "neo-grenadier"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Sling_blaster",
+            "levels": [
+                "Haven sewers"
+            ],
+            "spawn": {
+                "type": "neo-grenadier"
+            }
+        },
+        {
+            "en": "Spiny toad hound",
+            "fr": "Crapaud-chien épineux",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "spiky-frog"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Spiny_toad_hound",
+            "levels": [
+                "Great Volcano"
+            ],
+            "spawn": {
+                "type": "spiky-frog"
+            }
+        },
+        {
+            "en": "Spyder gunner",
+            "fr": "Spyder mitrailleur",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "spyder"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Spyder_gunner",
+            "levels": [
+                "Main Town"
+            ]
+        },
+        {
+            "en": "Spydroid",
+            "fr": "Spydroid",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "spydroid",
+                "spydroid-orig"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Spydroid",
+            "levels": [
+                "Industrial Section",
+                "Haven sewers",
+                "KG war factory"
+            ]
+        },
+        {
+            "en": "Stinger",
+            "fr": "Scorpion Metal Head",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "flitter",
+                "metalhead-flitter"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Stinger",
+            "levels": [
+                "Haven City",
+                "Metal Head city",
+                "Great Volcano"
+            ],
+            "spawn": {
+                "type": "flitter"
+            }
+        },
+        {
+            "en": "Tentacle",
+            "fr": "Tentacule",
+            "fr_source": "game text",
+            "kind": "enemy",
+            "types": [
+                "tentacle"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Tentacle",
+            "levels": [
+                "Spargus",
+                "Wasteland"
+            ]
+        },
+        {
+            "en": "Terraformer",
+            "fr": "Terraformeur",
+            "fr_source": "translated",
+            "kind": "boss",
+            "types": [
+                "terraformer"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Terraformer",
+            "levels": [
+                "Dark Maker ship",
+                "Wasteland"
+            ]
+        },
+        {
+            "en": "Trooper",
+            "fr": "Soldat Créateur Noir",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "dp-bipedal"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Trooper",
+            "levels": [
+                "Dark Maker ship",
+                "Metal Head tower",
+                "Main Town",
+                "KG war factory",
+                "Monk Temple",
+                "Spargus",
+                "South Haven Forest"
+            ]
+        },
+        {
+            "en": "Walker",
+            "fr": "Robot marcheur Créateur Noir",
+            "fr_source": "game text",
+            "kind": "enemy",
+            "types": [
+                "maker"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Walker",
+            "levels": [
+                "Spargus"
+            ]
+        },
+        {
+            "en": "Wasp",
+            "fr": "Guêpe Metal Head",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "mh-wasp"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Wasp",
+            "levels": [
+                "Haven City",
+                "Haven sewers"
+            ]
+        },
+        {
+            "en": "Widowmaker",
+            "fr": "Faiseuse de veuves",
+            "fr_source": "translated",
+            "kind": "enemy",
+            "types": [
+                "tomb-baby-spider"
+            ],
+            "wiki": "https://jakanddaxter.fandom.com/wiki/Widowmaker",
+            "levels": [
+                "Monk Temple"
+            ]
+        }
+    ]
+}

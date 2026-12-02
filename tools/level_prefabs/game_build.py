@@ -1,4 +1,4 @@
-"""Builds the game's prefabs (Jak 3 and Jak II) in Blender and exports them to the editor's library:
+"""Builds the game's prefabs (Jak 3, Jak II and Jak 1) in Blender and exports them to the editor's library:
 
     python game_build.py [id,id | all] [--no-export] [--shots] [--missing] [--workers N]
 

@@ -18,10 +18,9 @@ a canal bridge between them):
   The game's prefabs go by the names list_prefabs gives them (`Canal bridge`), the custom ones by
   theirs (`prefab-j3-ctyind-block-red`), the user's by their file's (`ctyinda-floor-16m`).
 - `walls`: the cells whose characters are in `on` get a wall on every side facing an empty cell,
-  the sides of a row or a column joined into one wall: `build_structure` of `level` (it grows
-  with its length, rule 4 of docs/mcp.md), its front towards the cell, `inset` meters out of the
-  cell's edge. Blender has no structures: there `prefab` stands in for it, one copy every `module`
-  meters.
+  the sides of a row or a column joined into one wall of copies of `prefab`, one every `module`
+  meters (the editor only places: walls are prefabs, made in Blender), its front towards the cell,
+  `inset` meters out of the cell's edge.
 
 Usage (from the repository root):
 
@@ -116,15 +115,25 @@ def walls(layout):
   return out
 
 
+def wall_copies(layout):
+  """The walls as copies of their prefab: [(name, position, yaw_deg)]"""
+  spec = layout.get('walls') or {}
+  out = []
+  for middle, length, yaw, (ax, az) in walls(layout):
+    if 'prefab' not in spec:
+      continue
+    n = max(1, round(length / spec.get('module', layout['cell'])))
+    for i in range(n):
+      t = (i + 0.5) / n * length - length / 2
+      out.append((spec['prefab'], [middle[0] + ax * t, middle[1], middle[2] + az * t], yaw))
+  return out
+
+
 def calls(layout):
   """The MCP calls that build the layout: [{"tool", "args"}]."""
-  out = [{'tool': 'place_many', 'args': {'items': placements(layout)}}]
-  spec = layout.get('walls') or {}
-  for middle, length, yaw, _ in walls(layout):
-    out.append({'tool': 'build_structure',
-                'args': {'kind': 'wall', 'level': spec['level'], 'position': middle,
-                         'size': [length, 0, 0], 'yaw_deg': yaw}})
-  return out
+  items = placements(layout) + [{'kind': 'prefab', 'name': n, 'position': p, 'yaw_deg': y}
+                                for n, p, y in wall_copies(layout)]
+  return [{'tool': 'place_many', 'args': {'items': items}}]
 
 
 class Editor:
@@ -245,15 +254,9 @@ def blender_script(layout, library):
       todo.append((it['name'], it['position'], it.get('yaw_deg', 0.0)))
     else:
       skipped.append(it.get('kind'))
-  spec = layout.get('walls') or {}
-  for middle, length, yaw, (ax, az) in walls(layout):
-    if 'prefab' not in spec:
-      skipped.append('wall')
-      continue
-    n = max(1, round(length / spec.get('module', layout['cell'])))
-    for i in range(n):
-      t = (i + 0.5) / n * length - length / 2
-      todo.append((spec['prefab'], [middle[0] + ax * t, middle[1], middle[2] + az * t], yaw))
+  if walls(layout) and 'prefab' not in (layout.get('walls') or {}):
+    skipped.append('wall')
+  todo += wall_copies(layout)
   paths = {name: prefab_path(library, name).replace('\\', '/') for name, _, _ in todo}
   return f'''# made by tools/ai_level_builder.py; skipped (no Blender equivalent): {sorted(set(skipped))}
 import bpy, math
@@ -285,7 +288,10 @@ print("JLE_LAYOUT", len(TODO), "instances of", len(assets), "assets,",
 def selftest():
   c = calls(DEMO)
   items = c[0]['args']['items']
-  assert [i['name'] for i in items].count('ctyinda-floor-16m') == 8 and len(items) == 9
+  copies = wall_copies(DEMO)
+  assert len(c) == 1 and items[9:] == [{'kind': 'prefab', 'name': n, 'position': p, 'yaw_deg': y} for n, p, y in copies]
+  items = items[:9]
+  assert [i['name'] for i in items].count('ctyinda-floor-16m') == 8
   assert items[0]['position'] == [0, 0, 0] and items[-1]['position'] == [64, 0, 16]
   assert items[6]['position'] == [32 - 1.65, -0.78, 16]  # the bridge, by its offset
   w = walls(DEMO)
@@ -293,7 +299,7 @@ def selftest():
   assert lengths == [16, 16, 32, 32, 32, 32, 32, 32], lengths  # the gap's sides are one cell long
   north = [x for x in w if x[2] == 0.0]
   assert all(abs(x[0][2] - (-8.6)) < 1e-9 for x in north), north  # out of the edge by the inset
-  assert len(c) == 1 + 8 and all(x['args']['size'][1:] == [0, 0] for x in c[1:])
+  assert len(copies) == sum(max(1, round(x[1] / 18)) for x in w)  # one copy every module
   print('selftest ok')
 
 

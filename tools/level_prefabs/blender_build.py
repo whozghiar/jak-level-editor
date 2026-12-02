@@ -4,14 +4,16 @@
 #   level's meshes placed by the recipe's matrices (game axes turned to Blender's), exported to
 #   library/prefabricated/custom/prefab-<zone>-<name>.glb (its zone that of the set: ZONES; a
 #   recipe can name itself: prefab-jak2-main-town-...);
-# - GAME_PREFABS (entries of game_prefabs.json): each prefab is the level's own nodes where the level
-#   has them, made solid (blender_fill.py), exported to library/prefabricated/game/<game>/<level>/<id>.glb.
+# - GAME_PREFABS (entries of game_prefabs.json: Jak 3's, Jak II's, Jak 1's): each prefab is the
+#   level's own nodes where the level has them, made solid (blender_fill.py), exported to
+#   library/prefabricated/game/<game>/<level>/<id>.glb.
 #
 # The level is imported whole into a scene of its own (lvl-<game>-<level>, once per Blender session;
-# DROP_LEVELS removes them), its meshes copied, their vertex colors neutralized, Jak II's materials
-# renamed; the add-on (kit_prefab) makes the collision (a box per piece) and exports. Each file says
-# what it is in its asset extras (jle_prefab: kind, name, game, level, type or zone, description), which
-# the editor's Prefabs panel reads. Prints JLE_REPORT {name: size, triangles, pieces, collision}.
+# DROP_LEVELS removes them), its meshes copied, their vertex colors neutralized, Jak II's and Jak 1's
+# materials renamed (jak2-<name>, jak1-<name>); the add-on (kit_prefab) makes the collision (a box per
+# piece) and exports. Each file says what it is in its asset extras (jle_prefab: kind, name, game,
+# level, type or zone, description), which the editor's Prefabs panel reads. Prints JLE_REPORT {name:
+# size, triangles, pieces, collision}.
 import bpy, bmesh, json, math, os, re, struct, sys, importlib.util
 import numpy as np
 from mathutils import Vector, Matrix
@@ -153,18 +155,23 @@ def paint(me, level):
     a.data.foreach_set("color", c.ravel())
 
 
-def jak2_material(m):
-    """Jak II's texture as the editor names it (jak2-<name>), not mistaken for Jak 3's of that name"""
+OTHER_GAMES = ("jak1", "jak2")      # their textures renamed apart from Jak 3's of the same names
+
+
+def game_material(m, game):
+    """Jak II's (Jak 1's) texture as the editor names it (jak2-<name>, jak1-<name>), not mistaken for
+    Jak 3's of that name"""
+    p = game + "-"
     base = re.sub(r"\.\d{3}$", "", m.name)
-    if base.startswith("jak2-"):
+    if base.startswith(p):
         return m
-    name = "jak2-" + base
+    name = p + base
     if name in bpy.data.materials:
         return bpy.data.materials[name]
     m2 = m.copy(); m2.name = name
     for n in m2.node_tree.nodes:
-        if n.type == "TEX_IMAGE" and n.image and not n.image.name.startswith("jak2-"):
-            iname = "jak2-" + re.sub(r"\.\d{3}$", "", n.image.name)
+        if n.type == "TEX_IMAGE" and n.image and not n.image.name.startswith(p):
+            iname = p + re.sub(r"\.\d{3}$", "", n.image.name)
             im = bpy.data.images.get(iname)
             if im is None:
                 im = n.image.copy(); im.name = iname
@@ -214,10 +221,10 @@ def mesh(piece, game, level, center=None, light=None, crop=None, reuv=None):
         lit(me, light, bool(SELF_LIT.search(piece)))
     elif not SELF_LIT.search(piece):
         neutral(me, 0.26 if re.search(r"crater|rubble|rock|stone-chunk|debris", piece) else 0.36)
-    if game == "jak2":
+    if game in OTHER_GAMES:
         for i, m in enumerate(me.materials):
             if m:
-                me.materials[i] = jak2_material(m)
+                me.materials[i] = game_material(m, game)
     MESHES[key] = me
     return me
 
@@ -234,7 +241,7 @@ def level_material(game, level, tex):
                     break
         if found is None:
             raise KeyError(f"{tex}: no material of {game}/{level}")
-        MESHES[key] = jak2_material(found) if game == "jak2" else found
+        MESHES[key] = game_material(found, game) if game in OTHER_GAMES else found
     return MESHES[key]
 
 
@@ -263,8 +270,8 @@ def modeled(name, verts, faces, tex, game, level, uvs=None):
             uv.data[li].uv = uvs[p.index][list(faces[p.index]).index(vi)] if uvs else (co[a] / m, co[b] / m)
     me.materials.append(level_material(game, level, tex))
     ob = bpy.data.objects.new(name, me)
-    if game == "jak2":
-        ob["og_import"] = {"game": "jak2", "level": level}
+    if game in OTHER_GAMES:
+        ob["og_import"] = {"game": game, "level": level}
     return ob
 
 
@@ -440,17 +447,17 @@ elif "GAME_PREFABS" in globals():
                 me.name = f"pf-{game}-{n}"
                 if not SELF_LIT.search(n):
                     neutral(me, 0.26 if re.search(r"crater|rubble|rock|stone-chunk|debris", n) else 0.36)
-                if game == "jak2":
+                if game in OTHER_GAMES:
                     for i, m in enumerate(me.materials):
                         if m:
-                            me.materials[i] = jak2_material(m)
+                            me.materials[i] = game_material(m, game)
                 MESHES[key] = me
             ob = bpy.data.objects.new(n, MESHES[key])
             ob.matrix_world = src.matrix_world.copy()
             piece = re.sub(r"(\.mb)?(-\d+)?$", "", n)
             ob["jsc_role"] = _pat.role_of(piece)
-            if game == "jak2":
-                ob["og_import"] = {"game": "jak2", "level": level}
+            if game in OTHER_GAMES:
+                ob["og_import"] = {"game": game, "level": level}
             col.objects.link(ob)
             objs.append(ob)
         if not objs:
@@ -465,7 +472,7 @@ elif "GAME_PREFABS" in globals():
         lo, hi = bbox(objs)
         r.update({"size": [round(hi[i] - lo[i], 1) for i in range(3)], "tris": tris(objs)})
         if EXPORT:
-            g = "j3" if gp["game"] == "jak3" else "j2"
+            g = "j" + gp["game"][-1]          # j1, j2, j3
             meta = {"kind": "game", "name": gp["name"], "game": gp["game"], "level": gp["level"], "type": gp["type"],
                     "description": gp["description"]}
             r["collision"] = export(objs, f"{g}-{gp['level']}-{gp['id']}", f"game/{gp['game']}/{gp['level']}/{gp['id']}", meta)
@@ -517,8 +524,8 @@ else:
             ob["jsc_role"] = _pat.role_of(piece)          # the add-on's collision and texture roles
             if piece in recipes[name].get("modules", []) or re.search(r"facade-(bottom|mid|cap|side)", piece):
                 ob["jsc_out"] = "+z"                      # a facade module: its front is its outside
-            if game == "jak2":
-                ob["og_import"] = {"game": "jak2", "level": level}
+            if game in OTHER_GAMES:
+                ob["og_import"] = {"game": game, "level": level}
             for d in recipes[name].get("drawn_only", []):   # a name, or [name, x, y, z]: that copy only
                 if d == piece or (isinstance(d, list) and d[0] == piece
                                   and max(abs(m[i][3] - d[1 + i]) for i in range(3)) < 0.5):
