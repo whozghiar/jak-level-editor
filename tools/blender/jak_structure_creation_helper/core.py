@@ -7,13 +7,11 @@ import bpy
 import bmesh
 from mathutils import Matrix, Vector
 
+from . import games as profiles
+
 
 CUT = 0.149          # the game's alpha reference (on the doubled alpha)
-SURFACES = ("stone", "wood", "metal")
-STONE_RX = ("stone", "rock", "brick", "cobl", "marble", "sandstone", "rubble", "slumbase", "slumwall", "plaster",
-            "stucco", "ditch", "ground", "pavmnt", "cliff", "lightwall", "wall-plain", "tomb", "temple")
-METAL_RX = ("metal", "pipe", "tube", "steel", "iron", "rust", "rivet", "bracket", "siding", "awning", "can", "plate",
-            "side-support", "furnace", "barrel-metal", "grate")
+FLAGS = ("noedge", "nocamera", "noentity", "nolineofsight")   # og_decor's collision flags
 _INDEX = {}
 
 
@@ -110,7 +108,8 @@ def load_index(library, force=False):
 
 
 def games(index):
-    return {g: t for g, t in index.items() if not g.startswith("_")}
+    """{game: textures} of the index: the add-on's game only, every game from the source folder"""
+    return {g: t for g, t in index.items() if not g.startswith("_") and (not profiles.ACTIVE or g == profiles.GAME)}
 
 
 def levels_of(index, game=None):
@@ -273,7 +272,7 @@ def image_file(library, index, game, name):
 
 def game_image(library, index, game, name):
     """the game's image, its alpha doubled (the PS2's 128 is opaque; the editor halves a model's
-    own alpha), packed; named as the editor names the textures of Jak II (jak2-<name>)"""
+    own alpha), packed; named as the editor names the game's textures (jak1-<name>, jak2-<name>, Jak 3's as they are)"""
     for im in bpy.data.images:
         if im.get("jle_tex") == name and im.get("jle_game") == game:
             return im
@@ -283,7 +282,7 @@ def game_image(library, index, game, name):
     src.pixels.foreach_get(px)
     for i in range(3, len(px), 4):
         px[i] = min(1.0, px[i] * 2.0)
-    img = bpy.data.images.new(("jak2-" if game == "jak2" else "") + name, w, h, alpha=True)
+    img = bpy.data.images.new(profiles.PROFILES[game].IMAGE_PREFIX + name, w, h, alpha=True)
     img.pixels.foreach_set(px)
     img.pack()
     img["jle_tex"], img["jle_game"] = name, game
@@ -319,7 +318,7 @@ def game_material(library, index, game, name, decal=False):
     # laid as the game lays it on its buildings: so many meters a repeat, or once on a face, upright
     # or on its side; else the scale the index measured over the whole level
     rule = texture_rule(library, game, name)
-    m["jle_mpr"] = float(rule.get("mpr") or e.get("mpr") or 4.0)
+    m["jle_mpr"] = float(rule.get("mpr") or e.get("mpr") or profiles.repeat(game))
     m["jle_fit"] = bool(rule.get("fit"))
     m["jle_side"] = bool(rule.get("side"))
     return m
@@ -345,80 +344,178 @@ def clear_material():
     return m
 
 
-def surface_of(name):
-    t = (name or "").lower()
-    if any(k in t for k in METAL_RX):
-        return "metal"
-    if any(k in t for k in STONE_RX):
-        return "stone"
-    return "wood"
+def surface_of(name, game=None):
+    """the surface a texture's name says, by the game's words (games/<game>.py)"""
+    return profiles.surface_of(name, game)
 
 
 # ---------------------------------------------------------------- UV at the game's scale
-def box_uv(bm, faces, mpr, scale=(1, 1, 1), rot90=False, offset=(0.0, 0.0)):
-    """box projection: each face by its main axis, one repeat every `mpr` meters"""
-    uv = bm.loops.layers.uv.verify()
+# Cube project, Fit faces and Randomize UV after Theory-box's Jak 1 Level Builder Tool (uv_tools.py),
+# in world space: the parts of a wall line up, and a face seen from the back is never mirrored
+def frame(n):
+    """the (u, v) world axes of a face turned to `n`: a wall's upright (v up), a floor's along X and Y"""
+    up = Vector((0, 1, 0)) if abs(n.z) > 0.7 else Vector((0, 0, 1))
+    u = up.cross(n)
+    if u.length < 1e-6:
+        u = Vector((1, 0, 0))
+    u.normalize()
+    return u, n.cross(u).normalized()
+
+
+def _world(bm, faces, mw):
+    """(the UV layer, each face's world normal) of `faces` of an object placed by `mw`"""
+    n3 = mw.to_3x3().inverted_safe().transposed()
+    return bm.loops.layers.uv.verify(), {f: (n3 @ f.normal).normalized() for f in faces}
+
+
+def _near_origin(uv, faces, key):
+    """each island (faces joined by edges, the same `key`) moved by whole repeats next to UV 0: the same
+    look, and UVs that stay small far from the scene's middle"""
+    fs, seen = set(faces), set()
     for f in faces:
-        ax = max(range(3), key=lambda i: abs(f.normal[i]))
-        a, b = [(1, 2), (0, 2), (0, 1)][ax]
-        for l in f.loops:
-            u = l.vert.co[a] * scale[a] / mpr + offset[0]
-            v = l.vert.co[b] * scale[b] / mpr + offset[1]
-            l[uv].uv = (v, u) if rot90 else (u, v)
+        if f in seen:
+            continue
+        isl, todo = [], [f]
+        seen.add(f)
+        while todo:
+            g = todo.pop()
+            isl.append(g)
+            for h in {h for e in g.edges for h in e.link_faces}:
+                if h in fs and h not in seen and key[h] == key[f]:
+                    seen.add(h)
+                    todo.append(h)
+        lo = [math.floor(min(l[uv].uv[i] for g in isl for l in g.loops) + 1e-6) for i in (0, 1)]
+        for g in isl:
+            for l in g.loops:
+                l[uv].uv = (l[uv].uv[0] - lo[0], l[uv].uv[1] - lo[1])
 
 
-def fit_uv(bm, faces, rot90=False):
-    """each face its whole image once (a door, a window, a sign: what the game lays once, not repeats)"""
-    uv = bm.loops.layers.uv.verify()
+def box_uv(bm, faces, mpr, mw=Matrix(), rot90=False):
+    """Cube project: each face along its nearest world axis, walls upright, one repeat every `mpr`
+    meters (turned a quarter with `rot90`)"""
+    uv, normal = _world(bm, faces, mw)
+    side = {}
     for f in faces:
-        ax = max(range(3), key=lambda i: abs(f.normal[i]))
-        a, b = [(1, 2), (0, 2), (0, 1)][ax]
-        us = [l.vert.co[a] for l in f.loops]
-        vs = [l.vert.co[b] for l in f.loops]
-        du, dv = (max(us) - min(us)) or 1.0, (max(vs) - min(vs)) or 1.0
+        i = max(range(3), key=lambda k: abs(normal[f][k]))
+        n = Vector((0, 0, 0))
+        n[i] = 1.0 if normal[f][i] >= 0 else -1.0
+        side[f] = i * 2 + (n[i] > 0)
+        u, v = frame(n)
         for l in f.loops:
-            u, v = (l.vert.co[a] - min(us)) / du, (l.vert.co[b] - min(vs)) / dv
-            l[uv].uv = (v, u) if rot90 else (u, v)
+            p = mw @ l.vert.co
+            a, b = p.dot(u) / mpr, p.dot(v) / mpr
+            l[uv].uv = (b, -a) if rot90 else (a, b)
+    _near_origin(uv, faces, side)
 
 
-def game_uv(obj, rot90=False):
-    """each face of `obj` mapped as the game maps its material's texture: repeated every so many
-    meters (jle_mpr), upright or on its side (jle_side), or laid once on the face (jle_fit)"""
-    me = obj.data
-    bm = bmesh.new()
-    bm.from_mesh(me)
+_SQUARE, _CORNER = ((0, 0), (1, 0), (1, 1), (0, 1)), ((0, 0), (1, 0), (0, 1))
+
+
+def fit_uv(bm, faces, mw=Matrix(), rot90=False):
+    """Fit faces: each face its whole image once (what the game lays once: a door, a window, a sign): a
+    quad's corners on the image's, its bottom edge along U, upright on a wall; a triangle's widest corner
+    on (0, 0); a face of more sides fitted by its bounds"""
+    uv, normal = _world(bm, faces, mw)
+    for f in faces:
+        u, v = frame(normal[f])
+        p = [mw @ l.vert.co for l in f.loops]
+        k = len(p)
+        if k == 4:
+            s = max(range(4), key=lambda i: (p[(i + 1) % 4] - p[i]).normalized().dot(u))
+            out = [_SQUARE[(i - s) % 4] for i in range(4)]
+        elif k == 3:
+            s = max(range(3), key=lambda i: (p[(i + 1) % 3] - p[i]).angle(p[(i + 2) % 3] - p[i], 0.0))
+            out = [_CORNER[(i - s) % 3] for i in range(3)]
+        else:
+            us, vs = [x.dot(u) for x in p], [x.dot(v) for x in p]
+            du, dv = (max(us) - min(us)) or 1.0, (max(vs) - min(vs)) or 1.0
+            out = [((a - min(us)) / du, (b - min(vs)) / dv) for a, b in zip(us, vs)]
+        for l, (a, b) in zip(f.loops, out):
+            l[uv].uv = (b, 1.0 - a) if rot90 else (a, b)
+
+
+def jitter_uv(bm, faces, dist, seed=0):
+    """Randomize UV: each UV point moved at random by up to `dist` (1: a whole repeat), the faces that
+    share it still joined: a little life in a texture the game would not lay twice the same"""
+    import random
+    rng = random.Random(seed)
+    uv = bm.loops.layers.uv.verify()
+    done = set()
+    for f in sorted(faces, key=lambda f: f.index):
+        for l in f.loops:
+            if l in done:
+                continue
+            c = l[uv].uv.copy()
+            same = [x for x in l.vert.link_loops if x not in done and (x[uv].uv - c).length < 1e-5]
+            a, r = rng.uniform(0.0, 2 * math.pi), dist * math.sqrt(rng.random())
+            for x in same:
+                x[uv].uv = (x[uv].uv[0] + r * math.cos(a), x[uv].uv[1] + r * math.sin(a))
+            done.update(same)
+
+
+def game_uv(obj, rot90=False, size=0.0, bm=None, faces=None):
+    """the faces of `obj` (all, or `faces` of the edit-mode `bm`) mapped as the game maps their
+    material's texture: laid once on the face (jle_fit), else repeated every so many meters (jle_mpr,
+    the game's usual when unknown; `size` when given), upright or on its side (jle_side)"""
+    own = bm is None
+    if own:
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
     bm.normal_update()
-    mats = list(me.materials) or [None]
+    mats = list(obj.data.materials) or [None]
     by_mat = {}
-    for f in bm.faces:
+    for f in bm.faces if faces is None else faces:
         by_mat.setdefault(min(f.material_index, len(mats) - 1), []).append(f)
-    for mi, faces in by_mat.items():
+    for mi, fs in by_mat.items():
         m = mats[mi]
         side = rot90 != bool(m and m.get("jle_side"))
-        if m and m.get("jle_fit"):
-            fit_uv(bm, faces, side)
+        if m and m.get("jle_fit") and not size:
+            fit_uv(bm, fs, obj.matrix_world, side)
         else:
-            box_uv(bm, faces, float(m.get("jle_mpr", 4.0)) if m else 4.0, scale=obj.scale, rot90=side)
-    bm.to_mesh(me)
-    bm.free()
-    me.update()
+            mpr = size or float(m.get("jle_mpr", 0.0) if m else 0.0) or profiles.repeat(m.get("jle_game") if m else None)
+            box_uv(bm, fs, mpr, obj.matrix_world, side)
+    if own:
+        bm.to_mesh(obj.data)
+        bm.free()
+        obj.data.update()
 
 
 # ---------------------------------------------------------------- collision
+def prop(obj, key, default):
+    """an object's collision setting of the add-on (Surface, Event, Mode, Flags: <prefix>_<key>)"""
+    return getattr(obj, f"{profiles.OP}_{key}", default)
+
+
 def object_surface(obj):
-    s = getattr(obj, "jsc_surface", "AUTO")
-    if s in ("STONE", "WOOD", "METAL"):
-        return s.lower()
+    s = prop(obj, "surface", "AUTO")
     if s == "NONE":
         return None
+    if s != "AUTO":
+        return s.lower()
     counts = {}
     for p in obj.data.polygons:
         m = obj.data.materials[p.material_index] if obj.data.materials else None
         if m and m.get("jle_decal"):
             continue
         name = (m.get("jle_tex") if m else None) or (m.name if m else "")
-        counts[surface_of(name)] = counts.get(surface_of(name), 0) + 1
-    return max(counts, key=counts.get) if counts else "wood"
+        k = surface_of(name, m.get("jle_game") if m else None)
+        counts[k] = counts.get(k, 0) + 1
+    return max(counts, key=counts.get) if counts else surface_of("")
+
+
+def collision_key(obj):
+    """(surface, event, mode, flags) of `obj`'s collision, None when Jak goes through it"""
+    s = object_surface(obj)
+    if not s:
+        return None
+    return (s, prop(obj, "event", "none").lower(), prop(obj, "mode", "AUTO").lower(),
+            tuple(f for f in FLAGS if f.upper() in prop(obj, "flags", set())))
+
+
+def key_label(key):
+    """stone, wood-deadly, metal-wall-noedge...: a collision model's name"""
+    s, event, mode, flags = key
+    return "-".join([s] + [event] * (event != "none") + [mode] * (mode != "auto") + list(flags))
 
 
 def is_drawn(obj):
@@ -429,7 +526,7 @@ def is_drawn(obj):
 def is_visual(obj):
     """a drawn part Jak meets (not a decal, not marked No collision, not a game's piece Jak goes
     through: a window, a vine, a stain...)"""
-    if not is_drawn(obj) or getattr(obj, "jsc_surface", "AUTO") == "NONE" or obj.get("jsc_role") in NO_COLLISION:
+    if not is_drawn(obj) or prop(obj, "surface", "AUTO") == "NONE" or obj.get("jsc_role") in NO_COLLISION:
         return False
     mats = [m for m in obj.data.materials if m]
     return not (mats and all(m.get("jle_decal") for m in mats))
@@ -505,25 +602,43 @@ def collision_shapes(obj, mode="BOX", min_size=0.25):
     return bm
 
 
+# a collision model's wire colour by its surface (Viewport Shading > Wireframe > Object); the others magenta
+SURFACE_COLORS = {"stone": (0.55, 0.7, 1.0), "wood": (1.0, 0.6, 0.15), "metal": (0.25, 0.95, 0.95),
+                  "grass": (0.45, 0.95, 0.3), "dirt": (0.8, 0.55, 0.35), "sand": (1.0, 0.9, 0.45),
+                  "ice": (0.85, 0.95, 1.0), "snow": (1.0, 1.0, 1.0)}
+
+
+def footprint(obj):
+    """where a part is, how large and how many vertices: a part whose footprint changed since its
+    collision was made is no longer the one Jak meets"""
+    pts = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+    return " ".join(f"{min(p[i] for p in pts):.2f} {max(p[i] for p in pts):.2f}" for i in range(3)) + \
+        f" {len(obj.data.vertices)}"
+
+
 def make_collision(objs, mode="BOX", collection_name="JSC Collision"):
-    """one collision object per surface (stone, wood, metal) from `objs`; returns them"""
+    """one collision object per surface (with its event, mode and flags) from `objs`; returns them"""
     col = bpy.data.collections.get(collection_name)
     if col is None:
         col = bpy.data.collections.new(collection_name)
         bpy.context.scene.collection.children.link(col)
     for o in list(col.objects):
+        me = o.data
         bpy.data.objects.remove(o, do_unlink=True)
-    groups = {s: bmesh.new() for s in SURFACES}
+        if me and not me.users:
+            bpy.data.meshes.remove(me)   # its name free again: wood, not wood.003
+    groups, parts = {}, {}
     for obj in objs:
         if not is_visual(obj):
             continue
-        s = object_surface(obj)
-        if not s:
+        key = collision_key(obj)
+        if not key:
             continue
         shape = collision_shapes(obj, mode)
         if shape is None:
             continue
-        dst = groups[s]
+        parts.setdefault(key, {})[obj.name] = footprint(obj)
+        dst = groups.setdefault(key, bmesh.new())
         vmap = {v: dst.verts.new(v.co) for v in shape.verts}
         for f in shape.faces:
             try:
@@ -532,17 +647,21 @@ def make_collision(objs, mode="BOX", collection_name="JSC Collision"):
                 pass
         shape.free()
     out = []
-    for s, bm in groups.items():
+    for key, bm in groups.items():
         if not bm.faces:
             bm.free()
             continue
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0001)
-        me = bpy.data.meshes.new(f"JSC_Collision_{s.capitalize()}")
+        me = bpy.data.meshes.new(f"JSC_Collision_{key_label(key).capitalize()}")
         bm.to_mesh(me)
         bm.free()
         me.materials.append(clear_material())
         ob = bpy.data.objects.new(me.name, me)
-        ob["jsc_collision"] = s
+        ob["jsc_collision"], ob["jsc_event"], ob["jsc_mode"], ob["jsc_flags"] = key[0], key[1], key[2], list(key[3])
+        ob["jsc_label"] = key_label(key)
+        ob["jsc_parts"] = parts[key]           # what it was made from (the prefab check)
+        # each surface its own wire colour (Viewport Shading > Wireframe > Object)
+        ob.color = (*SURFACE_COLORS.get(key[0], (1.0, 0.3, 0.8)), 1.0)
         ob.display_type = "WIRE"
         ob.hide_render = True
         col.objects.link(ob)
@@ -560,6 +679,213 @@ def density(objs):
         foot = (max(p.x for p in pts) - min(p.x for p in pts)) * (max(p.y for p in pts) - min(p.y for p in pts))
         rows.append((o.name, tris, 2.0 * tris * min(1.0, 40.0 / max(foot, 1.0))))
     return rows
+
+
+# ---------------------------------------------------------------- arrange: Set to floor, Copies along the curve
+# after Theory-box's Jak 1 Level Builder Tool (object_tools.py)
+def drop_to_floor(objs):
+    """Set to floor: each of `objs` moved straight down (or up) until its lowest point rests on the first
+    surface under its middle (another part, a piece of the game; never the collision, Jak's size nor
+    what moves with it), on the grid (Z = 0) when there is none; the objects that found none"""
+    scene, dg = bpy.context.scene, bpy.context.evaluated_depsgraph_get()
+    skip = set(objs) | {c for o in objs for c in o.children_recursive}
+    missed = []
+    for o in [o for o in objs if o.parent not in skip]:
+        group = [o] + list(o.children_recursive)
+        pts = [x.matrix_world @ Vector(c) for x in group if x.type == "MESH" for c in x.bound_box] or \
+            [o.matrix_world.translation]
+        low = min(p.z for p in pts)
+        # from 1 m above its foot: a foot sunk into the ground still finds it
+        at = Vector(((min(p.x for p in pts) + max(p.x for p in pts)) / 2,
+                     (min(p.y for p in pts) + max(p.y for p in pts)) / 2, low + 1.0))
+        z = 0.0
+        for _ in range(64):
+            hit, loc, _, _, ob, _ = scene.ray_cast(dg, at, Vector((0, 0, -1)))
+            if not hit:
+                missed.append(o)
+                break
+            if ob.original in skip or ob.get("jsc_collision") or ob.get("jsc_reference"):
+                at = loc - Vector((0, 0, 1e-3))
+                continue
+            z = loc.z
+            break
+        o.matrix_world = Matrix.Translation((0, 0, z - low)) @ o.matrix_world
+    return missed
+
+
+def curve_points(curve):
+    """(the world points along `curve` as Blender subdivides it, whether it is closed)"""
+    ev = curve.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()
+    pts = [curve.matrix_world @ v.co for v in me.vertices]   # ponytail: one spline; several would be joined
+    ev.to_mesh_clear()
+    return pts, bool(curve.data.splines) and curve.data.splines[0].use_cyclic_u
+
+
+def along(points, count=0, spacing=0.0, closed=False):
+    """[(position, direction)] along the polyline `points`: `count` evenly from end to end (around it,
+    when `closed`), or one every `spacing` meters from its start"""
+    pts = list(points) + (list(points[:1]) if closed else [])
+    if len(pts) < 2:
+        return []
+    acc = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        acc.append(acc[-1] + (b - a).length)
+    total = acc[-1]
+    if spacing:
+        ds = [i * spacing for i in range(int(total / spacing + 1e-6) + 1)]
+        ds = [d for d in ds if not closed or d < total - 1e-6]
+    else:
+        ds = [total * i / (count if closed else max(count - 1, 1)) for i in range(count)]
+    out = []
+    for d in ds:
+        i = next((k for k in range(1, len(pts)) if acc[k] >= d), len(pts) - 1)
+        seg = acc[i] - acc[i - 1]
+        out.append((pts[i - 1].lerp(pts[i], (d - acc[i - 1]) / seg if seg else 0.0), (pts[i] - pts[i - 1]).normalized()))
+    return out
+
+
+def distribute(objs, curve, count=0, spacing=0.0, align="TURN"):
+    """Copies along the curve: the group `objs` moved to the first of the points `along` gives, copies of
+    it (linked: the same meshes) at the others, each placed by the group's bottom middle, its longer side
+    along the curve (TURN: turned only, a lamp stays upright; SLOPE: up and down the slopes too, a
+    railing; NONE: as it is); the group and its copies"""
+    was = {o: o.matrix_world.copy() for o in objs}
+    pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
+    lo = Vector([min(p[i] for p in pts) for i in range(3)])
+    hi = Vector([max(p[i] for p in pts) for i in range(3)])
+    ref = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
+    base = 0.0 if hi.x - lo.x >= hi.y - lo.y else math.pi / 2
+    points, closed = curve_points(curve)
+    out = []
+    for pos, d in along(points, count, spacing, closed):
+        rot, flat = Matrix(), math.hypot(d.x, d.y)
+        if align != "NONE" and flat > 1e-6:
+            rot = Matrix.Rotation(math.atan2(d.y, d.x) - base, 4, "Z")
+            if align == "SLOPE":
+                rot = Matrix.Rotation(math.atan2(d.z, flat), 4, Vector((d.x, d.y, 0)).cross(Vector((0, 0, 1))).normalized()) @ rot
+        m, first = Matrix.Translation(pos) @ rot @ Matrix.Translation(-ref), not out
+        for o in objs:
+            c = o
+            if not first:
+                c = o.copy()
+                c.parent = None   # ponytail: a hierarchy comes out flat; copy it as one if parented parts matter
+                for col in o.users_collection:
+                    col.objects.link(c)
+            c.matrix_world = m @ was[o]
+            out.append(c)
+    return out
+
+
+# ---------------------------------------------------------------- the prefab check (after Theory-box's audit.py)
+def _image(m):
+    return next((n.image for n in (m.node_tree.nodes if m and m.node_tree else []) if n.type == "TEX_IMAGE" and n.image), None)
+
+
+def tex_name(m):
+    """the game's name of the texture a material wears ("" when it wears none)"""
+    if m.get("jle_tex"):
+        return m["jle_tex"]
+    im = _image(m)
+    return re.sub(r"^jak[12]-|\.png$", "", re.sub(r"\.\d{3}$", "", im.name)) if im else ""
+
+
+def repeat_on(obj, mi):
+    """(meters along U, along V) one repeat of its texture covers on the faces of material slot `mi` of
+    `obj`, weighted by their area; None without UV"""
+    me = obj.data
+    if not me.uv_layers:
+        return None
+    uv, mw = me.uv_layers.active.data, obj.matrix_world
+    su = sv = w = 0.0
+    for p in me.polygons:
+        if p.material_index != mi:
+            continue
+        i0, i1, i2 = p.loop_indices[:3]   # a face's first corner: its faces are flat
+        p0, p1, p2 = (mw @ me.vertices[me.loops[i].vertex_index].co for i in (i0, i1, i2))
+        (u1, v1), (u2, v2) = uv[i1].uv - uv[i0].uv, uv[i2].uv - uv[i0].uv
+        det, area = u1 * v2 - u2 * v1, (p1 - p0).cross(p2 - p0).length / 2
+        if abs(det) < 1e-12 or area < 1e-9:
+            continue
+        su += ((v2 * (p1 - p0) - v1 * (p2 - p0)) / det).length * area
+        sv += ((u1 * (p2 - p0) - u2 * (p1 - p0)) / det).length * area
+        w += area
+    return (su / w, sv / w) if w else None
+
+
+def check_prefab(parts, collision, index=None, pattern=None, zone=""):
+    """the prefab check, before the export: [(red, object's name, what, how to fix it)], red first; red
+    would break or look wrong in the game, the others work, but less well"""
+    from . import patterns
+    out = []
+
+    def say(red, o, what, fix):
+        out.append((red, o.name if o else "", what, fix))
+
+    if not parts:
+        say(True, None, "nothing to export", "show the parts, or select them")
+    made = {}
+    for c in collision:
+        made.update({k: v for k, v in (c.get("jsc_parts") or {}).items()})
+    for c, (_, _, near) in zip(collision, density(collision)):
+        if near > 460:
+            say(True, c, f"~{near:.0f} collision triangles near Jak",
+                "over 460 he may fall through: Boxes, join small parts, or No collision on decorative ones")
+    if parts and not collision:
+        say(False, None, "no collision made yet", "Export makes it with the shape set: Make the collision to see it first")
+    known = {g: t for g, t in (index or {}).items() if not g.startswith("_")}
+    tris = 0
+    for o in parts:
+        me = o.data
+        tris += sum(len(p.vertices) - 2 for p in me.polygons)
+        if o.matrix_world.determinant() < 0:
+            say(True, o, "mirrored (negative scale)", "Object > Apply > Scale, then Mesh > Normals > Recalculate Outside")
+        if is_visual(o) and max(o.dimensions) < 0.25:
+            say(False, o, "under 0.25 m: left out of the collision", "Surface: No collision, or join it to a larger part")
+        elif is_visual(o) and collision:
+            if o.name not in made:
+                say(True, o, "not in the collision: Jak goes through it", "Make the collision again")
+            elif made[o.name] != footprint(o):
+                say(True, o, "moved or changed since its collision", "Make the collision again")
+        if o.get("jsc_role"):
+            continue    # a piece of the game: its faces, textures and UVs are the game's
+        ngons = sum(len(p.vertices) > 4 for p in me.polygons)
+        if ngons:
+            say(False, o, f"{ngons} faces of over 4 sides", "Blender triangulates them at export, perhaps badly: Face > Triangulate Faces")
+        for mi in sorted({p.material_index for p in me.polygons}):
+            m = me.materials[mi] if mi < len(me.materials) else None
+            name = tex_name(m) if m else ""
+            if not name:
+                say(False, o, "a plain colour, no texture", "the editor draws it in that one colour: apply one of the game's textures")
+                continue
+            if not me.uv_layers:
+                say(True, o, f"{name}: no UV map", "its texture smeared over it: UV > Cube project")
+                continue
+            game = m.get("jle_game") or next((g for g, t in known.items() if name in t), None)
+            if known and not game:
+                say(False, o, f"{name}: not one of the game's textures",
+                    "pick one in Textures of the game: the add-on lays those at the game's scale")
+            elif game and profiles.ACTIVE and game != profiles.GAME:
+                say(False, o, f"{name}: a texture of {profiles.PROFILES[game].NAME}",
+                    f"{profiles.ACTIVE.NAME}'s levels never wear it: pick one in Textures of the game")
+            mpr = float(m.get("jle_mpr") or 0.0)
+            got = repeat_on(o, mi) if mpr and not (m.get("jle_fit") or m.get("jle_decal")) else None
+            got = max(got, key=lambda x: abs(math.log(x / mpr))) if got else None
+            if got and not 0.67 < got / mpr < 1.5:
+                say(False, o, f"{name}: a repeat every {got:.1f} m, the game's {mpr:g} m",
+                    "stretched by a scale or an edit: UV > Cube project, Texture size 0")
+    if pattern and parts:
+        pts = [o.matrix_world @ Vector(c) for o in parts for c in o.bound_box]
+        size = [max(p[i] for p in pts) - min(p[i] for p in pts) for i in range(3)]
+        note = patterns.too_dense(tris, (size[0], size[2], size[1]), pattern, zone)
+        if note:
+            say(False, None, note.split(": ")[0], note.split(": ", 1)[1])
+    # the same note on several parts: once, on the first of them
+    rows = {}
+    for red, name, what, fix in out:
+        rows.setdefault((red, what, fix), []).append(name)
+    return sorted([(red, names[0], what + (f" (+{len(names) - 1} more)" if len(names) > 1 else ""), fix)
+                   for (red, what, fix), names in rows.items()], key=lambda r: not r[0])
 
 
 # ---------------------------------------------------------------- export for the editor
@@ -602,8 +928,20 @@ def _export(objs, path):
     _cutoff(path)
 
 
-def _decor(kind, material="stone"):
-    return {"collision": {"event": "none", "kind": kind, "material": material, "mode": "auto"}}
+def _decor(kind, material="stone", event="none", mode="auto", flags=()):
+    """og_decor as the editor reads it (crates/core/src/io/decor_behaviors.rs decor_behavior_of)"""
+    c = {"event": event, "kind": kind, "material": material, "mode": mode}
+    c.update({f: True for f in flags})
+    return {"collision": c}
+
+
+def _collision_decor(o):
+    return _decor("invisible", o["jsc_collision"], o.get("jsc_event", "none"), o.get("jsc_mode", "auto"),
+                  tuple(o.get("jsc_flags", ())))
+
+
+def _label(o):
+    return o.get("jsc_label") or o["jsc_collision"]
 
 
 def export_prefab(visual, collision, name, library, replace=False, pivot=None):
@@ -627,8 +965,8 @@ def export_prefab(visual, collision, name, library, replace=False, pivot=None):
             saved[o] = {k: o.get(k) for k in ("og_kind", "og_model", "og_decor")}
             o["og_kind"] = "render"
             surf = o.get("jsc_collision")
-            o["og_model"] = f"{name}-collision-{surf}" if surf else name
-            o["og_decor"] = _decor("invisible", surf) if surf else _decor("none")
+            o["og_model"] = f"{name}-collision-{_label(o)}" if surf else name
+            o["og_decor"] = _collision_decor(o) if surf else _decor("none")
         for o in roots:
             saved[o]["matrix"] = o.matrix_world.copy()
             o.matrix_world = Matrix.Translation(-pivot) @ o.matrix_world
@@ -650,7 +988,7 @@ def export_models(visual, collision, name, folder):
     """the models of "My models": <folder>/<name>/<name>.glb and one per collision surface (place them
     at one point in the editor, give the visual one collision none and the others invisible)"""
     out = []
-    for objs, n in [(list(visual), name)] + [([c], f"{name}-collision-{c['jsc_collision']}") for c in collision]:
+    for objs, n in [(list(visual), name)] + [([c], f"{name}-collision-{_label(c)}") for c in collision]:
         d = os.path.join(folder, n)
         os.makedirs(d, exist_ok=True)
         p = os.path.join(d, f"{n}.glb")
@@ -735,11 +1073,13 @@ def piece_mesh(library, game, pattern, name):
 
 
 def zone_pattern(library, level, game=None):
-    """(game, pattern) of a level's buildings, the game asked first; (None, None) when unmeasured"""
+    """(game, pattern) of a level's buildings, the game asked first; (None, None) when unmeasured, or
+    measured from prefabs of the game no longer where they were (measure them again)"""
     pats = load_patterns(library)
-    for g in ([game] if game in ("jak2", "jak3") else []) + ["jak3", "jak2"]:
-        if level in pats.get(g, {}):
-            return g, pats[g][level]
+    for g in [profiles.GAME] if profiles.ACTIVE else ([game] if game else []) + ["jak3", "jak2", "jak1"]:
+        p = pats.get(g, {}).get(level)
+        if p and os.path.isfile(os.path.join(library, "prefabricated", "game", p["buildings"][0]["file"])):
+            return g, p
     return None, None
 
 
@@ -765,7 +1105,7 @@ def pattern_palette(pattern):
         roles = []
         if x["role"] in ("wear", "plant", "light", "sign", "wire"):
             continue
-        if x["role"] == "facade" and f["wall"] >= 0.5:
+        if x["role"] == "facade" and f["wall"] >= 0.5 and not re.search(r"pipe|tube|metal|wood|window|door", n):
             roles.append("stone" if re.search(r"stone|brick|base|bottom|rock", n) else "plaster")
         if re.search(r"wood|plank|beam|log", n) or x["role"] in ("beam", "post"):
             roles.append("wood")
@@ -835,6 +1175,88 @@ def add_building(library, game, level, building, at=(0, 0, 0), collection="JSC B
     return out
 
 
+def _selftest_tools():
+    """the UV, arrange and check tools on boxes: their numbers, not their looks"""
+    def box(name, size, at):
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation(at) @ Matrix.Diagonal((*size, 1)))
+        me = bpy.data.meshes.new(name)
+        bm.to_mesh(me)
+        bm.free()
+        ob = bpy.data.objects.new(name, me)
+        bpy.context.scene.collection.objects.link(ob)
+        return ob
+
+    before = set(bpy.data.objects)
+    try:
+        # Cube project: a wall 4 m long at 2 m a repeat spans 2 repeats, its back not mirrored, near UV 0
+        wall = box("jsc-t-wall", (4, 0.5, 3), (100, 0, 1.5))
+        bm = bmesh.new()
+        bm.from_mesh(wall.data)
+        bm.normal_update()
+        box_uv(bm, bm.faces, 2.0, wall.matrix_world)
+        uv = bm.loops.layers.uv.active
+        for f in bm.faces:
+            us = [l[uv].uv.x for l in f.loops]
+            assert min(us) >= 0 and min(us) < 1, us
+            if abs(f.normal.y) > 0.9:       # front and back: 4 m wide, U from left to right seen from the face
+                assert abs(max(us) - min(us) - 2.0) < 1e-4, us
+                left = min(f.loops, key=lambda l: l.vert.co.x * -f.normal.y)
+                assert abs(left[uv].uv.x - min(us)) < 1e-4
+        # Fit faces: each quad its corners on the image's
+        fit_uv(bm, bm.faces, wall.matrix_world)
+        for f in bm.faces:
+            assert sorted((round(l[uv].uv.x), round(l[uv].uv.y)) for l in f.loops) == [(0, 0), (0, 1), (1, 0), (1, 1)]
+        bm.free()
+        # along: 10 m straight, 3 from end to end, every 4 m, a closed square's corners
+        line = [Vector((0, 0, 0)), Vector((10, 0, 0))]
+        assert [round(p.x, 3) for p, _ in along(line, 3)] == [0, 5, 10]
+        assert [round(p.x, 3) for p, _ in along(line, spacing=4.0)] == [0, 4, 8]
+        sq = [Vector(v) for v in ((0, 0, 0), (2, 0, 0), (2, 2, 0), (0, 2, 0))]
+        assert [tuple(round(c) for c in p[:2]) for p, _ in along(sq, 4, closed=True)] == [(0, 0), (2, 0), (2, 2), (0, 2)]
+        # Copies along the curve: a post along a curve up the Y axis, turned only
+        cu = bpy.data.curves.new("jsc-t-curve", "CURVE")
+        sp = cu.splines.new("POLY")
+        sp.points.add(1)
+        sp.points[0].co, sp.points[1].co = (0, 0, 0, 1), (0, 8, 0, 1)
+        curve = bpy.data.objects.new("jsc-t-curve", cu)
+        bpy.context.scene.collection.objects.link(curve)
+        rail = box("jsc-t-rail", (2, 0.2, 1), (50, 50, 0.5))
+        bpy.context.view_layer.update()
+        copies = distribute([rail], curve, count=3)
+        bpy.context.view_layer.update()
+        mid = lambda o: sum((o.matrix_world @ Vector(b) for b in o.bound_box), Vector()) / 8
+        assert len(copies) == 3 and copies[0] is rail and [round(mid(c).y, 3) for c in copies] == [0, 4, 8]
+        assert abs(min((copies[1].matrix_world @ Vector(b)).z for b in copies[1].bound_box)) < 1e-4
+        assert abs(copies[0].dimensions.x - 2) < 1e-4 and abs(round(math.degrees(copies[0].matrix_world.to_euler().z)) % 180) == 90
+        # Set to floor: on the slab under it, else on the grid
+        slab = box("jsc-t-slab", (6, 6, 0.4), (-50, 0, 2.8))
+        post = box("jsc-t-post", (1, 1, 2), (-50, 0, 9))
+        lone = box("jsc-t-lone", (1, 1, 1), (-80, 0, 7))
+        bpy.context.view_layer.update()
+        assert drop_to_floor([post, lone]) == [lone]
+        bpy.context.view_layer.update()
+        assert abs(min((post.matrix_world @ Vector(c)).z for c in post.bound_box) - 3.0) < 1e-3
+        assert abs(min((lone.matrix_world @ Vector(c)).z for c in lone.bound_box)) < 1e-3
+        # the check: a part moved after its collision, a crumb, plain colours
+        crumb = box("jsc-t-crumb", (0.1, 0.1, 0.1), (-50, 0, 3.05))
+        col = make_collision([slab, post, crumb], "BOX", "JSC Selftest")
+        assert col and set(col[0]["jsc_parts"].keys()) == {slab.name, post.name}
+        assert not [r for r in check_prefab([slab, post], col) if r[0]]
+        post.location.x += 1
+        bpy.context.view_layer.update()
+        rows = check_prefab([slab, post, crumb], col)
+        assert rows[0][:3] == (True, post.name, "moved or changed since its collision"), rows
+        assert (False, crumb.name, "under 0.25 m: left out of the collision") in [r[:3] for r in rows], rows
+        assert any(r[2].startswith("a plain colour") and r[2].endswith("(+2 more)") for r in rows), rows
+    finally:
+        for o in set(bpy.data.objects) - before:
+            bpy.data.objects.remove(o)
+        c = bpy.data.collections.get("JSC Selftest")
+        if c:
+            bpy.data.collections.remove(c)
+
+
 def selftest():
     """blender -b --factory-startup --python-expr "import sys; sys.path.insert(0, 'tools/blender');
     from jak_structure_creation_helper import core; core.selftest()": three steps, three boxes"""
@@ -856,4 +1278,11 @@ def selftest():
     finally:
         bpy.data.objects.remove(ob)
         bpy.data.meshes.remove(me)
+    # a collision model's name and og_decor, as the editor reads them
+    assert key_label(("wood", "deadly", "wall", ("noedge",))) == "wood-deadly-wall-noedge"
+    assert key_label(("stone", "none", "auto", ())) == "stone"
+    assert _decor("invisible", "ice", "burn", "ground", ("nocamera",)) == {"collision": {
+        "event": "burn", "kind": "invisible", "material": "ice", "mode": "ground", "nocamera": True}}
+    _selftest_tools()
+    profiles.selftest()
     print("selftest ok")

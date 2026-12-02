@@ -1,8 +1,11 @@
-"""Jak Structure Creation Helper: build structures for Jak Level Editor in Blender with the game's own
-textures. The sidebar's Jak tab (N): the game's textures filtered by game, level, role, name, alpha
-and color, applied at the game's scale; a zone's palette (the texture the game gives each kind of
-part there); parts at the game's sizes; collision on every part; the export as a prefab of the
-editor's library, ready to place, or as models of "My models"."""
+"""Jak 1, Jak II and Jak 3 Object Helper (one add-on per game, tools/blender/build_addons.py): objects
+for Jak Level Editor modeled in Blender with the game's own textures. The sidebar's tab of the game (N):
+its textures filtered by level, role, name, alpha and color, applied at the game's scale; UV tools; a
+zone's palette (the texture the game gives each kind of part there); parts at the game's sizes; parts
+set on the floor or copied along a curve; collision on every part, with the game's surfaces and events;
+a check of the prefab; the export as a prefab of the editor's library, ready to place, or as models of
+"My models". From the source folder (no _game.py) it shows every game. The UV tools, Set to floor,
+Copies along the curve and the check follow Theory-box's Jak 1 Level Builder Tool."""
 import math, os, random, subprocess, sys
 
 import bpy
@@ -12,14 +15,18 @@ from bpy.props import (BoolProperty, CollectionProperty, EnumProperty, FloatProp
                        IntProperty, PointerProperty, StringProperty)
 from mathutils import Euler, Matrix, Vector
 
-from . import core, patterns
+from . import core, games, patterns
+
+OP = games.OP                   # jsc1, jsc2, jsc3 (jsc from the source folder): operators' and properties' prefix
+PFX = OP.upper()                # JSC1_PT_library...
+GAME = games.ACTIVE             # the game's profile (games/<game>.py), None from the source folder
 
 _PREVIEWS = {}
 _ENUMS = {}
 
 
 def S(context):
-    return context.scene.jsc
+    return getattr(context.scene, OP)
 
 
 def index(context):
@@ -42,8 +49,20 @@ class JSCSlot(bpy.types.PropertyGroup):
     tex: StringProperty()
 
 
+class JSCIssue(bpy.types.PropertyGroup):
+    """a line of the prefab check: red (breaks or looks wrong in the game) or grey (works, less well)"""
+    red: BoolProperty()
+    obj: StringProperty()
+    what: StringProperty()
+    fix: StringProperty()
+
+
 def _game_items(self, context):
-    items = [("ALL", "All games", "")] + [(g, {"jak2": "Jak II", "jak3": "Jak 3"}.get(g, g), "") for g in sorted(core.games(index(context)))]
+    if GAME:
+        items = [(GAME.GAME, GAME.NAME, "")]
+    else:
+        items = [("ALL", "All games", "")] + [(g, games.PROFILES[g].NAME if g in games.PROFILES else g, "")
+                                              for g in sorted(core.games(index(context)))]
     _ENUMS["game"] = items
     return items
 
@@ -143,6 +162,22 @@ class JSCSettings(bpy.types.PropertyGroup):
     plinth: BoolProperty(name="Stone base", default=True)
     steps: IntProperty(name="Steps", default=10, min=1, max=60)
     weather_deg: FloatProperty(name="Lean (°)", default=1.5, min=0, max=10)
+    uv_size: FloatProperty(name="Texture size", default=0.0, min=0.0, soft_max=32.0, unit="LENGTH",
+                           description=f"Meters one repeat covers. 0: as the game lays each texture (its own repeat, or "
+                                       f"once on a door or a sign; {(GAME or games.jak3).MPR:g} m when unknown)")
+    uv_jitter: FloatProperty(name="Max distance", default=0.05, min=0.0, soft_max=0.5,
+                             description="How far each UV point may move (1: a whole repeat)")
+    uv_seed: IntProperty(name="Seed", default=0, min=0, description="Another seed, another random result")
+    along_mode: EnumProperty(name="Copies", items=[("COUNT", "Count", "So many copies, from one end of the curve to the other"),
+                                                   ("SPACING", "Spacing", "A copy every so many meters from the curve's start")])
+    along_count: IntProperty(name="Count", default=8, min=1, max=500)
+    along_spacing: FloatProperty(name="Spacing", default=2.6, min=0.05, unit="LENGTH",
+                                 description="Meters between two copies, along the curve")
+    along_align: EnumProperty(name="Align", items=[
+        ("TURN", "Turned along it", "The copies' longer side follows the curve, upright (lamps, posts)"),
+        ("SLOPE", "Along its slopes too", "The copies also tilt up and down with the curve (railings, beams on a ramp)"),
+        ("NONE", "As they are", "The copies keep the selection's turn")])
+    issues: CollectionProperty(type=JSCIssue)
     collision_mode: EnumProperty(name="Shape", items=[("BOX", "Boxes", "a box (12 triangles) around each connected piece of a part, each step of stairs its own: light"),
                                                       ("HULL", "Hulls", "a convex hull around each part: follows sloped and round parts")])
     building: EnumProperty(name="Building", items=lambda self, context: _building_items(self, context),
@@ -168,7 +203,7 @@ class JSC_UL_textures(bpy.types.UIList):
         else:
             layout.label(text=item.name, icon="TEXTURE")
         if S(context).game == "ALL":
-            layout.label(text={"jak2": "II", "jak3": "3"}.get(item.game, item.game))
+            layout.label(text={"jak1": "1", "jak2": "II", "jak3": "3"}.get(item.game, item.game))
 
 
 def _active(context):
@@ -196,15 +231,17 @@ class JSC_OT_reload(bpy.types.Operator):
 class JSC_OT_build_index(bpy.types.Operator):
     bl_idname = "jsc.build_index"
     bl_label = "Build the index"
-    bl_description = "tools/game_textures.py --build: every texture of the extracted levels (a few minutes)"
+    bl_description = "tools/game_textures.py: every texture of the extracted levels of the three games (a few minutes)"
 
     def execute(self, context):
         s = S(context)
-        script = os.path.join(os.path.dirname(os.path.normpath(s.library)), "tools", "game_textures.py")
-        if not os.path.isfile(script):
-            self.report({"ERROR"}, f"no {script}: run tools/game_textures.py --build from the editor's repository")
+        tools = os.path.join(os.path.dirname(os.path.normpath(s.library)), "tools")
+        if not os.path.isfile(os.path.join(tools, "game_textures.py")):
+            self.report({"ERROR"}, f"no {tools}/game_textures.py: the library must be in the editor's repository")
             return {"CANCELLED"}
-        r = subprocess.run([s.python, "-I", script, "--build", "--library", s.library], capture_output=True, text=True)
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import game_textures as g; "
+                "g.build(sys.argv[2], ('jak1', 'jak2', 'jak3'))")
+        r = subprocess.run([s.python, "-I", "-c", code, tools, s.library], capture_output=True, text=True)
         if r.returncode:
             self.report({"ERROR"}, (r.stderr or r.stdout)[-300:])
             return {"CANCELLED"}
@@ -239,33 +276,48 @@ class JSC_OT_previews(bpy.types.Operator):
         return {"FINISHED"}
 
 
-def _assign(context, obj, mat, faces_only=False):
-    """`mat` on `obj`: on its selected faces in edit mode, else on all; mapped at the game's scale"""
+def _each_mesh(context, fn, objs=None):
+    """fn(obj, bm, faces) on each mesh (`objs`, else the selected parts): its selected faces in Edit Mode,
+    else all of them; how many faces"""
+    if objs is None:
+        objs = [o for o in context.selected_objects if core.is_drawn(o)] or \
+            ([context.object] if context.object and core.is_drawn(context.object) else [])
+    n = 0
+    for o in objs:
+        edit = o.mode == "EDIT"
+        if edit:
+            bm = bmesh.from_edit_mesh(o.data)
+        else:
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+        bm.normal_update()
+        faces = [f for f in bm.faces if f.select] if edit else list(bm.faces)
+        if faces:
+            fn(o, bm, faces)
+            n += len(faces)
+        if edit:
+            bmesh.update_edit_mesh(o.data)
+        else:
+            bm.to_mesh(o.data)
+            bm.free()
+            o.data.update()
+    return n
+
+
+def _assign(context, obj, mat):
+    """`mat` on `obj`: on its selected faces in Edit Mode, else on all; laid as the game lays it"""
     s = S(context)
     me = obj.data
     if mat.name not in [m.name for m in me.materials if m]:
         me.materials.append(mat)
     mi = [m.name if m else "" for m in me.materials].index(mat.name)
-    mpr = float(mat.get("jle_mpr", 4.0))
-    if obj.mode == "EDIT":
-        bm = bmesh.from_edit_mesh(me)
-        faces = [f for f in bm.faces if f.select]
+
+    def put(o, bm, faces):
         for f in faces:
             f.material_index = mi
         if s.uv_game and not mat.get("jle_decal"):
-            core.box_uv(bm, faces, mpr, scale=obj.scale, rot90=s.rot90)
-        bmesh.update_edit_mesh(me)
-    else:
-        bm = bmesh.new()
-        bm.from_mesh(me)
-        bm.normal_update()
-        for f in bm.faces:
-            f.material_index = mi
-        if s.uv_game and not mat.get("jle_decal"):
-            core.box_uv(bm, bm.faces, mpr, scale=obj.scale, rot90=s.rot90)
-        bm.to_mesh(me)
-        bm.free()
-        me.update()
+            core.game_uv(o, s.rot90, bm=bm, faces=faces)
+    _each_mesh(context, put, [obj])
 
 
 class JSC_OT_apply(bpy.types.Operator):
@@ -318,7 +370,7 @@ class JSC_OT_decal(bpy.types.Operator):
         ob = bpy.data.objects.new(me.name, me)
         cur = context.scene.cursor
         ob.matrix_world = Matrix.Translation(cur.location) @ cur.rotation_euler.to_matrix().to_4x4()
-        ob.jsc_surface = "NONE"
+        setattr(ob, f"{OP}_surface", "NONE")
         context.collection.objects.link(ob)
         for o in context.selected_objects:
             o.select_set(False)
@@ -345,7 +397,7 @@ class JSC_OT_slot_apply(bpy.types.Operator):
 
     def execute(self, context):
         it = S(context).palette[self.slot]
-        return bpy.ops.jsc.apply(game=it.game, tex=it.tex)
+        return getattr(bpy.ops, OP).apply(game=it.game, tex=it.tex)
 
 
 class JSC_OT_slot_set(bpy.types.Operator):
@@ -376,15 +428,18 @@ def _cube(bm, size, loc, taper=1.0, mat=0, rot=(0, 0, 0)):
         f.material_index = mat
 
 
+_P = GAME or games.jak3          # the parts' sizes: the game's (Jak 3's from the source folder)
 PARTS = [("WALL", "Wall", "a wall of the zone's plaster on a stone base, as long and high as set"),
          ("SLAB", "Floor slab", "a slab of the zone's floor, 0.4 m thick, Length by Width/Depth"),
-         ("POST", "Post", "a post as high as set, wider at its foot, as the slums'"),
+         ("POST", "Post", f"a post as high as set, {_P.PARTS['POST']:g} m wide at its foot"),
          ("BEAM", "Beam", "a beam as long as set"),
-         ("STAIRS", "Stairs", "steps Jak climbs: 0.6 m high, 0.95 m deep, 3 m wide"),
-         ("RAILING", "Railing", "a rail on balusters, 2 m high, as long as set"),
-         ("DOOR", "Door", "the game's door: 4.5 x 7.5 m in a thick frame"),
-         ("WINDOW", "Window", "the game's window: 3.8 x 5 m of the window texture behind an H-shaped frame"),
+         ("STAIRS", "Stairs", f"steps Jak walks up: {_P.STEP:g} m high, 0.95 m deep, 3 m wide"),
+         ("RAILING", "Railing", f"a rail on balusters, {_P.PARTS['RAILING']:g} m high, as long as set"),
+         ("DOOR", "Door", "a door in a thick frame, {:g} x {:g} m".format(*_P.PARTS["DOOR"])),
+         ("WINDOW", "Window", "the window texture behind an H-shaped frame, {:g} x {:g} m".format(*_P.PARTS["WINDOW"])),
          ("JAK", "Jak's size", "a cylinder of Jak's size to judge the scale, never exported: radius 0.7 m, 1.6 m")]
+# the outside sizes of the parts as JSC_OT_part shapes them (Haven's): scaled to the game's PARTS
+BUILT = {"DOOR": (5.7, 8.1), "WINDOW": (4.55, 5.65), "POST": 1.7, "RAILING": 2.15}
 
 
 class JSC_OT_part(bpy.types.Operator):
@@ -438,7 +493,7 @@ class JSC_OT_part(bpy.types.Operator):
             _cube(bm, (0.6, L, 0.7), (0, 0, 0.35))
         elif k == "STAIRS":
             for i in range(s.steps):
-                z = (i + 1) * 0.6
+                z = (i + 1) * _P.STEP
                 _cube(bm, (3.0, 0.95, z), (0, i * 0.95, z / 2))
         elif k == "RAILING":
             _cube(bm, (L, 0.3, 0.3), (0, 0, 2.0), mat=0)
@@ -462,6 +517,11 @@ class JSC_OT_part(bpy.types.Operator):
         elif k == "JAK":
             bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=0.7, radius2=0.7, depth=1.6,
                                   matrix=Matrix.Translation((0, 0, 0.8)))
+        if k in BUILT:
+            want, b = _P.PARTS[k], BUILT[k]
+            vec = ((want[0] / b[0], 1.0, want[1] / b[1]) if k in ("DOOR", "WINDOW") else
+                   (want / b, want / b, 1.0) if k == "POST" else (1.0, 1.0, want / b))
+            bmesh.ops.scale(bm, vec=vec, verts=bm.verts)
         me = bpy.data.meshes.new(f"jsc-{k.lower()}")
         bm.to_mesh(me)
         bm.free()
@@ -475,6 +535,10 @@ class JSC_OT_part(bpy.types.Operator):
             ob["jsc_reference"] = True
             ob.display_type = "WIRE"
             ob.hide_render = True
+            if GAME:
+                j = GAME.JUMP
+                self.report({"INFO"}, f"{GAME.NAME}: Jak jumps {j['jump']:g} m, {j['jump'] + j['double']:g} m with a double "
+                                      f"jump, grabs an edge {j['edge_grab']:g} m up")
         elif me.materials:
             core.game_uv(ob, rot90=k in ("POST",))
         for o in context.selected_objects:
@@ -484,16 +548,97 @@ class JSC_OT_part(bpy.types.Operator):
         return {"FINISHED"}
 
 
-class JSC_OT_game_uv(bpy.types.Operator):
-    bl_idname = "jsc.game_uv"
-    bl_label = "Game scale UV"
-    bl_description = "Map the selected objects again at the scale of their textures (after scaling or editing them)"
+# ---------------------------------------------------------------- UV: Cube project, Fit faces, Randomize UV
+class _UV:
     bl_options = {"REGISTER", "UNDO"}
 
+    def run(self, context, fn):
+        n = _each_mesh(context, fn)
+        if not n:
+            self.report({"WARNING"}, "select a part (or its faces, in Edit Mode)")
+            return {"CANCELLED"}
+        self.report({"INFO"}, f"{n} faces")
+        return {"FINISHED"}
+
+
+class JSC_OT_cube_project(_UV, bpy.types.Operator):
+    bl_idname = "jsc.cube_project"
+    bl_label = "Cube project"
+    bl_description = ("Each face mapped along its nearest axis, walls upright, the texture repeated every Texture size "
+                      "meters, or as the game lays it at 0: after scaling or editing a part. The selected parts, or the "
+                      "selected faces in Edit Mode")
+
     def execute(self, context):
+        s = S(context)
+        return self.run(context, lambda o, bm, faces: core.game_uv(o, s.rot90, s.uv_size, bm, faces))
+
+
+class JSC_OT_fit_faces(_UV, bpy.types.Operator):
+    bl_idname = "jsc.fit_faces"
+    bl_label = "Fit faces"
+    bl_description = ("The whole image once on each face, upright: a door, a window, a sign, a crate's side. The selected "
+                      "parts, or the selected faces in Edit Mode")
+
+    def execute(self, context):
+        rot90 = S(context).rot90
+        return self.run(context, lambda o, bm, faces: core.fit_uv(bm, faces, o.matrix_world, rot90))
+
+
+class JSC_OT_randomize_uv(_UV, bpy.types.Operator):
+    bl_idname = "jsc.randomize_uv"
+    bl_label = "Randomize UV"
+    bl_description = ("Each UV point moved a little at random, the faces still joined: planks and stones less alike. "
+                      "The selected parts, or the selected faces in Edit Mode")
+
+    def execute(self, context):
+        s = S(context)
+        return self.run(context, lambda o, bm, faces: core.jitter_uv(bm, faces, s.uv_jitter, s.uv_seed))
+
+
+# ---------------------------------------------------------------- arrange: Set to floor, Copies along the curve
+class JSC_OT_floor(bpy.types.Operator):
+    bl_idname = "jsc.floor"
+    bl_label = "Set to floor"
+    bl_description = ("The selected parts moved straight down onto the surface under them (a deck, a roof, a piece of "
+                      "the game), or onto the grid when there is none: posts on the ground, a crate on a balcony")
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        return context.mode == "OBJECT" and bool(context.selected_objects)
+
+    def execute(self, context):
+        missed = core.drop_to_floor([o for o in context.selected_objects if not o.get("jsc_collision")])
+        self.report({"INFO"}, f"{len(missed)} on the grid, nothing under them" if missed else "on the floor")
+        return {"FINISHED"}
+
+
+class JSC_OT_along_curve(bpy.types.Operator):
+    bl_idname = "jsc.along_curve"
+    bl_label = "Copies along the curve"
+    bl_description = ("The selected parts moved to the start of the active curve (select them, then the curve last) "
+                      "and copied along it: a fence, railings, lamps along a path. The copies share the parts' meshes")
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        return context.mode == "OBJECT" and context.object is not None and context.object.type == "CURVE"
+
+    def execute(self, context):
+        s = S(context)
+        parts = [o for o in context.selected_objects if core.is_drawn(o)]
+        if not parts:
+            self.report({"WARNING"}, "select the parts to copy, then the curve last")
+            return {"CANCELLED"}
+        copies = core.distribute(parts, context.object, s.along_count if s.along_mode == "COUNT" else 0,
+                                 s.along_spacing if s.along_mode == "SPACING" else 0.0, s.along_align)
         for o in context.selected_objects:
-            if o.type == "MESH" and o.data.materials:
-                core.game_uv(o, rot90=S(context).rot90)
+            o.select_set(False)
+        for o in copies:
+            o.select_set(True)
+        if copies:
+            context.view_layer.objects.active = copies[0]
+        self.report({"INFO"}, f"{len(copies) // len(parts)} along the curve")
         return {"FINISHED"}
 
 
@@ -599,10 +744,64 @@ class JSC_OT_collision(bpy.types.Operator):
     def execute(self, context):
         out = core.make_collision(_visual(context), S(context).collision_mode)
         rows = core.density(out)
-        S(context).report = "  ".join(("!" if a > 460 else "") + f"{n[14:]}: {t} triangles, ~{a:.0f} near Jak"
-                                      for n, t, a in rows)
+        S(context).report = "  ".join(("!" if a > 460 else "") + f"{o['jsc_label']}: {t} triangles, ~{a:.0f} near Jak"
+                                      for o, (_, t, a) in zip(out, rows))
         if any(a > 460 for _, _, a in rows):
             self.report({"WARNING"}, "over 460 triangles around Jak: use boxes, or join small parts")
+        _check(context)
+        return {"FINISHED"}
+
+
+def _check(context):
+    """the prefab check of what Export would write, into the panel's list; how many red lines"""
+    s = S(context)
+    _, pattern = core.zone_pattern(s.library, s.zone, s.game) if s.zone else (None, None)
+    s.issues.clear()
+    for red, obj, what, fix in core.check_prefab(_visual(context, core.is_drawn), _collision(context), index(context),
+                                                 pattern, s.zone):
+        it = s.issues.add()
+        it.red, it.obj, it.what, it.fix = red, obj, what, fix
+    return sum(it.red for it in s.issues)
+
+
+class JSC_OT_check(bpy.types.Operator):
+    bl_idname = "jsc.check"
+    bl_label = "Check the prefab"
+    bl_description = ("What Export would write, checked: red would break or look wrong in the game, grey works but less "
+                      "well. Click a line to select its part; its tooltip names the part and how to fix it")
+
+    def execute(self, context):
+        red = _check(context)
+        n = len(S(context).issues)
+        self.report({"WARNING"} if red else {"INFO"}, f"{red} red, {n - red} grey" if n else "nothing to say")
+        return {"FINISHED"}
+
+
+class JSC_OT_issue(bpy.types.Operator):
+    bl_idname = "jsc.issue"
+    bl_label = "Select it"
+    bl_options = {"REGISTER", "UNDO"}
+
+    obj: StringProperty()
+    fix: StringProperty()
+
+    @classmethod
+    def description(cls, context, properties):
+        return f"{properties.obj}: {properties.fix}" if properties.obj else properties.fix
+
+    def execute(self, context):
+        ob = context.view_layer.objects.get(self.obj)
+        if ob is None:
+            return {"CANCELLED"}
+        if context.mode != "OBJECT":
+            bpy.ops.object.mode_set(mode="OBJECT")
+        for o in context.selected_objects:
+            o.select_set(False)
+        ob.hide_set(False)
+        ob.select_set(True)
+        context.view_layer.objects.active = ob
+        if context.area and context.area.type == "VIEW_3D":
+            bpy.ops.view3d.view_selected()
         return {"FINISHED"}
 
 
@@ -626,6 +825,9 @@ class JSC_OT_export(bpy.types.Operator):
         except FileExistsError as e:
             self.report({"ERROR"}, f"{e}: exists (tick Replace)")
             return {"CANCELLED"}
+        red = _check(context)
+        if red:
+            self.report({"WARNING"}, f"exported, with {red} red lines in the check: see Collision and export")
         return {"FINISHED"}
 
 
@@ -633,25 +835,25 @@ class JSC_OT_export(bpy.types.Operator):
 class _Panel:
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-    bl_category = "Jak"
+    bl_category = GAME.NAME if GAME else "Jak"
 
 
 class JSC_PT_library(_Panel, bpy.types.Panel):
-    bl_label = "Jak Structure Creation Helper"
+    bl_label = f"{GAME.NAME} Object Helper" if GAME else "Jak Structure Creation Helper"
 
     def draw(self, context):
         s = S(context)
         col = self.layout.column()
         col.prop(s, "library")
         idx = index(context)
-        if idx:
+        if core.games(idx):
             col.label(text="  ".join(f"{g}: {len(idx[g])}" for g in core.games(idx)) + " textures", icon="CHECKMARK")
-            col.operator("jsc.reload", icon="FILE_REFRESH")
+            col.operator(f"{OP}.reload", icon="FILE_REFRESH")
         else:
-            col.label(text="No index of the game's textures here", icon="ERROR")
+            col.label(text=f"No {GAME.NAME if GAME else 'game'} textures in the index here", icon="ERROR")
             col.prop(s, "python")
-            col.operator("jsc.build_index", icon="IMPORT")
-            col.operator("jsc.reload", icon="FILE_REFRESH")
+            col.operator(f"{OP}.build_index", icon="IMPORT")
+            col.operator(f"{OP}.reload", icon="FILE_REFRESH")
 
 
 class JSC_PT_textures(_Panel, bpy.types.Panel):
@@ -662,7 +864,8 @@ class JSC_PT_textures(_Panel, bpy.types.Panel):
         s = S(context)
         lay = self.layout
         row = lay.row(align=True)
-        row.prop(s, "game", text="")
+        if not GAME:
+            row.prop(s, "game", text="")
         row.prop(s, "role", text="")
         lay.prop_search(s, "level", s, "levels", text="Level")
         lay.prop(s, "search", text="", icon="VIEWZOOM")
@@ -671,10 +874,10 @@ class JSC_PT_textures(_Panel, bpy.types.Panel):
         row.prop(s, "use_color", text="", icon="COLOR")
         if s.use_color:
             row.prop(s, "color", text="")
-        lay.template_list("JSC_UL_textures", "", s, "results", s, "active", rows=8)
+        lay.template_list(JSC_UL_textures.bl_idname, "", s, "results", s, "active", rows=8)
         row = lay.row(align=True)
         row.label(text=f"{len(s.results)} textures")
-        row.operator("jsc.previews", icon="IMAGE_DATA")
+        row.operator(f"{OP}.previews", icon="IMAGE_DATA")
         act = _active(context)
         e = core.entry(index(context), *act) if act else None
         if e:
@@ -691,8 +894,8 @@ class JSC_PT_textures(_Panel, bpy.types.Panel):
             row.prop(s, "uv_game")
             row.prop(s, "rot90")
             col = box.column(align=True)  # one button a row: their labels whole in a narrow sidebar
-            col.operator("jsc.apply", icon="MATERIAL")
-            col.operator("jsc.decal", icon="IMAGE_PLANE")
+            col.operator(f"{OP}.apply", icon="MATERIAL")
+            col.operator(f"{OP}.decal", icon="IMAGE_PLANE")
 
 
 class JSC_PT_build(_Panel, bpy.types.Panel):
@@ -711,8 +914,8 @@ class JSC_PT_build(_Panel, bpy.types.Panel):
                 row = row.row(align=True)
                 row.label(text=it.tex or "-")
                 if it.tex:
-                    row.operator("jsc.slot_apply", text="", icon="MATERIAL").slot = i
-                row.operator("jsc.slot_set", text="", icon="EYEDROPPER").slot = i
+                    row.operator(f"{OP}.slot_apply", text="", icon="MATERIAL").slot = i
+                row.operator(f"{OP}.slot_set", text="", icon="EYEDROPPER").slot = i
         col = lay.column(align=True)
         col.prop(s, "part_length")
         col.prop(s, "part_height")
@@ -722,23 +925,56 @@ class JSC_PT_build(_Panel, bpy.types.Panel):
         row.prop(s, "steps")
         grid = lay.grid_flow(columns=3, align=True)
         for key, label, _ in PARTS:
-            grid.operator("jsc.part", text=label).kind = key
-        lay.operator("jsc.game_uv", icon="UV")
-        row = lay.row(align=True)
-        row.prop(s, "weather_deg", text="")
-        row.operator("jsc.weather", icon="FORCE_TURBULENCE")
+            grid.operator(f"{OP}.part", text=label).kind = key
         # the zone's own buildings and pieces, to model next to them or from them
         box = lay.box()
         _, pattern = core.zone_pattern(s.library, s.zone, s.game) if s.zone else (None, None)
         if pattern:
             box.label(text=f"The game's pieces of {s.zone}", icon="HOME")
             box.prop(s, "building", text="")
-            box.operator("jsc.building", icon="HOME")
+            box.operator(f"{OP}.building", icon="HOME")
             box.prop(s, "piece", text="")
-            box.operator("jsc.piece", icon="ADD")
+            box.operator(f"{OP}.piece", icon="ADD")
         elif s.zone:
-            box.label(text=f"{s.zone}: its buildings are not measured", icon="INFO")
-            box.operator("jsc.patterns", icon="VIEWZOOM")
+            box.label(text=f"{s.zone}: its buildings to measure", icon="INFO")
+            box.operator(f"{OP}.patterns", icon="VIEWZOOM")
+
+
+class JSC_PT_uv(_Panel, bpy.types.Panel):
+    bl_label = "UV"
+    bl_parent_id = "JSC_PT_library"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def draw(self, context):
+        s = S(context)
+        col = self.layout.column(align=True)
+        col.prop(s, "uv_size")
+        col.prop(s, "rot90")
+        col.operator(f"{OP}.cube_project", icon="MOD_UVPROJECT")
+        col.operator(f"{OP}.fit_faces", icon="UV_FACESEL")
+        col = self.layout.column(align=True)
+        col.prop(s, "uv_jitter")
+        col.prop(s, "uv_seed")
+        col.operator(f"{OP}.randomize_uv", icon="RNDCURVE")
+
+
+class JSC_PT_arrange(_Panel, bpy.types.Panel):
+    bl_label = "Arrange"
+    bl_parent_id = "JSC_PT_library"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def draw(self, context):
+        s = S(context)
+        lay = self.layout
+        lay.operator(f"{OP}.floor", icon="TRIA_DOWN_BAR")
+        col = lay.column(align=True)
+        col.prop(s, "along_mode", expand=True)
+        col.prop(s, "along_count" if s.along_mode == "COUNT" else "along_spacing")
+        col.prop(s, "along_align", text="")
+        col.operator(f"{OP}.along_curve", icon="CURVE_PATH")
+        row = lay.row(align=True)
+        row.prop(s, "weather_deg", text="")
+        row.operator(f"{OP}.weather", icon="FORCE_TURBULENCE")
 
 
 class JSC_PT_collision(_Panel, bpy.types.Panel):
@@ -748,43 +984,92 @@ class JSC_PT_collision(_Panel, bpy.types.Panel):
     def draw(self, context):
         s = S(context)
         lay = self.layout
-        if context.object and context.object.type == "MESH":
-            lay.prop(context.object, "jsc_surface", text=f"{context.object.name}")
+        o = context.object
+        if o and o.type == "MESH":
+            box = lay.box()
+            box.label(text=o.name, icon="OBJECT_DATA")
+            box.prop(o, f"{OP}_surface")
+            if getattr(o, f"{OP}_surface") != "NONE":
+                box.prop(o, f"{OP}_event")
+                box.prop(o, f"{OP}_mode")
+                box.prop(o, f"{OP}_flags")
         col = lay.column(align=True)
         col.prop(s, "collision_mode", text="")
-        col.operator("jsc.collision", icon="MOD_PHYSICS")
+        col.operator(f"{OP}.collision", icon="MOD_PHYSICS")
         if s.report:
             for part in s.report.split("  "):
                 lay.label(text=part.lstrip("!"), icon="ERROR" if part.startswith("!") else "INFO")
+        col = lay.column(align=True)
+        col.operator(f"{OP}.check", icon="VIEWZOOM")
+        for it in s.issues:
+            row = col.row(align=True)
+            row.alert, row.active = it.red, it.red    # red, else grey
+            op = row.operator(f"{OP}.issue", text=it.what, icon="ERROR" if it.red else "INFO", emboss=False)
+            op.obj, op.fix = it.obj, it.fix
         lay.prop(s, "export_name")
         lay.prop(s, "export_target", text="")
         row = lay.row(align=True)
         row.prop(s, "replace")
-        row.operator("jsc.export", icon="EXPORT")
+        row.operator(f"{OP}.export", icon="EXPORT")
 
 
-CLASSES = (JSCTexture, JSCLevel, JSCSlot, JSCSettings, JSC_UL_textures, JSC_OT_reload, JSC_OT_build_index, JSC_OT_previews,
-           JSC_OT_apply, JSC_OT_decal, JSC_OT_slot_apply, JSC_OT_slot_set, JSC_OT_part, JSC_OT_game_uv, JSC_OT_weather,
-           JSC_OT_patterns, JSC_OT_building, JSC_OT_piece,
-           JSC_OT_collision, JSC_OT_export, JSC_PT_library, JSC_PT_textures, JSC_PT_build, JSC_PT_collision)
+def _object_props():
+    """an object's collision in the game: its surface (what Jak's steps sound like, ice slides...), what
+    touching it does, its mode, its flags; only what the level builder writes for this game"""
+    names = {"pcmetal": "Precursor metal", "crwood": "Crate wood", "stopproj": "Stops projectiles",
+             "waterbottom": "Water bottom", "deepsnow": "Deep snow", "hotcoals": "Hot coals"}
+    return {
+        "surface": EnumProperty(name="Surface", description="What Jak's steps sound like on it (ice slides, lava burns), "
+                                "and whether it collides",
+                                items=[("AUTO", "Auto (its texture)", "read from the texture's name")] +
+                                      [(m.upper(), names.get(m, m.capitalize()), "") for m in games.materials()] +
+                                      [("NONE", "No collision", "Jak goes through it")]),
+        "event": EnumProperty(name="Event", description="What touching it does to Jak",
+                              items=[(e.upper(), e.capitalize(), "") for e in games.events()]),
+        "mode": EnumProperty(name="Mode", items=[("AUTO", "Auto", "ground, walls found from their slope")] +
+                             [(m.upper(), m.capitalize(), {"wall": "Jak slides off it"}.get(m, "")) for m in games.modes()]),
+        "flags": EnumProperty(name="Flags", options={"ENUM_FLAG"}, items=[
+            ("NOEDGE", "No edge", "Jak cannot grab its edges"),
+            ("NOCAMERA", "No camera", "the camera goes through it"),
+            ("NOENTITY", "No entity", "creatures and pickups go through it"),
+            ("NOLINEOFSIGHT", "No line of sight", "it does not hide Jak from the creatures")]),
+    }
+
+
+CLASSES = (JSCTexture, JSCLevel, JSCSlot, JSCIssue, JSCSettings, JSC_UL_textures, JSC_OT_reload, JSC_OT_build_index,
+           JSC_OT_previews, JSC_OT_apply, JSC_OT_decal, JSC_OT_slot_apply, JSC_OT_slot_set, JSC_OT_part,
+           JSC_OT_cube_project, JSC_OT_fit_faces, JSC_OT_randomize_uv, JSC_OT_floor, JSC_OT_along_curve, JSC_OT_weather,
+           JSC_OT_patterns, JSC_OT_building, JSC_OT_piece, JSC_OT_collision, JSC_OT_check, JSC_OT_issue, JSC_OT_export,
+           JSC_PT_library, JSC_PT_textures, JSC_PT_uv, JSC_PT_build, JSC_PT_arrange, JSC_PT_collision)
+
+
+# each add-on its own names: Jak II's and Jak 3's installed side by side never clash
+for _c in CLASSES:
+    if issubclass(_c, bpy.types.Operator):
+        _c.bl_idname = f"{OP}.{_c.bl_idname.split('.')[1]}"
+    elif issubclass(_c, (bpy.types.Panel, bpy.types.UIList)):
+        _c.bl_idname = PFX + _c.__name__[3:]
+        if getattr(_c, "bl_parent_id", ""):
+            _c.bl_parent_id = PFX + _c.bl_parent_id[3:]
+    else:
+        _c.__name__ = PFX + _c.__name__[3:]
 
 
 def register():
     for c in CLASSES:
         bpy.utils.register_class(c)
-    bpy.types.Scene.jsc = PointerProperty(type=JSCSettings)
-    bpy.types.Object.jsc_surface = EnumProperty(
-        name="Surface", description="What Jak's steps sound like on it, and whether it collides",
-        items=[("AUTO", "Auto (its texture)", ""), ("STONE", "Stone", ""), ("WOOD", "Wood", ""), ("METAL", "Metal", ""),
-               ("NONE", "No collision", "")])
+    setattr(bpy.types.Scene, OP, PointerProperty(type=JSCSettings))
+    for key, prop in _object_props().items():
+        setattr(bpy.types.Object, f"{OP}_{key}", prop)
     _PREVIEWS["main"] = bpy.utils.previews.new()
     bpy.app.timers.register(_first_library, first_interval=0.5)
 
 
 def _first_library():
     for sc in bpy.data.scenes:
-        if hasattr(sc, "jsc") and not sc.jsc.library:
-            sc.jsc.library = core.editor_library()
+        s = getattr(sc, OP, None)
+        if s is not None and not s.library:
+            s.library = core.editor_library()
     return None
 
 
@@ -792,7 +1077,8 @@ def unregister():
     for p in _PREVIEWS.values():
         bpy.utils.previews.remove(p)
     _PREVIEWS.clear()
-    del bpy.types.Object.jsc_surface
-    del bpy.types.Scene.jsc
+    for key in _object_props():
+        delattr(bpy.types.Object, f"{OP}_{key}")
+    delattr(bpy.types.Scene, OP)
     for c in reversed(CLASSES):
         bpy.utils.unregister_class(c)

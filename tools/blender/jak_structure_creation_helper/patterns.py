@@ -31,7 +31,7 @@ ROLES = [
     ("plant", r"vine|grass|cattail|bush|tree|leaf|fern|palm|flower|plant|moss|weed|reed"),
     ("wire", r"wire|cable|clothesline|rope|chain"),
     ("window", r"window|glass|shutter|pane\b|panes|bars"),
-    ("door", r"door(?!frame)|gate|hatch"),
+    ("door", r"(?<!out)door(?!frame)|gate|hatch"),   # not outdoor: Sandover's vil1-outdoor-light
     ("frame", r"frame|trim|border|lintel|sill"),
     ("roof", r"roof|shingle|tile|thatch|eave|gutter"),
     ("awning", r"awning|canopy|tarp|cloth|banner|flag|curtain|tent|sail"),
@@ -57,8 +57,9 @@ def role_of(name):
 
 
 def piece_name(node_name):
-    """the game's piece a node is a copy of: 'city-slum-window-01.mb-12' -> 'city-slum-window-01'"""
-    return re.sub(r"(\.mb)?-\d+$", "", node_name).removesuffix(".mb")
+    """the game's piece a node is a copy of: 'city-slum-window-01.mb-12' -> 'city-slum-window-01' (Blender's
+    '.003' of a name met twice left out too, as core.piece_name does)"""
+    return re.sub(r"(\.mb)?-\d+$", "", re.sub(r"\.\d{3}$", "", node_name)).removesuffix(".mb")
 
 
 # ------------------------------------------------------------------------------------------------ glb
@@ -137,7 +138,7 @@ def measure_building(path):
             idx = accessor(j, b, p["indices"]).astype(np.int64).reshape(-1, 3) if "indices" in p else \
                 np.arange(len(pos)).reshape(-1, 3)
             uv = accessor(j, b, p["attributes"]["TEXCOORD_0"]) if "TEXCOORD_0" in p["attributes"] else None
-            tex = re.sub(r"^jak2-", "", mats[p["material"]]) if "material" in p else ""
+            tex = re.sub(r"^jak[12]-", "", mats[p["material"]]) if "material" in p else ""
             prims.append((tex, pos, uv, idx))
         meshes[mi] = prims
     # each piece's front, in its own axes: where its faces turn, weighted by their area (a facade
@@ -302,12 +303,16 @@ def game_prefabs(library, game):
         for f in sorted(files):
             if f.endswith(".glb"):
                 path = os.path.join(folder, f)
-                j, _ = read_glb(path)
+                try:
+                    j, _ = read_glb(path)
+                except (OSError, ValueError, struct.error) as e:   # being written, or broken: the others measured
+                    print("skipped", path, e)
+                    continue
                 meta = j.get("asset", {}).get("extras", {}).get("jle_prefab", {})
                 yield path, dict(meta, level=meta.get("level") or os.path.basename(folder))
 
 
-def build(library, games=("jak3", "jak2")):
+def build(library, games=("jak3", "jak2", "jak1"), out_path=None):
     out = {"_about": "the game's buildings measured by the add-on's patterns.py (the game's data: not in git)"}
     root = os.path.join(library, "prefabricated", "game")
     for game in games:
@@ -322,10 +327,10 @@ def build(library, games=("jak3", "jak2")):
                 levels[meta["level"]].append(m)
         out[game] = {lv: summarize(bs) for lv, bs in sorted(levels.items())}
         print(game, sum(len(v) for v in levels.values()), "buildings in", len(levels), "levels")
-    path = os.path.join(library, "building-patterns.json")
-    with open(path, "w", encoding="utf-8") as f:
+    out_path = out_path or os.path.join(library, "building-patterns.json")
+    with open(out_path, "w", encoding="utf-8") as f:
         json.dump(out, f, indent=1)
-    print("written", path)
+    print("written", out_path)
     return out
 
 
@@ -417,7 +422,7 @@ def summarize(buildings):
 # ------------------------------------------------------------------------------------------------ in words
 def describe(game, level, p, n_pieces=4, n_tex=8):
     s, t = p["size"]["median"], p["triangles"]
-    lines = [f"### {level} ({'Jak 3' if game == 'jak3' else 'Jak II'}, {len(p['buildings'])} buildings: "
+    lines = [f"### {level} ({ {'jak1': 'Jak 1', 'jak2': 'Jak II'}.get(game, 'Jak 3')}, {len(p['buildings'])} buildings: "
              + ", ".join(sorted({b['category'] for b in p['buildings']})) + ")", "",
              f"- Size: {s[0]:g} x {s[2]:g} m, {s[1]:g} m high (median); from {p['size']['min'][1]:g} to "
              f"{p['size']['max'][1]:g} m high.",
@@ -452,6 +457,18 @@ def markdown(patterns):
     return "\n\n".join(out) + "\n"
 
 
+def too_dense(tris, size, pattern, level):
+    """`tris` drawn over a whole `size` (x, height, z, meters) far denser than the level's buildings:
+    what to say, else None"""
+    per = tris / max(2 * (size[0] + size[2]) * size[1], 1)
+    usual, usual_per = pattern["triangles"]["median"], pattern["triangles"]["per_m2_of_facade"]
+    densest = pattern["triangles"].get("per_m2_of_facade_max", usual_per)
+    if per > max(1.5 * usual_per, 1.1 * densest):
+        return (f"{tris} triangles drawn, {per:.2f} per m2 of facade: {level}'s buildings have {usual_per} "
+                f"({usual} a building), {densest} the densest: fewer, larger faces, the details as the game's pieces")
+    return None
+
+
 def compare(path, pattern, level):
     """what a prefab made for `level` (in Blender, by an assistant) does unlike the level's buildings:
     its triangles, the textures the level's buildings never wear, those it repeats where the game lays
@@ -465,19 +482,15 @@ def compare(path, pattern, level):
     for t, x in m["textures"].items():
         if "collision" not in t:
             drawn[re.sub(r"\.\d{3}$", "", t)].update(x)
-    tris = sum(x["tris"] for x in drawn.values())
-    per = tris / max(2 * (s[0] + s[2]) * s[1], 1)
-    usual, usual_per = pattern["triangles"]["median"], pattern["triangles"]["per_m2_of_facade"]
-    densest = pattern["triangles"].get("per_m2_of_facade_max", usual_per)
-    if per > max(1.5 * usual_per, 1.1 * densest):
-        out.append(f"{tris} triangles drawn, {per:.2f} per m2 of facade: {level}'s buildings have {usual_per} "
-                   f"({usual} a building), {densest} the densest: fewer, larger faces, the details as the game's pieces")
+    note = too_dense(sum(x["tris"] for x in drawn.values()), s, pattern, level)
+    if note:
+        out.append(note)
     known = set(pattern["textures"])
-    foreign = sorted(t for t in drawn if re.sub(r"^jle-|^jak2-|-decal$", "", t) not in known)
+    foreign = sorted(t for t in drawn if re.sub(r"^jle-|^jak[12]-|-decal$", "", t) not in known)
     if foreign:
         out.append(f"textures {level}'s buildings never wear: {', '.join(foreign[:8])}")
     for t, x in drawn.items():
-        rule = pattern["textures"].get(re.sub(r"^jle-|^jak2-|-decal$", "", t))
+        rule = pattern["textures"].get(re.sub(r"^jle-|^jak[12]-|-decal$", "", t))
         if rule and (rule["fitted"] or 0) >= 0.6 and x.get("uv_w") and x.get("fitted", 0) / x["uv_w"] < 0.5:
             out.append(f"{t}: repeated, where the game lays it once on a face")
     return out
@@ -490,11 +503,15 @@ def selftest():
     assert role_of("wascity-window-glass-litwindow-01.mb") == "window"
     assert role_of("city-slum-doorframe-01.mb") == "frame"
     assert piece_name("city-slum-window-01.mb-12") == "city-slum-window-01"
+    assert piece_name("city-slum-woodbeam-small-01.mb-306.003") == "city-slum-woodbeam-small-01"
     assert slug("Slum building (two floors)") == "slum-building-two-floors"
     # a quad 2 x 2 m, its image repeated twice: one repeat every 1 m, upright, tiled
     m = np.eye(4)
     assert np.allclose(node_matrix({"translation": [1, 2, 3]})[:3, 3], [1, 2, 3])
     assert np.allclose(m, node_matrix({}))
+    # 1.0 a m2 of facade usual, 2.0 the densest: a 10 m cube (400 m2 of facade) passes under 880 triangles
+    pat = {"triangles": {"median": 400, "per_m2_of_facade": 1.0, "per_m2_of_facade_max": 2.0}}
+    assert too_dense(800, (10, 10, 10), pat, "x") is None and "per m2" in too_dense(1000, (10, 10, 10), pat, "x")
     print("selftest ok")
 
 
