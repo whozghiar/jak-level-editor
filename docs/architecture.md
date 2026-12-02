@@ -230,10 +230,9 @@ whether it is up to date.
 stroke, the engine raises the ground under them and answers with the new ground. The interface only
 shows the brush's circle.
 
-**Structures remember how they were made.** A wall built from a level's own pieces keeps a note of
-its kind, level, size and look. Make it longer with the scale gizmo and the engine plans it again,
-in one undo step; each bay's details come from its number, so the wall keeps the bays it had
-([12](#12-who-does-what); using them: the [user guide](user-guide.md#structures-that-grow-walls-floors-houses)).
+**The editor places; Blender models.** The engine makes no walls, floors or houses of its own:
+what the game lacks is modeled in Blender with the editor's add-on and placed as a prefab
+([27](#27-the-blender-add-on-and-the-editor)).
 
 **Finding what a ray meets** has to be fast. The interface asks what is under the mouse at every
 move, to light it up, and testing the ray against every triangle of a level would be far too slow.
@@ -285,7 +284,7 @@ await call("open_level", { name: "ctyinda" });
 const state = await call("get_state", {});
 ```
 
-There are about 220 calls, all listed in `crates/core/src/editor/api.rs`. Their names are checked.
+There are about 185 calls, all listed in `crates/core/src/editor/api.rs`. Their names are checked.
 `ui/lib/api.ts` lists them all, so TypeScript refuses a typo such as `call("opne_level")` before the
 program even runs, and a test of the engine checks that this list is exactly the engine's.
 
@@ -495,8 +494,9 @@ crates/
     src/history.rs, log.rs,       the undo history, the log, the translations (printf arguments),
       i18n.rs, prefs.rs, host.rs  the preferences, what the host gives (16)
     src/scene/                    the document: nodes, meshes, materials, the BVH and picking, the
-                                  ground, the terrain, topology, shapes, the story, assemblies, the
-                                  light of what is placed and its brightness (relight), Jak 1's
+                                  ground, the terrain, shapes, the story, assemblies, the
+                                  light of what is placed and its brightness (relight), the
+                                  light computed with its shadows and lamps (light_bake), Jak 1's
                                   palettes made Jak 3's (jak1_light), particles, skeletons, a
                                   level's style
     src/io/                       glTF, the library and its index, the catalog, prefabs (the
@@ -535,8 +535,7 @@ ui/                               the interface module: <LevelEditor/> and every
   render/                         the WebGL2 viewport: renderer, camera and controls, the game view,
                                   the sky, particles, the gizmo, labels, overlays (routes, nav
                                   meshes, the game's regions, coordinates), the tools (select,
-                                  place, terrain, topology, collision, build, stretch, eraser,
-                                  preview), the panels' pictures; dev/: the viewport alone on a mock
+                                  place, terrain, stretch, eraser, preview), the panels' pictures; dev/: the viewport alone on a mock
                                   engine (http://localhost:3001/ui/render/dev/ with `npx vite`)
   components/                     frame/ (menus, toolbar, story bar), panels/ (the left panel's
                                   tabs: Levels, Terrain, Prefabs, Catalog, Gameplay, Zones,
@@ -565,15 +564,9 @@ Each of its tools is a file of `crates/core/src/editor/`:
 |---|---|
 | `placement.rs` | the Place tool: what is placed (a prefab, an object of the catalog, a model, a decor part of a level, a shape), where it goes, lit like the level around it; the prefabs made of the selection |
 | `variant.rs` | a game prefab placed as a variant: its stains, vines, awnings, signs and lamps left out (one in five), moved along their wall, resized and turned a little; its roof plates and beams turned a few degrees; the whole mirrored if asked. Variant 0 is the building as the game made it |
-| `terrain_tool.rs` | the terrain brush (the Terrain tab's Ground, the MCP's `terrain`): a ground of one texture of a level's ground (`floor_texture`), laid under a square with the level's relief, raised, dug, smoothed, flattened or erased, shown see-through until the button is let go; hills generated of that ground; upright walls raised from it (`wall`, `unwall`: the MCP's); drawn by `ui/render/terrain_tool.svelte.ts` |
+| `terrain_tool.rs` | the terrain brush (the Terrain tab, the MCP's `terrain`): a ground of one texture of a level's ground (`floor_texture`), laid under a square with the level's relief, raised, dug, smoothed, flattened or erased, shown see-through until the button is let go; hills generated of that ground; upright walls raised from it (`wall`, `unwall`: the MCP's); drawn by `ui/render/terrain_tool.svelte.ts` |
 | `ground_details.rs` | the grounds the brush offers for a level (`terrain_ground`: its floor's texture and its other ground textures, each a ground of its own); the details older documents' brush strewed (`og_ground_detail`), kept on their ground when it is raised, dug or flattened, taken away with it when it is erased. The details are prefabs now (`tools/level_prefabs/recipes_details.py`) |
-| `topology_tool.rs` (with `scene/topology.rs`) | the points or the faces of one mesh, picked and moved, turned or scaled with the gizmo to fit a piece to the level. It makes no new faces: that is Blender's job ([27](#27-the-blender-add-on-and-the-editor)) |
-| `collision_tool.rs` | the levels' collision face by face, drawn by `ui/render/collision_tool.svelte.ts` from the triangles `collision_overlay` answers |
-| `structures.rs` | the structures in a level's style: its building kit read from its decor, walls, floors and houses planned from it and made again when resized, prefab sets |
-| `ramparts.rs` | ramparts: a zone's kit of custom prefabs (corner, wall, gate, tower) placed along a path of corners, made again when it grows or when a bay becomes a gate |
-| `build_tool.rs` | the Build tool (the Terrain tab's Walls and Door, a kit piece of the Prefabs tab): walls and raised walkways drawn with the mouse from a zone's kit (a press, a drag turning at right angles where the mouse turns aside, a release), a gate or a watchtower in place of a rampart's wall or corner, floor and ceiling tiles, stairs; drawn see-through by `ui/render/build_tool.svelte.ts` |
-| `stairs.rs` | stairs that grow (structure kind `stairs`): a flight of the game (`K_GAME_STAIRS`: the slums' road stairs, Spargus' stadium steps, the arena stands' stairs, the temple's steps) or a kit's stairs, repeated up its slope and side by side, a block of its stone under each flight but the first, made again with more or fewer flights when resized (each scaled by a third at most) |
-| `stretch.rs` | the stretch handles of any element in the Scale mode (R): a structure, a floor of a kit's tiles, a box made in the editor (a zone), else its box in its own frame (scaled along a side); `stretch_handles` says where they are and how far they go, `stretch` builds it again (or scales it) at the size a handle was dragged to, its other side kept; drawn and dragged by `ui/render/stretch_tool.svelte.ts` |
+| `stretch.rs` | the stretch handles of any element in the Scale mode (R): a box made in the editor (a zone, water, the death zone) made larger by 0.5 m steps, else its box in its own frame (a prefab or a group whole) scaled along a side; `stretch_handles` says where they are and how far they go, `stretch` resizes or scales it at the size a handle was dragged to, its other side kept; drawn and dragged by `ui/render/stretch_tool.svelte.ts` |
 | `regions.rs` | the game's regions of the document's levels (`level_regions`: spheres, faces, volumes, what their scripts do), one made a zone of the editor's (`region_to_zone`), the game's own then left out of the export of the level replaced (`LevelSettings::regions_replaced`); any left out or put back (`set_region_left_out`, one undo step) |
 | `eraser.rs` | the eraser: what a click takes away (`erase_target`: a group whole, a ground detail of an older document alone, never the locked ground) and the erasing, one undo step; `ui/render/eraser_tool.svelte.ts` outlines it red |
 | `arrange.rs` | arranging, repeating, the history list, the gameplay markers (start, checkpoints, creatures' spawn points, death zones), zones and water placed (their look: `water_material`), the routes of moving objects |
@@ -584,62 +577,17 @@ Each of its tools is a file of `crates/core/src/editor/`:
 The other files of `editor/` serve the panels and the document: `levels.rs` (the levels opened and
 added; Jak II's and Jak 1's made decor of Jak 3, `make_game_level`), `project.rs` and `assembly.rs` (projects,
 [21](#21-files)), `selection.rs`, `inspector.rs` (its edits, the light slider: `set_brightness`),
-`behaviors.rs` and `surfaces.rs` (the inspector's sections), `catalog.rs` (the panels' lists, the
+`behaviors.rs` and `surfaces.rs` (the inspector's sections), `roles.rs` (what a decor part is for
+by its name, `role_of`: the roles `variant.rs` varies), `catalog.rs` (the panels' lists, the
 recipes baked), `thumbs.rs` (the panels' pictures, the sounds heard), `extract.rs`, `ocean.rs`,
 `pick_calls.rs`, `state.rs`.
 
-**Structures that grow** (`structures.rs`). A structure is one group of pieces: the level's parts,
-and shapes in its textures. Its anchor keeps how it was made in its extras (`og_structure`: kind,
-level, size, look). When its size changes (its orange arrows in the view, `set_structure`, or the scale
-gizmo let go on it), the engine plans it again (`plan_wall`, `plan_floor`, `plan_house`) and
-replaces its pieces, in one undo step. The plans draw the details of each bay and cell from its
-number (`draw(seed, bay, ...)`), so a longer wall keeps the bays it had. The game's parts keep their
-level's light (`og_keep_light`). The anchor survives a prefab, so a placed structure prefab still
-grows. Its boxes are placed in segments (`box_segments`) no longer than 24 m across, 12 m high or
-six times their middle size, because the game's level builder cannot split a collision fragment
-much longer than it is thick.
-
-A **rampart** (`ramparts.rs`) is a structure of kind `rampart` made of prefabs rather than parts:
-the custom `prefab-<zone>-kit-*` files, whose metadata carry their module (`[U, T, L, H]`: the step
-between corners, the corner's width, the wall's length, the height). `plan_rampart` places a corner
-every U and a wall (or the gate) at U/2 after it, along x or round an enclosure, and swaps the
-corners listed in `towers` for the tower. Each placed root is tagged `og_rampart {piece, index}`,
-so a click on one tells the inspector which wall or corner it is. A corner prefab whose metadata
-say `"turn": "bisect"` (the port's buttresses) stands on the bisector where the path turns; a gate
-prefab's `objects` (`[type, x, y, z, yaw]`: an airlock's doors) are placed with each gate as actors
-of the catalog, their models loaded at once, in the rampart's group. The anchor also keeps its own
-matrix relative to the rampart's frame (`og_rampart.anchor`): a prefab's root carries its node's
-offset and turn, and the frame is found again from it when the rampart grows.
-
-A rampart's `path` holds the corners clicked, in its frame; without one, its `size` gives a line or
-an enclosure. A side of the path whole modules long gets corners every U; a side that ends on
-another corner (a join) has its bays a little shorter, so its walls overlap the corners rather than
-leave a gap. `bare` lists the corners that another rampart's corner stands on (no piece of their
-own). The **Build tool** (`build_tool.rs`) keeps where the button went down (`build_press`), plans
-what the cursor would build at each move (`build_hover`: the pieces' meshes and matrices, drawn
-see-through) and builds it when the button is let go (`build_release`): a new rampart, a rampart
-made longer from one of its ends (`extend_rampart`: its path turned round first when it grows from
-its start, its gates and towers renumbered), a rampart made again with a gate or a watchtower, or
-prefabs placed in one group tagged `og_build` (floors, ceilings, stairs), each with the matrix it
-was placed at (`og_build.at`): a floor's tiles know their cell, so its stretch handles add or take
-away whole rows.
-
-**Stretch handles** (`stretch.rs`). Each handle is a side of the structure's box in its frame (an
-axis, a side) or, on a rampart drawn corner by corner, one of its ends; it carries the size it
-changes, its step (0.5 m, a module, a tile, a storey) and its bounds. The view projects the mouse's
-ray onto the handle's line, snaps the size and shows the structure scaled from its other side
-(`store.setPreview`) with its box; on release, `stretch` makes it again (`set_structure`'s
-rebuilds) with its frame moved by half the growth, so the other side stays. A rampart's gates,
-watchtowers and bare corners are found again by where they stand in the world, whatever their new
-numbers.
-
-**A level's building kit** (`building_kit`) sorts the parts of its decor by role, from their names
-(`role_of`: windows, doors, pillars, pipes, beams, relief, roof plates). A kit with no part named as
-relief takes instead the level's most used flat solid pieces hung on its walls: not glowing nor
-see-through (the nav meshes' rule), and no lamp, sign, window or prop (`K_NOT_RELIEF`). A level of
-Jak II is named `jak2/<level>` (`kit_background`). `plan_wall` puts the kit's relief on each floor
-of each bay: a panel of 2.5 m or more is laid in a grid of up to 3 x 3 when it fits several times,
-so a taller wall gets more modules, not larger ones. A kit without relief gets raised panels.
+**Stretch handles** (`stretch.rs`). Each handle is a side of the element's box in its frame (an
+axis, a side); it carries the size it changes, its step (0.5 m for a box made in the editor, 5 cm
+otherwise) and its bounds. The view projects the mouse's ray onto the handle's line, snaps the size
+and shows the element scaled from its other side (`store.setPreview`) with its box; on release,
+`stretch` resizes the box (`reshape`, moved by half the growth; pulled up, its base stays) or
+scales the element about its other side, so that side stays, in one undo step.
 
 ## 13. The engine's API
 
@@ -993,8 +941,9 @@ A regular glTF binary. Each node carries its kind in its extras (`og_kind`: `ren
 | `og_prop_of` | decor | the Jak 1 type a prop of a level of Jak 1 was drawn by (`props_as_decor`) |
 | `og_zone` | zones | what a zone does while Jak is in it (`io/zones.rs`): `water`, `look`, `sound`, `music`, `voice`, `camera_distance`, `camera_height`, `task`, `loads`, `unloads`, `description` |
 | `og_spawn` | actors | a creature's spawn point: the editor draws its flag, never the creature |
-| `og_structure` | a structure's anchor | how it is made (`StructureParams`: kind `wall`, `floor`, `house`, `rampart`, `stairs`; level, size, look; a rampart's kit, gates, watchtowers and path; stairs' flight); `og_rampart` on a rampart's pieces (`{piece, index}`, the anchor's place), `og_stairs` on stairs' first flight, `og_build` on what the Build tool placed outside a rampart (`{what, kit, at}`) |
 | `og_brightness` | decor | the inspector's light slider: its palettes and colors times this against the light it gets (0.25 to 2.5), kept when it is lit again |
+| `og_tod_unlit` | decor | its lighting before the light was computed (`scene/light_bake.rs`), as `og_tod`: what each computation starts from |
+| `og_lamp` | lamps | a lamp's `color` (`rrggbb`), `radius` (m), `intensity`, `when` (`night`, `always`, `flicker`: palettes 5, 6, 7); its actor's `etype` is `light-lamp`, never exported |
 | `og_ground_detail` | decor | a detail an older document's terrain brush strewed: its terrain, its height above the ground |
 | `og_shape` | shapes | kind, size, texture repeat, steps, bend, corners, bumps |
 | `og_import` | Jak II's | the game, level and part it comes from, its checks |
@@ -1162,6 +1111,7 @@ and rules read in OpenGOAL's decompiled code, no asset.
 | `data/jak3/level_zones.json` (the zone of each level with decor of its own: the Terrain tab's zones) | `python tools/gen_level_zones.py` (from the table of the skill `skill-zone-design`, `levels-jak3.md`) |
 | `data/jak1/continues.json`, `data/jak2/continues.json` (the continue points of their levels, drawn as flags) | `python tools/game_continues.py --jak-project <jak-project>` (each game's `level-info.gc`) |
 | `data/jak2/creatures.json` | `python tools/gen_jak2_creatures.py <jak-project>/decompiler/config/jak2/all-types.gc` |
+| `data/creatures.json`'s `spawn` of Jak 1 and Jak II (the code files and art groups a level's DGO needs for each creature) | `python tools/gen_creature_spawns.py <jak-project>/goal_src` |
 | `data/jak2/texture-slots.json`, `data/jak3/texture-slots.json` | `python tools/gen_texture_slots.py <jak-project>/common/texture/texture_slots.cpp` |
 | `data/prefabs/**/*.json` (the prefabs' recipes, [21](#prefab-recipes-dataprefabsjson)) | `prefab-recipes update` |
 
@@ -1184,6 +1134,15 @@ since it reads the copy a build puts next to it ([19](#19-command-line)); the en
   of `mood-tables.gc` are mixed for the weather's `cloud` and `fog`. Then the two snapshots of the
   hour (`*mood-interp-table*`) are mixed: the 8 palettes' weights, the fog, the sky color, the
   models' lights. The level's lamps follow the city's (palette 5 at night).
+- **The light computed** (`crates/core/src/scene/light_bake.rs`, the Lighting tab): rays from each
+  vertex against one tree of the level's geometry in the world (`bvh.rs`, the first hit ends a
+  shadow ray), on every core: toward the sky (12 around the normal: the corners), toward the 4
+  directions of `*mood-direction-table*` (the shadows) and toward the lamps. A node keeps its light
+  from before (`Node::unlit`, saved as `og_tod_unlit`): palette 0 is darkened by the shadows and the
+  corners, palettes 1..4 by their direction's shadow, palettes 5..7 get the lamps added. A lamp
+  placed, moved, set or deleted lights again what is within its reach, the sun's palettes kept.
+  Jak II's export adds a mood lighting palettes 5..7 to the level's code (its `update-mood-default`
+  leaves them off); Jak 1's gets them through its night palettes (`jak1_light.rs`).
 - **The sky** (`ui/render/sky.ts`) is drawn behind the level: the mood's sky color high up and its
   fog color at the horizon; the sun and the moon moving along an arc through the day (from the
   morning's light direction, +x, to the evening's); stars at night. Procedural clouds drift,
@@ -1312,8 +1271,12 @@ A water's surface is drawn: its `look` (`K_WATER_LOOKS`) names a water texture o
 game (a .glb of the library and the image in it), the color of that place's water and how
 see-through it is; the editor copies the image with that color and alpha into the document
 (`water_material`: the game lights the level's vertex colors, not the editor's), and the export
-writes the zone's top (`water_surface`, in cells of 8 m; a round zone's own top, `water_surface_of`)
-as a mesh of the level without collision, see-through (the level's translucent tree).
+writes the zone's top (`zone_water_surface`: `water_surface`, in cells of 8 m; a round zone's own
+top, `water_surface_of`) as a mesh of the level without collision, see-through (the level's
+translucent tree); the game view draws that surface, not the box, lit as the builder lights it (its
+white vertex colors put as they are in its 8 palettes). Its texture stays still: the game
+animates the water textures of its own levels only (`TextureAnimator` draws into the slots of their
+`-dest` textures), and OpenGOAL's level builder gives a custom level's textures no slot.
 
 **Far from the origin.** The builder packs each vertex of the decor in float around a fixed offset,
 then checks that it gets it back within 7 units (4096 a meter). Beyond 4.4 km from the origin (the
@@ -1331,7 +1294,7 @@ A piece is in place when its faces are where the level as extracted (`o.original
 moved as its level's collision group was (a level moved or turned as a whole keeps the game's
 collision, which moved with it; the box of its faces, so that a piece whose origin the editor moved
 to its middle stays in place), or when nine in ten of its points are (`mostly_in_place`: a few points
-moved with the Topology tool). The game's collision near a piece taken out is cut down to 2 m
+moved by the Topology tool of earlier versions). The game's collision near a piece taken out is cut down to 2 m
 triangles (`keep_parts`; finer, the cut's edge alone filled the 461 triangles Jak gathers). The
 collision's heights (`LevelSettings::collision_heights`, the export's `collision_heights`) cut every
 collision mesh written (`clip_band`). The builder's grid of the collision (`collision_grid_bytes`: a cell every
@@ -1425,8 +1388,12 @@ code and its login slot. With Jak 3's `GameData` set aside (`export_level`'s `da
 not checked against that game's levels.
 
 Checked: Jak II's, built by its official goalc and played (F5: Jak on the ground placed in the
-editor, under the default mood's sky); Jak 1's, built by the official goalc's `build-level` (its sky
-left out: no Jak 1 disc here) and its definition compiled after Jak 1's engine, not yet played.
+editor, under the default mood's sky); Jak 1's, built by the official goalc's `build-level` and
+played (F5: Jak on the ground, creatures born, the light of the editor's hour). Jak 1's own load
+boundaries (`load-boundary-data.gc`, lines in its world that load Sandover and the jungle when the
+camera crosses them) would take a level built around the origin out from under Jak: F5 clears
+`*load-boundary-list*` before starting, and sets the game's hour to the editor's (Jak 1's clock
+starts at midnight); the export's README tells the same for a manual try.
 
 ### The try in the game (F5)
 
@@ -1584,8 +1551,8 @@ the engine ([captures](captures/README.md)).
 
 ## 27. The Blender add-on and the editor
 
-The Blender add-on Jak Structure Creation Helper (`tools/blender/jak_structure_creation_helper/`,
-[its page](blender-addon.md)) and the editor share the library and nothing else: no code, no
+The Blender add-ons, one per game, built by `tools/blender/build_addons.py` from one package
+(`tools/blender/jak_structure_creation_helper/` and its game profiles `games/`, [their page](blender-addon.md)), and the editor share the library and nothing else: no code, no
 process. One rule draws the line between them: **the editor places and arranges what the game
 has; Blender shapes what the game lacks.**
 
@@ -1593,8 +1560,8 @@ has; Blender shapes what the game lacks.**
 |---|---|
 | the extraction, the levels, their light (`og_tod`), the game's collision, actors, gameplay | the textures of the extracted levels, listed and laid as the game lays them (`core.py`, `textures-index.json`) |
 | the game's prefabs and the custom ones (built in Blender by `tools/level_prefabs/`, shipped as recipes baked from the user's levels: `io/recipes.rs`; listed from their asset extras: `io/prefabs.rs`) and their variants (`editor/variant.rs`: details left out, moved, turned; mirrored), placed at once | parts at the game's sizes, the levels' own pieces and buildings to model next to or from (`core.add_piece`, `core.add_building`) |
-| walls, floors and houses of a level's pieces that grow (`structures.rs`); ramparts, walkways, floors and stairs of a zone's kit, drawn with the mouse (`ramparts.rs`, `stairs.rs`, `build_tool.rs`) | new faces: extruding, cutting, UV mapping (Blender's own tools) |
-| fitting a piece to the level: its points moved (`topology_tool.rs`) | collision models, one per surface (`core.make_collision`) |
+| the terrain brush (`terrain_tool.rs`), the zones, water and death zone boxes and their stretch handles (`stretch.rs`) | walls, floors, stairs, houses: new faces, extruding, cutting, UV mapping (Blender's own tools) |
+| the decor's collision as a whole piece (`og_decor`: its kind, surface, effect) | collision models, one per surface (`core.make_collision`) |
 | the user's prefabs and models, placed, lit like their surroundings, exported for the game | the prefab the editor reads (`og_kind`, `og_model`, `og_decor`: `core.export_prefab`) |
 | the MCP server: `reference_image` shows a picture (`remote_tools/picture.rs`); the picture route places the level's own buildings as variants | the measures of each level's buildings (`patterns.py` → `building-patterns.json`): texture rules, piece lists, `--compare` |
 
@@ -1610,7 +1577,7 @@ recipes ([21](#prefab-recipes-dataprefabsjson)):
 
 | Step | Script | What it does |
 |---|---|---|
-| compose | `tools/level_prefabs/recipes_<set>.py` (on `engine.py`) | a set's prefabs as pieces of a level placed by matrices, arranged as the level arranges them (dressed facade modules, bays and corners, clusters lifted whole), into `.cache/level-prefabs/recipes-<set>.json`; `recipes_kits.py` the zones' kits with their module (`jle_prefab.module`: `[U, T, L, H]`, a corner's `turn`, a gate's `objects`), `recipes_details.py` the grounds' details, `recipes_stairs.py` stairs in five zones' textures |
+| compose | `tools/level_prefabs/recipes_<set>.py` (on `engine.py`) | a set's prefabs as pieces of a level placed by matrices, arranged as the level arranges them (dressed facade modules, bays and corners, clusters lifted whole), into `.cache/level-prefabs/recipes-<set>.json`; `recipes_details.py` the grounds' details, `recipes_stairs.py` stairs in five zones' textures |
 | build | `run_build.py <set> all` sends `blender_build.py` to Blender (its MCP on port 9877, or `--headless`: `blender -b`) | each level imported once, its meshes copied (`crop`: a chunk's faces in a box, `all` or `not-all` of them; `reuv`: textures repeated k times along u where the game stretches one), lit (`tod.py`: the game's palettes back on each piece), made solid (`blender_fill.py`), its collision made by the add-on, exported to `library/prefabricated/custom/` |
 | the game's | `game_build.py` (entries of `game_prefabs.json`) | the game's own assemblies, the level's nodes where the level has them, to `library/prefabricated/game/<game>/<level>/` |
 | look | `editor.py start`, `review.py <set>`, `study.py` | a private editor (its own preferences and port) photographs each prefab, or a level before its recipes are written |
@@ -1620,16 +1587,16 @@ recipes ([21](#prefab-recipes-dataprefabsjson)):
 
 | Was | Now | Why |
 |---|---|---|
-| buildings generated in Blender (`plan.py`: from facade modules; `vary_building`: variants) and sent back by the MCP tool `build_in_blender`, which ran Blender without a window | variants made by the editor when it places a game prefab (`variant`, `mirror`); custom sizes by `build_house` / `build_structure` | a round trip through Blender for pieces the editor already has: seconds per building, copies of the game's meshes in a prefab, and a Blender install needed for the picture route |
-| the topology tool extruded, subdivided, flipped and deleted faces | it moves, turns and scales points and faces | making faces is modeling: Blender does it better |
+| buildings generated in Blender (`plan.py`: from facade modules; `vary_building`: variants) and sent back by the MCP tool `build_in_blender`, which ran Blender without a window | variants made by the editor when it places a game prefab (`variant`, `mirror`) | a round trip through Blender for pieces the editor already has: seconds per building, copies of the game's meshes in a prefab, and a Blender install needed for the picture route |
+| structures the editor built of a level's pieces and grew when resized (`structures.rs`: walls, floors, houses; `ramparts.rs`, `stairs.rs`; the Build tool, `build_tool.rs`, drawing a zone's kit `prefab-<zone>-kit-*`; the MCP's `build_structure`, `build_house`, `set_structure`, `building_kit`, `create_prefab_set` and `place` kind `shape`) | modeled in Blender with the add-on, placed as prefabs; the stretch handles resize the editor's boxes and scale anything else | the editor places, Blender models: one place to model, and no second copy of the game's building rules |
+| the Topology tool (points and faces of a mesh moved) and the Collision tool (collision faces painted, deleted, moved, added) | a piece is fitted, and its collision made, in Blender; the inspector's **In the game** sets a piece's collision as a whole | making and editing faces is modeling: Blender does it better |
 | `reference_image` ranked levels by color from the add-on's measures | it shows the picture and its colors | the colors told levels apart badly, and the editor read a file only the add-on writes |
 
 ### What still overlaps
 
 | Overlap | Where | Next step |
 |---|---|---|
-| What a level's buildings are made of | the editor's `building_kit` (`structures.rs`, measured on the open level) and the add-on's `patterns.py` (the game's prefabs) | one measure: the editor reads `<library>/building-patterns.json`, which `patterns.py` writes from the game's prefabs (built in Blender by `tools/level_prefabs/game_build.py`) |
-| The roles of a piece or a texture | `structures.rs` (`K_ROLES`), `tools/game_textures.py` (`ROLES`), `patterns.py` (`ROLES`) | one table in `data/` read by both languages |
+| The roles of a piece or a texture | `roles.rs` (`K_ROLES`), `tools/game_textures.py` (`ROLES`), `patterns.py` (`ROLES`) | one table in `data/` read by both languages |
 | The prefab format | `og_decor` written by hand in `core._decor`; the editor corrects an unknown value silently (an unknown material becomes `stone`) | the editor logs what it corrected; a schema of `og_decor` in `data/` |
 | The library's folder | `core.editor_library` repeats `prefs.rs`'s folder | the editor writes the library's path where both read it |
 | The game's alpha | the add-on doubles a texture's alpha, the editor halves a model's own (the PS2's 128 is opaque) | one place: the editor's importer, with a flag the add-on sets |

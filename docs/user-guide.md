@@ -5,6 +5,7 @@ and move its pieces, place the game's objects and buildings, build your own, see
 the game lights it, and play it in the game. You do not need to have used a level editor before.
 Each idea is explained the first time it comes up, with an example, and each tool is shown in a
 picture. In the editor, **F1** opens the same lessons as step-by-step tutorials with animations.
+For a quick tour of what the editor does, with GIFs, see [The Level Editor](level-editor.md).
 
 ## Contents
 
@@ -20,7 +21,7 @@ picture. In the editor, **F1** opens the same lessons as step-by-step tutorials 
 10. [Seeing it as the game does: sky, hour, weather](#10-seeing-it-as-the-game-does-sky-hour-weather)
 11. [Levels side by side, and the story](#11-levels-side-by-side-and-the-story)
 12. [What objects do](#12-what-objects-do)
-13. [Where creatures walk: nav meshes](#13-where-creatures-walk-nav-meshes)
+13. [Nav-mesh: where creatures walk](#13-nav-mesh-where-creatures-walk)
 14. [Saving](#14-saving)
 15. [Playing it in the game: try it, export it](#15-playing-it-in-the-game-try-it-export-it)
 16. [Building with an AI assistant](#16-building-with-an-ai-assistant)
@@ -72,8 +73,8 @@ ones are new prefabs in the style of a zone. The editor makes both from your own
 **A facade** is how most of the game's buildings are made: only a front, the side the player sees,
 with nothing behind. The game never lets the player get behind it, but your level might. Put a
 facade where its back can never be seen (against a wall, at the edge of the level, back to back
-with another facade), and fly around it to check; where the player can walk all around, use solid
-[structures](#structures-that-grow-walls-floors-houses) instead.
+with another facade), and fly around it to check; where the player can walk all around, place a
+building that is whole on every side, or model one in [Blender](#9-building-in-blender).
 
 **The void** is what lies behind everything: nothing at all. A gap between two pieces shows it, and
 it looks like a bug: make pieces touch or overlap a little, and look around what you build from the
@@ -179,25 +180,23 @@ to it): *jak3: 272 of 272 levels extracted*, *jak3 story: 62 of 62 layers lent b
 ![The editor: the bar of icons and the Levels tab on the left, the level in the middle as the game draws it](captures/getting-started/window.png)
 
 - The **title bar** names the open level; an orange dot means unsaved changes.
-- The **toolbar**, under the menus, holds the gizmo (**Move (W)**, **Rotate (E)**, **Scale (R)**),
+- The **toolbar**, under the menus, holds the gizmo (**Move (W)**, **Rotate (E)**),
   the **Eraser (X)**, **Snap** and its steps, **Try (F5)**, undo and redo. **Edit** has the rest:
-  **Local**, **Topology (T)**, **Collision (C)**, **Groups...**, copy, paste, delete.
+  **Local**, **Groups...**, copy, paste, delete.
 - The **Game** menu, at the right end of the menu bar, names the game the open level is made for
   (**Game: Jak II**), and changes it ([The game of a level](#the-game-of-a-level)). The
   **Projects** menu lists your projects ([Projects](#open-a-level)).
 - The **View** menu shows or hides what the view draws: the effects, the actors and their names,
-  the gameplay elements, the zones, the ocean, the fog, the nav meshes, the collision, a grid, the
-  textures.
+  the gameplay elements, the zones, the ocean, the fog, the nav meshes, a grid, the textures.
 - The **bar of icons** on the left opens the tabs, one per step of the work: **Levels** (the map)
-  to open a level and set it up, **Terrain** (the hill) to paint a level's ground and draw its
-  walls, **Prefabs** (the package) and **Catalog** (the grid) to place things, then **Gameplay**
+  to open a level and set it up, **Terrain** (the hill) to paint a level's ground, **Prefabs** (the package) and **Catalog** (the grid) to place things, then **Gameplay**
   (Jak running), **Zones** (a scanned box) and **Nav-mesh** (footprints) to make it playable. Hover
   an icon for its name; drag a panel's edge to widen it.
 - The **inspector** (right) shows while something is selected: what it is, a few actions
   (duplicate, make a prefab, group, delete) and what matters for its kind (what an object does in
   the game, what a zone does). The rest, its exact position and its surfaces among them, is folded
-  under **More settings**. A wall, a floor or a zone is resized in the view, with its
-  [orange arrows](#resize-with-the-orange-arrows). **Light** (decor, prefabs, groups) makes the
+  under **More settings**. A zone is resized in the view, with its
+  [orange arrows](#resize-a-zone-with-the-orange-arrows). **Light** (decor, prefabs, groups) makes the
   selection darker or brighter than the level lights it, in the editor and in the game (100 as lit,
   60 for a house in a wall's shade): the whole selection, kept when it is moved.
 - The **story bar**, under the view, shows the level at a point of the story
@@ -304,7 +303,9 @@ What each game gets:
 | The decor, its lighting (the game's 8 palettes) and its collision | yes | yes |
 | Where Jak starts, the checkpoints | continue points, taken as Jak passes by | continue points: the game starts Jak there, it does not take them as he passes by |
 | Objects of the catalog, their behaviors, bouncing and launching decor | yes | left out (the decor stays) |
-| Zones (water, sounds, musics, levels loaded), nav meshes | yes | left out |
+| Creatures and the nav meshes they walk on | yes | yes, the creatures of that game (Jak II's played in the game, four of Jak and Daxter's played, the others built; a Jak 1 nav mesh keeps under 255 triangles, else the creatures on it are left out), with a level code file to copy along (`<name>-obs.gc`; Jak 1's takes over the level's mood function) |
+| Zones (water, sounds, musics, levels loaded) | yes | left out |
+| Pieces of another game (prefabs, models, decor, Blender add-ons') | yes | yes: their textures named, their collision converted and their light written the way that game reads them |
 | Replacing a level of the game, Haven's sea | yes | no: a level of its own |
 | Sky | the city's mood | Jak II: the default mood; Jak and Daxter: Sandover's sky, as the game's test-zone |
 
@@ -315,7 +316,8 @@ The export's report and its `README.md` list what was left out, each with a note
 ### Select
 
 - **Click** an element to select it. Each piece of decor is its own element: clicking a pipe
-  selects that pipe, not every copy of it.
+  selects that pipe, not every copy of it. A **prefab** you placed is selected whole: its models and
+  their collision move together. Click it again at the same place to take that one piece alone.
 - **Before you click**, the element under the cursor is outlined, and after a moment a label gives
   its name and, when it has one, its prefab or group with how many elements it has.
 - **Shift + click** or **Ctrl + click** adds an element to the selection, or takes it out.
@@ -343,21 +345,31 @@ The export's report and its `README.md` list what was left out, each with a note
 |---|---|
 | ![box](captures/selecting/box.png) | ![hold](captures/selecting/hold.png) |
 
-Example: you placed a house made of 155 pieces. Click it once and you get one window frame;
-double-click it and you have the whole house, ready to move.
+Example: you placed a house prefab made of 155 pieces. Click it once and you have the whole house,
+ready to move; click again at the same place and you get one window frame.
 
-### Move, turn, stretch
+### Move, turn
 
 The **gizmo** is the handle that appears on the selection. Its colors are the axes: **red** is X,
 **green** is up, **blue** is Z. Drag an **arrow** to move along its axis, a **small square** between
-two arrows to slide on that plane (the ground, between red and blue), a **ring** to turn around its
-axis. Scale shows the selection's orange arrows instead ([below](#resize-with-the-orange-arrows)).
+two arrows to slide on that plane (the ground, between red and blue). An **orange dot** marks the
+pivot. A zone, water or the death zone also shows orange arrows to resize it
+([below](#resize-a-zone-with-the-orange-arrows)). Objects and prefabs keep the size the game gives
+them.
 
-- **W** chooses move, **E** rotate, **R** scale. While you drag, the value shows next to the cursor;
-  **Shift** is ten times finer, **Ctrl** snaps.
+**Rotate (E)** draws its handles as an animation studio does:
+
+| Handle | Drag it to |
+|---|---|
+| The **red**, **green** and **blue** rings (their front halves) | turn around X, up or Z |
+| The **yellow ring** around them | turn it flat on the screen, around the axis you look along |
+| Inside the **grey circle** | turn the selection freely, every way, as a ball rolled under the mouse |
+
+- **W** chooses move, **E** rotate. While you drag, the value shows next to the cursor
+  (**Y 45.0 deg**, **View 30.0 deg**, **XYZ free**); **Shift** is ten times finer, **Ctrl** snaps.
 - A moved selection stays **see-through where it was**, with a line from there (red along X, blue
   along Z, green up) and the distance: **Moved x +2.50 y +0.00 z +1.50 m (2.92 m)**.
-- **Snap** (toolbar) moves by 0.5 m, turns by 15 degrees and scales by 0.1, so walls placed side by
+- **Snap** (toolbar) moves by 0.5 m and turns by 15 degrees, so walls placed side by
   side meet exactly. The arrow next to it changes the steps.
 - **Local** moves along the element's own axes: a catwalk set diagonally slides along its length.
 - **Drag the selection itself**: press on a selected element (not on the gizmo) and move the mouse.
@@ -371,40 +383,29 @@ axis. Scale shows the selection's orange arrows instead ([below](#resize-with-th
   nothing selected, in the world's. Select a house and point at its door:
   **In the frame of prefab-j3-ctyslum-house-hq**, **x +0.00 y +1.20 z +6.50 m**.
 
-| Moving a selected prefab with the mouse: see-through where it was, how far it went | A catwalk of the industrial zone stretched along its length |
-|---|---|
-| ![moving](captures/selecting/moving.png) | ![scale](captures/selecting/scale.png) |
+![Moving a selected prefab with the mouse: see-through where it was, how far it went](captures/selecting/moving.png)
 
 Example: to make a jump harder, select the platform, press **W** and drag its green arrow up by
 2 m: the player now needs a double jump to reach it.
 
-### Resize with the orange arrows
+### Resize a zone with the orange arrows
 
-**Scale (R)** shows **orange arrows** on whatever is selected, as the editor of a life simulation or
-a strategy game does: one on each end and side, one on top (its width, its depth, its height). The
-gizmo is not drawn then: one way to resize, the same for everything.
+A **zone** (the death zone, water, a zone of sound or music) selected shows **orange arrows**, as the
+editor of a life simulation or a strategy game does: one on each side, one on top (its width, its
+depth, its height), beside the gizmo. It is made larger or smaller by 0.5 m steps.
 
-- A **structure** (a wall, a floor, a house, stairs, a rampart or a walkway of a zone's kit, a floor
-  of its tiles) is built again with more or fewer of its pieces.
-- A **zone** (the death zone, water, a zone of sound or music) is made larger or smaller.
-- **Anything else** (a piece of decor, a prefab, a model) is stretched along that side.
-- **Keep the proportions** under **More settings** scales it the same in every direction.
-
-- **Drag an arrow**: the structure shows at its new size while you drag, its box dashed and its
-  size by the cursor (*Length 34.0 m*, *Floors: 2*). It goes by whole steps: 0.5 m for a wall, a
-  module for a rampart, a tile for a floor of tiles, a storey for a house.
-- **Let go**: a structure is built again with more or fewer of its pieces (more bays and pillars,
-  more tiles, another floor), never stretched; whatever it is, the **other side stays where it was**. A rampart keeps
-  its gates and watchtowers where they stood.
+- **Drag an arrow**: the zone shows at its new size while you drag, its size by the cursor
+  (*Width 12.0 m*).
+- **Let go**: the **other side stays where it was**.
 - **Esc** while dragging drops it; **Ctrl+Z** undoes it in one step. Hover an arrow to read the
   size it changes.
 
-| A wall of the slums selected: an arrow on each end and one on top | Its right arrow dragged: the wall at its new length, before it is let go |
+| A death zone selected: an arrow on each side and one on top | Its right arrow dragged: the zone at its new width, before it is let go |
 |---|---|
 | ![arrows](captures/selecting/arrows.png) | ![arrow dragged](captures/selecting/arrow-drag.png) |
 
-Example: a wall of the slums 24 m long: press **R**, drag its right arrow 10 m further and let go. It is 34 m
-long, with more bays between more pillars, and its left end has not moved.
+Example: a death zone 100 m wide under a course that got longer: select it, drag its right arrow
+50 m further and let go. It is 150 m wide, and its left side has not moved.
 
 ### Copy, delete, erase, undo
 
@@ -415,7 +416,7 @@ after it (the later steps stay, greyed, until you change something).
 
 The toolbar's **Eraser** (**X**) deletes with a click, as a life simulation's sledgehammer does:
 what the cursor points at is outlined red, its name and its number of elements by the cursor. It
-takes away what you put whole (a prefab, such as a ground's pebbles, a structure, a group) and an
+takes away what you put whole (a prefab, such as a ground's pebbles, a group) and an
 element in no group alone, never the ground itself: the Terrain tab's **Erase** takes painted
 ground away. Hold the button and sweep over several things: they all go when you let go, in one step to
 undo. **Esc** while holding keeps them; **Esc** again, or **Move (W)**, goes back to selecting.
@@ -496,7 +497,7 @@ place it, or drag the entry into the view. Hover an entry to see what it is.
 | ![decor](captures/catalog/decor-search.png) | ![materials](captures/catalog/materials.png) |
 
 **Placing.** A click puts the entry where the cursor points, on what is under it. **Keep the left
-button down** to move it before it lands, the way you [drag a selection](#move-turn-stretch); it
+button down** to move it before it lands, the way you [drag a selection](#move-turn); it
 lands when you let go. **R** turns it by 45 degrees, **Ctrl + wheel** by 15 degrees a notch, and the
 right button held turns it every way. Once placed, it **stays selected**, the gizmo on it (all of a
 prefab), so you can adjust it at once. Hold **Shift** as you let go to keep placing copies; **Esc**
@@ -516,7 +517,8 @@ The catalog never offers creatures
 The **Prefabs** panel has three parts: **The game's prefabs**, **Custom** and **My prefabs**. Click
 one, then click in the view: it sits on the surface you click.
 
-**The game's prefabs** are the game's own assemblies of Jak 3 and Jak II, sorted by game, level and
+**The game's prefabs** are the game's own assemblies of Jak 3, Jak II and Jak and Daxter (Sandover's
+houses, the rock village's towers, the snowy mountain's palisades...), sorted by game, level and
 type: houses, buildings, structures (walls, towers, gates, bridges), machines, furniture, nature
 and miscellaneous. Nothing of the game comes with the editor: it comes with their recipes, and makes
 the prefabs from your extracted levels, at start and once a game is extracted: those missing, or
@@ -556,16 +558,12 @@ told to; the export makes it open when Jak comes within 14 m (the **Behavior** s
 settings change it). The inside carries its nav meshes: the game's creatures (a spawn point of the
 Gameplay tab) walk its rooms.
 
-Several zones also have a **modular kit** that fits together exactly: `...-kit-corner` (a pillar),
-`...-kit-wall` and `...-kit-wall-double`. Turn **Snap** on at 0.5 m and 90 degrees, put a corner
-every U meters and a wall between two corners (U, the corner's width and the wall's length are in
-each piece's description): the walls meet the corners without a gap. A corner also ends a wall or
-joins three or four; a double wall goes where a corner would, its middle being one.
-
 A building of the game is often a [facade](#1-the-ideas-in-five-minutes): place it where its back
 cannot be seen.
 
 ![The game's prefabs searched for "gate"](captures/prefabs/search.png)
+
+![The game's prefabs of Jak 1: Sandover's windmill tower, a plaster house and Samos's hut placed in a street of Jak 3](captures/prefabs/jak1.png)
 
 ![The custom prefabs, by zone](captures/prefabs/custom.png)
 
@@ -600,126 +598,10 @@ The prefab is saved in `library/prefabricated/` and appears under **My prefabs**
 
 ## 8. Building your own pieces
 
-### Structures that grow: walls, floors, houses
-
-Seen from behind, a [facade](#1-the-ideas-in-five-minutes) is as flat as a sheet of paper, and so
-are the prefabs taken from the levels. The editor's **structures** are solid instead, made of the
-chosen level's own pieces, and they grow when you resize them, the way the modular kits of game
-studios do: more bays and more pieces, never a stretched texture.
-
-An AI assistant builds them through the editor's MCP server
-([16](#16-building-with-an-ai-assistant)): `build_structure` with a `kind` (`wall`, `floor`,
-`house`) and the `level` it looks like. Example: `build_structure` with `kind: "wall"` and `level:
-"ctyinda"` (the industrial zone) gives a wall of the zone's metal, pillars and joints standing out
-of both faces, with its bulges, pipes and wear, as finished behind as in front.
-
-| Structure | What it is made of |
-|---|---|
-| Wall | the level's buildings' texture on both faces and on top; pillars and a plinth standing out of both faces, bands between its floors, a coping; on each floor of each bay the level's own relief, a panel repeated as many times as it fits (the industrial zone's bulges and joints, Spargus' panels, the slums' beams), wear, pipes, lamps; windows in some bays if asked |
-| Floor | a slab of the level's ground, closed on its sides and underneath; a curb around it, the seams of its paving, the level's dirt patches and vents in its cells |
-| House | the walls, the level's windows and door, a pipe, wear and a roof of its plates ([below](#a-house-like-a-levels)) |
-
-**Resize it** with its [orange arrows](#resize-with-the-orange-arrows) (**R**; a house's top arrow
-adds floors): when you let go, it is made again at its new size, with more or fewer of its pieces.
-Its first bays keep their details, so a longer wall only gets new bays. Under the inspector's **More settings**, **Another look** draws other details with the same rules,
-and **Wear** and **Windows** change its look.
-
-When a level's pieces have no telling name, its walls are dressed with the solid panels the editor
-recognizes by their shape (the Precursor core's plates, the throne room's wall blocks), never a lit
-window, a lamp or a sign. A level with no relief at all gets a raised panel on each floor of each
-bay, on both faces.
-
-| Walls and floors of the industrial zone, the slums, Spargus and Haven City | A wall seen from behind: as finished as its front |
-|---|---|
-| ![walls](captures/building/walls.png) | ![back](captures/building/wall-back.png) |
-
-![The industrial wall made 60 m long and two floors high: more bays, joints and pipes](captures/building/wall-grown.png)
-
-The MCP's `create_prefab_set` saves nine structures of a level with your prefabs, named after the
-level: walls of two and four bays, a high wall, a wall with windows, floors of 16 m and 32 m, and
-houses of one, two and three floors. Placed from the Prefabs tab, they grow the same way.
-
-#### Building with a zone's kit: walls, gates, floors, stairs
-
-A zone with walls has a kit of prefabs that fit together exactly (Prefabs tab, **Custom**:
-`prefab-<zone>-kit-corner`, `-wall`, `-gate`, `-tower`, `-floor`, `-ceiling`, `-stairs`). Choosing
-one of them in the Prefabs tab starts the **Build** tool with it (a corner or a wall: **Walls**;
-`-tower`: **Watchtower**; the others: the tool of their name), which builds the way a strategy game
-does: hold the left button in the view, drag, let go. The Terrain tab's
-[Walls and Door](#walls-and-walkways-drawn-with-the-mouse) start it too. While it runs, the
-inspector shows what it builds and, for stairs, their **Flight** and **Width**; **Stop placing**
-ends it.
-
-| Tool | Hold and drag | A click |
-|---|---|---|
-| **Walls** | a wall from where you pressed to the mouse, whole modules long, its way snapped by 15 degrees (the gizmo's rotation step when snap is on) | one bay (**R** turns its way) |
-| **Gate** | | on a rampart's wall: the kit's gate takes its place; on the gate: the wall comes back; elsewhere: a gate on its own (**R** turns it) |
-| **Watchtower** | | on a rampart's corner: the watchtower takes its place; on it again: the corner comes back; elsewhere: a watchtower on its own |
-| **Floor** | a rectangle of floor tiles on the walls' grid, lined up with the rampart nearby, none where a tile already is | one tile |
-| **Ceiling** | the same tiles on the walls' top: the next storey's floor | one tile |
-| **Stairs** | stairs from where you pressed, going up the way you drag: the longer the drag, the more flights and the higher they climb | one flight, going the way **R** set |
-
-![The Walls tool of the industrial zone wall: an L of walls, a new wall dragged see-through, its bays and length by the cursor, the tool in the inspector](captures/building/build-kit.png)
-
-The corners go where you click. Start a wall on the end of a rampart: the rampart goes on from
-there, a corner at the turn. End it on another rampart's corner: they join; on the rampart's own
-first corner: the enclosure closes. A gate keeps the style of the rampart it is put on, whatever kit
-the tool has. **Escape** drops a drag, then stops the tool.
-
-With **Stairs**, the inspector shows what they are made of and how wide:
-
-- **Flight**: the kit's own stairs (one storey high), or stairs of the game: the slums' road stairs
-  (two kinds), Spargus' stadium steps, the arena stands' stairs, the temple's entrance steps.
-- **Width**: whole flights side by side, each a little wider or narrower to fit; 0 is one flight's
-  width.
-
-Each flight is repeated up its own slope, the next one starting on the last one's top step, and a
-block of the flight's own stone fills the space under each flight but the first: the stairs stand on
-the ground, whatever their height. Their size shows by the cursor while you drag (`3 flights, 4.6 m
-up, 22.0 m wide`).
-
-Example, the industrial zone wall: **Walls**, drag 80 m east, then from its end 40 m north, west and
-back to its start: an enclosure. **Gate**: click its first wall. **Floor**: drag across the inside.
-**Stairs**: drag from inside a wall toward it, up to the wall walk. Each drag is one undo step.
-
-Example, with the game's stairs: **Stairs**, **Flight** *The slums' road stairs*, **Width** 22 m,
-then drag 15 m: two flights side by side, three up, 4.6 m high.
-
-Select a rampart: its [orange arrows](#resize-with-the-orange-arrows) make it longer or shorter by
-whole modules, its gates and watchtowers staying where they stood (a rampart drawn corner by corner
-has an arrow at each end, along its last wall; an enclosure that closes has none). Click one of its
-walls, then **Make this bay a gate** in the inspector (**Make this gate a wall again** on a gate;
-**Make this watchtower a corner again** on a watchtower). Under **More settings**, the inspector
-gives its module and its numbers of bays and corners, and **No watchtower** takes them all away. A
-floor or a ceiling of tiles has an arrow on each side: drag one to add or take away rows of tiles.
-
-Select stairs: their arrows make them wider (on their sides) or higher (on top), made again from
-their foot with more or fewer flights, no flight stretched by more than a third; **More settings**
-changes their **Flight**.
-
-#### A house like a level's
-
-The MCP's `build_house` builds a whole house from a level's own pieces: its `floors` (1 to 4), its
-`roof` (`auto`: like the level, `gable`, `hip`, `flat`) and its `wear` (0 new to 1 run-down); its
-door faces `yaw_deg`.
-
-| What the house takes from the level | Where it comes from |
-|---|---|
-| Walls | the texture and light of the level's buildings (their facades), with a plinth, a band between the floors and pillars at the corners (relief) |
-| Windows, door | the level's own window frames, glass, door and door frame, in openings their size |
-| Pipe | the level's pipes and rings, down one side from the roof to the ground |
-| Wear | the level's stains, streaks, bullet holes, scorch marks and broken plaster, between the openings |
-| Roof | the level's roof texture under rows of its own plates, overlapping like tiles; flat with a low wall in Spargus, whose roofs are flat |
-| Details | the level's chimney, awning over the door, lamp beside it, sign at the corner |
-
-The game's buildings are large (a floor of the slums is about 11 m high), so the house is sized
-from the level's windows and doors. It is one group (a double click selects it all) and one step to
-undo, and each house you place is a little different. A level without windows of its own (the
-industrial zone) borrows Haven City's and keeps its own walls.
-
-| The same call in three levels: Spargus, the slums, Haven City | A house of the slums placed in the slums |
-|---|---|
-| ![houses](captures/building/houses.png) | ![house](captures/building/house.png) |
+The editor places; it does not model. This section makes a level playable, paints its ground, brings
+in Jak II's buildings and your own models. A wall, a floor, a house or a staircase the game has no
+piece for is modeled in Blender with the editor's add-on, from the levels' own pieces and textures,
+then placed here as a prefab ([9](#9-building-in-blender)).
 
 ### Gameplay: start, checkpoints, creatures, death zones, zones
 
@@ -732,7 +614,7 @@ selects only what it is about:
 |---|---|---|
 | **Gameplay** (Jak running) | the gameplay elements | **Jak** (start, checkpoints, death zones), **Creatures**, **Water**; **Replaces** chooses the level of the game a level of yours takes the place of |
 | **Zones** (a scanned box) | the zones | **Create a zone**; the level's zones listed with their description (a click selects and frames one); what the zone selected does, right there; the game's own zones |
-| **Nav-mesh** (footprints) | anything | **Where creatures walk** (the nav meshes, [13](#13-where-creatures-walk-nav-meshes)), and how to give a moving object its route |
+| **Nav-mesh** (footprints) | anything | the nav meshes ([13](#13-nav-mesh-where-creatures-walk)), and how to give a moving object its route |
 
 **View > Gameplay elements** (or **Show the gameplay elements** in the Gameplay tab) shows or hides
 the first (start, checkpoints, death zones, water, creatures), **View > Zones** the second (levels
@@ -740,18 +622,18 @@ loaded and let go, music, sounds, voice lines), **View > Ocean** Haven's sea and
 look. Hidden, they all still work in the game.
 
 With the gameplay elements, the continue points of every level of the document (the game's
-included) show as flags with their name, as the start and checkpoints you place: blue where Jak
-enters the level, green where he comes back. **Where the game loads levels** (Gameplay tab) shows
-the game's regions that load levels, in green; your own zones that load or let go of levels say so
-in their label (`zone-2: ... [loads ctysluma]`).
+included) show as flags, as the start and checkpoints you place: blue where Jak enters the level,
+green where he comes back. Their label says what they are in words: `ctyindb-bbush-2` reads
+**Checkpoint · side mission 2**, `ctyindb-hijack-vehicle` **Checkpoint · hijack vehicle** (the
+game's name shows when you point at it in the Zones tab's list).
 
 | Button | In the editor | In the game |
 |---|---|---|
 | Jak starts here | a blue flag (one per level of the project: placing another in it moves it) | Jak appears there, facing the way of the flag |
 | Checkpoint | a green flag | once Jak passes by it, he comes back there when he dies or falls |
-| Death zone | a red box (in Scale mode, R, its orange arrows make it larger) | not drawn: Jak touching it falls to his death and comes back at his last checkpoint |
-| Creature | an orange flag, the creature chosen in the list beside it (a grunt, a guard, a flitter, a roboguard: those the game lets a level place) | the creature appears there when the level is loaded and walks the nav mesh under it |
-| Zone | a purple box, seen through | not drawn: what you set in the inspector happens while Jak is in it (below) |
+| Death zone | a red box (its orange arrows make it larger) | not drawn: Jak touching it falls to his death and comes back at his last checkpoint |
+| Creature | an orange flag, the creature chosen in the list beside it: those of the level's game the game lets a level place (13 of Jak 3, 21 of Jak II, 18 of Jak and Daxter), by their name on the Jak and Daxter wiki, in French when the editor is | the creature appears there when the level is loaded, patrols a few meters around and attacks Jak once he is near; it walks the nav mesh under it (Jak 1's lurker snake, quicksand lurker and sand worm need none). Jak 3's and Jak II's were played in the game, and of Jak 1's the babak, the lurker crab, the hopper and the yakow |
+| Zone | a box seen through, in the color you give it, its name written over it | not drawn: what you set in the inspector happens while Jak is in it (below) |
 | Water | a box of water, the look of the level's | its surface drawn, see-through; Jak wades and swims in it up to its top |
 
 **Airlocks.** Two airlock doors of the game (`com-airlock-inner`, `com-airlock-outer`) 50 m
@@ -765,15 +647,22 @@ points (a level replacing one of the game's keeps the game's), each checkpoint w
 that makes it Jak's when he passes by. When a zone of the level **Loads** it with other levels, the
 continue point nearest that zone loads them too: Jak starting again in a district reached through
 an airlock finds the levels around it loaded. A creature needs ground it can walk on under its flag
-([13](#13-where-creatures-walk-nav-meshes)): the export links it to that ground, or leaves it out
+([13](#13-nav-mesh-where-creatures-walk)): the export links it to that ground, or leaves it out
 and says so in its notes.
 
-**Zones.** Select a zone and set in the inspector what it does; one zone can do several of these:
+**Water.** A water (the Gameplay tab's **Water**) selected shows only its water in the inspector:
 
 | Setting | In the game |
 |---|---|
-| Water | **Swimming**: Jak wades where it is shallow and swims where it is deep, up to the box's top (with a water of the game from the Catalog inside, up to its waves). **Wading**: never deeper, Jak walks through it. The game draws its surface, see-through, in the look chosen under it |
+| Water | **Swimming**: Jak wades where it is shallow and swims where it is deep, up to the box's top (with a water of the game from the Catalog inside, up to its waves). **Wading**: never deeper, Jak walks through it. The game draws its surface, see-through, in the look chosen under it, its texture still (the game animates only the water of its own levels): the game rendering shows that surface |
 | Water of | the look of the water: a water texture of the game's levels in the color of the water there (Haven City, Sewers, Oasis, Palace, Forest, Ruins, Nest); the level's own is chosen when the water is placed, and marked. **Haven's sea**: the game's ocean draws it (the export's *Haven's sea around it*), the export none of its own: for the sea outside the city's walls. Put its top at the ocean's level (0 m): a board then rides from the ocean onto it without a step. Along the city's walls the game's ocean has holes (no sea drawn, no water): the export gives the level code that fills them under your zones of this look, so the sea is the same everywhere |
+
+**Zones.** Select a zone and give it a **Name** and a **Color** in the inspector: the view draws the
+box in that color and writes its name over it, so that you know each zone at a glance (the game
+never draws them). Then set what it does; one zone can do several of these:
+
+| Setting | In the game |
+|---|---|
 | Voice line | a line of the game, its hint on screen (Daxter: *press ✕ to jump*), when Jak walks in; most lines play once per save, as in the game. The play icon beside it plays it in the editor (pause while it plays, the repeat icon again and again), read from the game installed (**File > Settings, Games installed**) |
 | Ambient sound | a loop of the game (wind, water, a fountain, a crowd) while Jak is inside; the export loads its sound bank where Jak starts and continues (3 banks a level). Its play icon plays it in the editor, read from the game's sound banks (one turn of the loop; the repeat icon loops it). The loops of Jak and Daxter (**J1**) and Jak II (**J2**) are listed after Jak 3's (**J3**): see below |
 | Music | a music of the game while Jak is inside: a zone over the whole level gives the level its music. Its play icon plays it in the editor, read from the game installed. Jak and Daxter's and Jak II's musics (**J1**, **J2**) are listed too: see below |
@@ -814,7 +703,7 @@ zone.
 hides the zones in the view: hidden, they can neither be seen nor clicked, and they still play in
 the game. The water goes with **View > Gameplay elements**, and the water of the look **Haven's
 sea** with **View > Ocean** (the game's sea and it). A zone is a box the export reads: it has no
-assembly nor topology to edit, and rays (placing on the ground, the MCP's `raycast`) go through it.
+assembly to edit, and rays (placing on the ground, the MCP's `raycast`) go through it.
 **Show the game's zones** (the Zones tab, **The game's zones**) draws
 the regions the game's levels of the document have, a color each: an ambient sound (violet), a voice
 line (pink), water (blue), a fall to death (red), the loading of the levels around (green), the
@@ -843,6 +732,23 @@ the water and the moving objects with a route: click one to select it and see it
 listed in the Zones tab). A creature with no ground in color under its flag says **no ground**,
 before any export.
 
+**Check the level** (Gameplay tab, above that list) says, as you build, what would break the level
+in the game (in red) and what it lacks (in grey). Click a line about an element to select it and
+show it.
+
+| Line | Color | Why |
+|---|---|---|
+| No start | red | the game does not know where to put Jak |
+| A creature with no ground it can walk on under it | red | the export leaves it out ([13](#13-nav-mesh-where-creatures-walk)) |
+| Several starts | grey | the game uses the first one only |
+| A route with fewer than two points | grey | its object stays where it is |
+| No checkpoint | grey | when Jak dies, he goes back to the start |
+| No death zone | grey | Jak falling off the level keeps falling |
+
+A level that replaces one of the game's keeps the game's start and continue points: no start, no
+checkpoint and no death zone are not listed for it. With nothing listed, the check says **Nothing
+missing: ready to try (F5)**.
+
 Example: a start on the first platform, a checkpoint halfway and a death zone of 200 m by 200 m
 below everything make a jumping course that sends Jak back halfway when he misses a jump. The guide
 (**F1**) has it as the tutorial **Make a level playable**, over the roofs of the slums.
@@ -859,10 +765,8 @@ step to undo). In the game, the object goes along it and back. Moved, it takes i
 
 ### Painting a level's ground: the Terrain tab
 
-The **Terrain** tab (the hill in the bar of icons, or **B**) has three parts: **Ground**, the brush,
-**Walls** and **Door** ([below](#walls-and-walkways-drawn-with-the-mouse)). **Ground** paints the
-ground of a level of the game, as a strategy game's map editor paints its maps. The brush is on
-while it is shown:
+The **Terrain** tab (the hill in the bar of icons, or **B**) paints the ground of a level of the
+game, as a strategy game's map editor paints its maps. The brush is on while it is shown:
 
 1. **Choose a ground**: open a zone (the slums, the desert, the forest...; type to filter), each of
    its levels shows its grounds, a picture and its texture's name each. A ground is one texture of
@@ -918,52 +822,6 @@ slums as bright as their plaza.
 |---|---|
 | ![magnet](captures/building/terrain-magnet.png) | ![magnet held](captures/building/terrain-magnet-held.png) |
 
-### Walls and walkways drawn with the mouse
-
-The **Terrain** tab's **Walls** lists the zones' **Walls and ramparts** and the **Raised
-walkways**, each with its picture, marked with its game; the mouse over one gives its module and
-height:
-
-| Entry | Mark | What it is |
-|---|---|---|
-| **Wooden palisade** | J1 | Sandover's palisade |
-| **Stone wall** | J2 | Main Town's stone wall |
-| **Industrial zone wall** | J3 | the industrial zone's metal wall |
-| **Port wall** | J3 | the port wall's great doors between buttresses; where it turns, its corner buttress stands on the turn's bisector |
-| **Haven City rampart** | J3 | the city's rampart |
-| **Industrial catwalk** (a raised walkway) | J3 | the industrial zone's catwalk on its red pillars |
-
-Click one, then in the view:
-
-1. **Hold the left button** where it starts and **move the mouse**: it gets longer by whole modules,
-   shown see-through, its length by the cursor.
-2. **Turn the mouse aside** (a module off its line): a corner there, and it goes on at a right
-   angle; back over the corner undoes that turn.
-3. **Let go**: it is built, corners and all, in one undo step.
-
-Started on the end of a wall of the same kind it goes on with it; ended on a corner it joins it. A
-walkway's pillars come with its length: drawn longer it gets more pillars and decks, and later,
-**R** (Scale) and its orange arrows make it longer or shorter, with more or fewer of them. Example:
-the industrial catwalk drawn in an L over a street, a pillar every 49.5 m.
-
-The **Door** part lists the doors a rampart can take: the **Haven City rampart gate**, Jak II's
-airlock through the rampart, its floor on the ground, its four doors placed with it (in the game,
-one end opens once the other is shut). Click it, then a wall of a Haven City rampart: the door takes
-its place; click it again, the wall comes back. Clicked elsewhere, it stands on its own (**R** turns
-it).
-
-### The shape of one piece: topology
-
-**Topology** (**T**, **Edit > Topology**, or under the inspector's **More settings**) shows the
-shape of one element as the game stores it: its **points** (the corners
-of its triangles) and its **faces** (the triangles). Pick some (a click, Shift to add, or a box),
-then move, turn or scale them with the gizmo (W, E, R). Use it to fit a piece to its place: a slab
-whose corner floats above a slope, pushed down until it touches the ground, or a wall raised to
-meet a roof. To give a piece new faces (pull a part out, cut a hole), model it in Blender
-([9](#9-building-in-blender)).
-
-![A floor whose top points on the left were picked and moved up 1 m: a slope](captures/building/topology.png)
-
 ### Jak II's buildings
 
 Choose **Jak II** at the top of the Catalog or the Levels panel (not extracted yet, the panel offers
@@ -1009,16 +867,18 @@ To model it from the game's own pieces and textures, collision included, use the
 ### The light of what you place
 
 What you place, paste or move **takes the light of the level around it**: each of its corners
-borrows the light of the nearby surfaces facing the same way, the ground and walls made in the
+borrows the light of the nearby surfaces facing the same way, the ground painted in the
 editor included. A piece from a dark cave placed in a sunny street does not stay dark; a piece lit
 by the lamps of an indoor level (Onin's tent) placed on the ground of a new level gets that ground's
 light. A prefab placed alone keeps the light its pieces had, rather than taking that of one of its
-own parts. A new level is lit like Haven City: the sun of the hour, the lamps on at night.
+own parts. A new level is lit like Haven City: the sun of the hour, the lamps on at night. To add
+shadows and lamps, compute the light in the Lighting tab
+([10](#lighting-the-level-the-lighting-tab)).
 
 ## 9. Building in Blender
 
-The editor builds with what the game has. For a shape the game has no piece for (a footbridge, a
-market stall, a water tower), model it in Blender with the add-on **Jak Structure Creation Helper**.
+The editor places what the game has; it does not model. For a shape the game has no piece for (a
+wall, a floor, stairs, a house, a footbridge, a market stall, a water tower), model it in Blender with the add-on of its game (**Jak 1**, **Jak II** or **Jak 3 Object Helper**, [blender-addon.md](blender-addon.md)).
 It lays the levels' own textures the way the game lays them, gives you the levels' own pieces, makes
 the collision, and exports a prefab into your library. You then place it like any other prefab.
 
@@ -1066,6 +926,70 @@ game's effects of the document's levels where the document has none (a project m
 editor kept them, or effects deleted).
 
 ![The effects of the industrial zone: the labels name the objects that make them (part-spawner is the game's name for an effect); their steam and sparks run around them](captures/game-rendering/effects.png)
+
+### Lighting the level: the Lighting tab
+
+The game lights every vertex of a level with eight layers of light, mixed by the hour: the sky
+(palette 0), the sun from four directions (1 to 4: low in the east, high in the east, high in the
+west, low in the west; the moon at night) and three layers for the level's lamps (5 lit from 18:00
+to 6:00, 6 lit always, 7 flickering). The game's artists filled them for each level; the **Lighting**
+tab (the light bulb, last of the left bar) fills them for yours. It holds the lamps, the light
+computed, the brightness of the selection, and the hour and weather above.
+
+![A slum street with three lamps: the hour going round, the shadows turning with the sun, the lamps lit at night](gifs/lighting.gif)
+
+**Lamps.** Set the lamps to come, then click **Place a lamp** and click where one stands (drag the
+button into the view for a single one):
+
+| Setting | What it does |
+|---|---|
+| **Color** | eight colors of the game's lamps and neons, or any other |
+| **Lit** | **At night** (from 18:00 to 6:00, like the city's street lamps), **Always** (a sign, a fire), **Flickering** (always, trembling: a neon, a torch) |
+| **Reach** | how far it lights, 2 to 40 m, fading to nothing there |
+| **Strength** | 1: the texture at its full color at the lamp's foot |
+
+The lamp's bulb is 2.5 m above where you click, on its pole; the light reaches what the bulb sees,
+not what is behind a wall. What is around it is lit as soon as it is placed. Selected, a lamp shows
+the same settings in the inspector; each change, a move or deleting it lights its surroundings again.
+The game draws no lamp, only its light: place it in a lamp of the decor, under a window, by a fire.
+The list under the settings shows the level's lamps; a click selects one and shows it.
+
+**Compute the light.** **Compute the light** lights the decor, the terrain and the shapes from the
+level around them: rays from each vertex toward the sun's four directions (the shadows), toward the
+sky (the corners, the foot of the walls, under a roof or a footbridge) and toward the lamps. Each
+element keeps the light it had before (the game's artists', a ground painted with its level's light)
+and gets darker where it is in shadow, and lit where the lamps reach. It is quick: a street of two
+buildings and their ground, 90 000 vertices, in 0.2 s.
+
+| Setting | What it does |
+|---|---|
+| **Sun** | how much of the day's light comes from the sun: its shadows darker the higher it is; 0: only the sky's even light |
+| **Dark corners** | how dark the corners and what is under a roof get; 0: none |
+| **Sun and sky**, **Lamps** | what is computed; the other kept as it is |
+| **The whole level**, **The selection** | what is lit |
+
+Computing again starts from the light each element had at first: it never darkens it twice. Undo
+puts the light back as it was. A piece placed afterwards takes the light of what is around it, the
+shadows and the lamps included; compute again to give it its own shadows. Moved, a piece takes the
+light of where it goes.
+
+| Before | Computed, 9:00 | Computed, 16:00 | 22:00, three lamps |
+|---|---|---|---|
+| ![before](captures/lighting/before.png) | ![morning](captures/lighting/morning.png) | ![afternoon](captures/lighting/afternoon.png) | ![night](captures/lighting/night.png) |
+
+**In the game.** The export writes the light into the level's palettes for every game. Jak 3's levels
+light the lamps as the city does (the mood `update-mood-ctyindb`); Jak II's own mood leaves the lamp
+layers off, so a Jak II level with lamps gets a mood of its own in its code, lighting them the same
+way; Jak and Daxter's palettes are times of the day, the lamps going into those of the night.
+**F5** sets the game's clock to the hour the editor shows, so that a try at 22:00 shows the lamps
+lit.
+
+![The street in Jak 3 at 22:00, tried with F5: the red lamp lit always, an orange one lit at night](captures/lighting/in-game-night.png)
+
+The light computed borrows its idea from the light baking of Theory-box's
+[Jak 1 Level Builder Tool](https://github.com/Theory-box/Jak-1-Level-Builder-Tool) (Cycles in
+Blender, one bake per time of the day), done here in the editor, for the three games' layers of
+light.
 
 ## 11. Levels side by side, and the story
 
@@ -1161,48 +1085,21 @@ on from there; the **restore** icon beside it stops it and puts the object back 
 
 ![The preview of a breakable fence](captures/building/preview.png)
 
-### The collision, face by face
-
-The **In the game** settings work on whole pieces. The **Collision** tool (**C**, or **Edit >
-Collision**) works on the collision itself, face by face, as the game stores it, like the
-collision dock of OpenRAC's editor for Ratchet & Clank. Example: make the street under Jak's start
-in the industrial zone ice, and add a box for him to climb on.
-
-1. **See it.** Open the level and press **C**: its collision is drawn over it, a color per surface,
-   and the **Collision** window opens. **Colors** chooses what the colors tell: the **material**
-   (the sound of the steps; ice slides), the **effect on Jak** (hurts, burns, kills) or the
-   **kind** (ground, wall, obstacle). The legend lists the surfaces and their faces. **View >
-   Collision** shows it without the tool.
-2. **Pick faces.** A click picks the face under the cursor; **Shift + click** adds one or takes it
-   out; a **double click** picks the faces of its surface touching it (a whole floor); a **drag**
-   draws a box (every face whose middle is in it, seen or not). A surface of the legend picks all
-   its faces, and **Faces under the pieces selected** picks those under the pieces you selected
-   before starting the tool.
-3. **Change them.** Choose a surface (material, effect, kind, and More options), then click **Give
-   it to the faces picked**. **Delete the faces picked** (**Del**) removes them, so Jak goes through
-   there. To move them, set the distances (they are drawn where they will go), then **Move them**.
-4. **Add some.** A click leaves a yellow cross where it lands: **A floor** or **A box** adds one
-   there, of the surface chosen (a floor over a hole, an invisible wall at a cliff's edge).
-   **Collision from the shape of the pieces selected** gives pieces faces of their shape to change
-   one by one (their own collision becomes none).
-5. **Check.** **Where Jak may fall through** marks in red the floors where Jak meets more triangles
-   than the game gathers at once (460).
-
-Every change is one step to undo, and is saved with the project. The export writes the faces the
-tool added always, and the levels' own faces with **The game's collision** (its default).
-
-| Colored by kind: ground green, walls blue, the street picked | The street made ice, a box of metal added |
-|---|---|
-| ![kind](captures/collision/kind.png) | ![painted](captures/collision/painted.png) |
-
-## 13. Where creatures walk: nav meshes
+## 13. Nav-mesh: where creatures walk
 
 The game's creatures walk on **nav meshes**: flat shapes laid over the ground that tell them where
 they can go. You need one under each creature you place with the Gameplay tab's **Creature**
 ([Gameplay](#gameplay-start-checkpoints-creatures-death-zones-zones)); without creatures, skip this.
 
-The quick way is the **Nav-mesh** tab (the footprints) and its **Where creatures walk**: choose
-the creatures' size (**Small**, **Jak's size**, **Large**), then **Make it for the whole level**.
+The quick way is the **Nav-mesh** tab (the footprints): choose the creatures' size, then **Make it
+for the whole level**.
+
+| Size | Keeps from the walls | Room above | Highest step | For |
+|---|---|---|---|---|
+| **Small** | 0.3 m | 1 m | 0.5 m | a flitter: reaches narrow passages and low ceilings |
+| **Medium** | 0.6 m | 2 m | 0.8 m | Jak's size, most creatures (a grunt, a guard) |
+| **Large** | 1.5 m | 4 m | 1 m (slopes under 35 degrees) | a roboguard: leaves narrow streets out |
+
 The ground they can walk on shows in color over the level (**Show it over the level**), around the
 walls and the crates; death zones and decor Jak goes through are left out. **Clear it** takes it
 away. **More settings...** (or **Level > Nav meshes...**) gives more control: a creature of the size
@@ -1217,7 +1114,7 @@ there would fall through it. Only ground counts (not a flat top the game marks a
 deadly, burning or sliding surface), and only where the decor is still shown: a piece you deleted
 or hid takes its collision with it, as in the export.
 
-| The nav meshes of the slums | Made in one click around three crates (Jak's size) |
+| The nav meshes of the slums | Made in one click around three crates (Medium) |
 |---|---|
 | ![slums](captures/nav-meshes/navmesh.png) | ![walk](captures/building/walk.png) |
 
@@ -1241,7 +1138,8 @@ save**.
 you installed, Jak at its start (the **Jak starts here** flag of the Gameplay tab, else a point of the
 level), or at the checkpoint selected when one is: select a checkpoint, press F5, and Jak starts
 there. Nothing of the game is installed, decompiled or compiled for it. It plays in the game the
-level is made for ([The game of a level](#the-game-of-a-level)): a level for Jak II in Jak II.
+level is made for ([The game of a level](#the-game-of-a-level)): a level for Jak II in Jak II. The
+game's clock is set to the hour the editor shows: a try at 22:00 shows the lamps lit.
 
 It uses the game you [extract from](#extract-your-game): from the OpenGOAL Launcher, that game of
 the Launcher's active version; on its own, the folder in **File > Settings...**, *Games installed*,
@@ -1318,14 +1216,14 @@ The window's fields:
   -1 to 42.9 its grid takes about 1 MB and every place Jak reaches keeps its collision. Kept with
   the document: the try in the game uses it too.
 - A level moved or turned as a whole (its groups moved the same way, as a jungle of Jak 1 set
-  elsewhere) keeps the game's collision of its pieces: it moves with them. So does a piece a few
-  of whose points were moved (a tenth at most, the Topology tool: a ground lowered where it rose
-  past a wall).
+  elsewhere) keeps the game's collision of its pieces: it moves with them. So does a piece of a
+  project made with an earlier version, a few of whose points were moved by its Topology tool (a
+  tenth at most).
 - **Haven's sea around it**: the game draws Jak 3's ocean (its surface at 0 m) wherever the level
   is shown, as the city's districts by the water do; a **Water** zone there lets Jak swim. For a
   level out at sea (an island in Haven's sea), or `ctywide` replaced with the sea beyond its
   wall. Kept with the document: the try in the game uses it too. The city's walls stop at the
-  water's surface and the sea has no floor: close the sea along them with boxes whose collision is
+  water's surface and the sea has no floor: close the sea along them with pieces whose collision is
   **Invisible** (from 4 m under the surface to 1 m above it), and keep the **Water** zone out of
   places under the surface, such as a building's cellar. Walls far out at sea belong to a level whose
   collision already spans that far (the builder's grid covers all of a level's collision, so one
@@ -1406,13 +1304,13 @@ and the rules it keeps.
 
 | Key | Action |
 |---|---|
-| W, E, R | Move, rotate, scale |
-| T, B, C | Topology tool, terrain brush, collision tool (again or Esc: done) |
+| W, E | Move, rotate |
+| B | The terrain brush (again or Esc: done) |
 | X | The eraser: a click takes away what you put (again or Esc: done) |
-| Orange arrows of a structure or a zone, dragged | Longer, wider or higher, with more of its pieces (Esc: dropped) |
+| Orange arrows of a zone, dragged | Wider or higher that way, the other side kept (Esc: dropped) |
 | M, [ and ], with the terrain brush | Free or magnet brush; the square smaller, larger |
-| R, Shift + R, with the Build tool | Turn what a click builds (a bay, a gate on its own, stairs) by 90 degrees, the other way |
 | Click, Shift / Ctrl + click | Select, add to (or take out of) the selection |
+| Click on a prefab placed | Select all of it (a click again at the same place: that piece alone) |
 | Double click, left button held still | Select the whole prefab or group (else the assembly) |
 | Drag from an empty spot | Box selection (Shift: add, Ctrl: take out) |
 | Drag from a selected element | Move the selection (Ctrl: forward / back, Shift: finer) |

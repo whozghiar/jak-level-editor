@@ -1,25 +1,27 @@
 # Screenshots of the documentation
 
-This page lists the pictures of the [user guide](../user-guide.md), the [MCP tutorial](../mcp.md),
-[the Blender add-on's page](../blender-addon.md) and the [README](../../README.md), and tells how
+This page lists the pictures of the [user guide](../user-guide.md), [the Level Editor's
+page](../level-editor.md), the [MCP tutorial](../mcp.md), [the Blender add-ons' page](../blender-addon.md)
+and the [README](../../README.md), and tells how
 to make them again, with the animated pictures of `docs/gifs/`. Each feature has its own folder:
 
 | Folder | What it shows |
 |---|---|
 | `getting-started/` | the editor's window, the Game menu, the guide (F1), the first-run assistant, the settings, the extraction of the game |
 | `levels/` | the Levels panel, the story, several levels side by side, a level selected whole |
-| `selecting/` | what the cursor tells, a box being drawn, the button held on a prefab, a prefab dragged, the scale tool, a repeat being shown, the history, a wall's orange arrows and one dragged, the eraser |
+| `selecting/` | what the cursor tells, a box being drawn, the button held on a prefab, a prefab dragged, a repeat being shown, the history, the orange arrows and one dragged, the eraser |
 | `groups/` | the Groups window (Edit > Groups...), a group being named |
 | `catalog/` | the interactive objects, the visual effects and their kinds, the decor searched, the materials |
-| `prefabs/` | the game's prefabs searched, the custom ones, a tower selected by its assembly, a prefab being made (the small pieces left out), a variant being placed |
-| `building/` | houses in the style of three levels, a house of the slums in the slums, walls and floors of four levels, a wall from behind, a wall grown, the gameplay markers, a platform's route, where creatures walk, the Terrain tab with two of the slums' grounds painted side by side, the terrain brush over hills, the ground it raises, the magnet brush, the topology tool, the preview of an object, a level of Jak II, a street lamp made in Blender, the Build tool drawing a wall of a zone's kit (`build-kit.png`, taken by hand in a private editor: tools/level_prefabs/editor.py) |
+| `prefabs/` | the game's prefabs searched, the custom ones, a tower selected by its assembly, a prefab being made (the small pieces left out), a variant being placed, Sandover's houses (Jak 1's game prefabs) in a street |
+| `building/` | the gameplay markers, a platform's route, where creatures walk, two zones with their name and color, the Terrain tab with two of the slums' grounds painted side by side, the terrain brush over hills, the ground it raises, the magnet brush, the preview of an object, a level of Jak II, a street lamp made in Blender |
 | `game-rendering/` | the Sky, hour and weather window: noon, dusk, storm, night; the effects |
 | `behaviors/` | an airlock that opens once a crate is broken |
-| `collision/` | the Collision tool: the collision colored by kind, then a street made ice and a box added |
 | `nav-meshes/` | the nav meshes of a level |
 | `export/` | the export window and its report, its end (the tutorial on adding the level by hand), a level made the replacement of one of the game's |
 | `mcp/` | what an assistant built and saw; a facade from the street and from behind; a picture and the street made from it with variants of the slums' buildings |
-| `blender/` | the Blender add-on's page: the footbridge in Blender, its textures, its Build panel, its collision; the footbridge placed between two variants in the editor, and Jak on it in the game |
+| `lighting/` | the Lighting tab with a lamp selected; a slum street before its light was computed, computed at 9:00 and 16:00, at 22:00 with three lamps; the same street in Jak 3 at night |
+| `tutorial/` | the README's tutorial, a picture a step: a new level for Jak 3, the street painted, two buildings, the footbridge, the gameplay elements, the nav mesh, the music zone, the check, the game, the export |
+| `blender/` | the Blender add-ons' page: the footbridge in Blender, its textures, its Build, UV and Arrange panels, its collision and the prefab check; the footbridge placed between two variants in the editor, and Jak on it in the game |
 
 ## Making them again
 
@@ -30,14 +32,14 @@ folder (`--work`, by default `jle-captures` in the temporary folder).
 
 The script drives the editor two ways:
 
-- Its **remote control**, the MCP server's tools, sets up each scene: open a level, place prefabs
-  and shapes, draw a terrain, set the camera, the hour and the weather. Its `capture_view` gives the
+- Its **remote control**, the MCP server's tools, sets up each scene: open a level, place prefabs,
+  draw a terrain, set the camera, the hour and the weather. Its `capture_view` gives the
   pictures of the 3D view alone, the ones an assistant sees.
 - The **DevTools protocol** of its web view (the browser engine the interface runs in: WebView2, so
   Windows only) gives the pictures of the whole window, at 1600 x 900. Through it, the script clicks
   tabs, menus and buttons by their English labels, types in fields, presses keys, and moves the
   mouse over the 3D view (`Input.dispatchMouseEvent`): a box being drawn, a prefab dragged, the
-  brushes, the topology tool's box.
+  brushes.
 
 From the repository root, after building the editor and extracting Jak 3 (and Jak II for its
 pictures):
@@ -50,7 +52,8 @@ python tools/capture_docs.py --out <folder>                  # somewhere else, t
 
 `--only` takes the folders' names, with three differences: `first-start` makes the first start's
 pictures of `getting-started/`, `my-model` makes the street lamp of `building/`, and `nav-meshes/`
-comes with `export`.
+comes with `export`. `tutorial` needs the footbridge in the
+library's prefabs: `python tools/capture_blender.py --export` writes it (delete it afterwards).
 
 What else to know:
 
@@ -71,35 +74,43 @@ What else to know:
 
 ### From Blender, and by hand
 
-Most of `blender/` comes from Blender, not from the editor. `tools/capture_blender.py` opens Blender
-with its factory settings (never your preferences) and takes the add-on from the repository. It
-builds the footbridge of [the add-on's page](../blender-addon.md) with the add-on's buttons and
-captures its panels. The library must have the game's prefabs (the editor bakes them from its
-recipes), the texture index and the buildings' measures. `--export` also writes the footbridge into
-the library as `slum-footbridge`.
-
-`--enable-event-simulate` lets the script open the sidebar's Jak tab, which Blender's Python cannot
-do. Because of it, the window ignores your mouse and keyboard until it closes.
+Most of `blender/` and the `blender-*.gif` of `docs/gifs/` come from Blender, not from the editor.
+`tools/capture_blender.py` builds the three add-ons, installs the Jak 3 one into a Blender
+configuration of its own (never yours), opens Blender, builds the footbridge of [the add-ons'
+page](../blender-addon.md) with the add-on's buttons, captures its panels, then crops, captions and
+assembles the GIFs with Pillow. The library must have the game's prefabs (the editor bakes them from
+its recipes) and the texture index; the measures and the pictures' cache go to a temporary folder.
+`--export` also writes the footbridge into the library as `slum-footbridge`.
 
 ```bash
-blender --factory-startup --enable-event-simulate --window-geometry 0 0 1600 900 --python tools/capture_blender.py -- [--out <folder>] [--export]
+python tools/capture_blender.py [--library <library>] [--out <folder>] [--gifs <folder>] [--export]
 ```
 
-Four pictures were made by hand:
+Five pictures were made by hand:
 
 - `footbridge-street.png` and `jak-on-the-bridge.png`, with an editor of their own. Two **Slum
   building (two floors)** were placed as variants 1 and 2 (mirrored), 31 m apart, with the
   footbridge between them. Then **F5**, with Jak's start on its deck, and the game's window was
   captured. The prefab was deleted from the library afterwards.
-- `building/build-kit.png`, the Build tool drawing a wall of a zone's kit.
+- `tutorial/09-in-game.png`: the tutorial's level (`capture_docs.py`'s `tutorial_level`, with the
+  footbridge `capture_blender.py --export` writes) tried with **F5** by a private editor whose
+  preferences name the installed Jak 3; the game's window set to 1600 x 900 and captured once Jak
+  stood on the deck (goalc read his position, 12.5 m up, and the robot's state).
+- `lighting/in-game-night.png`: the street of `capture_docs.py`'s `lighting_level`, Jak's start in
+  it and four lamps around it (two orange lit at night, a blue one flickering, a red one lit
+  always), the light computed, tried with **F5** at 22:00 by a private editor whose preferences
+  name the installed Jak 3 (**F5** sets the game's clock to the editor's hour); the game's window
+  set to 1600 x 900 and captured.
 - `mcp/picture-rebuilt.png`, a run of the picture route of the MCP tutorial
   ([Build what a picture shows](../mcp.md#build-what-a-picture-shows)).
 
 ### Animated pictures
 
-`tools/feature_gifs.py` makes one GIF per main feature in `docs/gifs/`: `levels`, `editing`,
-`prefabs`, `terrain`, `walls`, `arrows`, `eraser`, `gameplay`, `assistant` (`--only` takes these
-names). It drives the editor as `capture_docs.py` does, captures the window frame by frame at
+`tools/feature_gifs.py` makes one GIF per main feature of the editor in `docs/gifs/`: `levels`,
+`editing`, `prefabs`, `terrain`, `arrows`, `eraser`, `gameplay`, `zones`, `assistant`, `lighting` (`--only`
+takes these names); [the Level Editor's page](../level-editor.md) and the README show them.
+`tutorial` does not drive the editor: it puts the pictures of `tutorial/` one after the other, a
+caption each, for the README's tutorial. It drives the editor as `capture_docs.py` does, captures the window frame by frame at
 800 x 450 with the cursor drawn where the script moved it, then `ffmpeg` (on the PATH) makes each
 GIF.
 

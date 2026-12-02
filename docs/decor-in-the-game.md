@@ -2,7 +2,7 @@
 
 This page is for the curious, and for whoever works on the editor: you do not need it to use
 the editor. It answers one question. Once a level is exported, what can a piece of decor (a wall, a
-slab, a vent grate, a shape made in the editor, a structure of Jak II) do in the game: collide,
+slab, a vent grate, a model made in Blender, a structure of Jak II) do in the game: collide,
 throw Jak up, send him away, break, bend? Each answer comes from a study of the game's code,
 followed by what the editor makes of it.
 
@@ -71,7 +71,7 @@ So, for a piece of decor:
 |---|---|
 | seen, walked through (cables, light shafts, foliage) | `set_collision: 1, ignore: 1` |
 | not seen, solid (an invisible wall) | `set_collision: 1, set_invisible: 1` |
-| faces of the collision edited one by one (the Collision tool) | the levels' collision meshes, a surface per triangle (`og_tri_pat_views`), and the tool's own (`og_collision: "made"`), written by surface as `<level>-collision-<material>-<event>-<mode>` (`crates/core/src/editor/collision_tool.rs`) |
+| faces of the collision edited one by one (the Collision tool of earlier versions, kept in their projects) | the levels' collision meshes, a surface per triangle (`og_tri_pat_views`), and the tool's own (`og_collision: "made"`, written whatever the export's collision choice), written by surface as `<level>-collision-<material>-<event>-<mode>` (`crates/core/src/io/game_export/write.rs`) |
 | solid by the box around it (a detailed model: a statue, a model of your own) | the piece `set_collision: 1, ignore: 1`; a mesh `<piece>-collision-box` (its own bounds where it stands) `set_collision: 1, set_invisible: 1, double_sided: 1` with the piece's surface and event (`box_around`, `crates/core/src/io/game_export/write.rs`) |
 | deadly, endless fall, burns, melts | `collide_event` 1, 2, 3, 6 (4 and 5: deadly and burn throwing Jak up) |
 | its surface (the sound and dust of the steps; ice slides) | `collide_material`, in the builder's numbering (`builder_material`, `crates/core/src/io/decor_behaviors.rs`) |

@@ -178,33 +178,60 @@ def levels(e):
 
 
 def editing(e):
-    """Select, move, undo: what the cursor points at, a box, the button held on a building, dragged."""
+    """Select, move, turn, undo: a click on a building takes the whole prefab (its models and their
+    collision), dragged, turned with the rotate gizmo's ring (E), undone step by step."""
     cd.street_of_prefabs(e)
     e.call('set_camera', {'position': [10, 40, 95], 'look_at': [-20, 12, -10]})
     time.sleep(3)
     r = Rec(e)
     r.at = e.web.center(320, 200)
     r.frame(600)
-    r.move(e.web.center(), 14)                      # its label, the building outlined
-    r.hold(700)
-    r.press()                                       # held still: the ring fills, then the prefab
-    r.still(1.0, 0.15)
-    r.release()
-    r.hold(500)
+    r.move(e.web.center(), 14)                      # its label: a click selects all of it
+    r.hold(900)
+    r.click(500)                                    # the whole prefab
     r.drag(e.web.center(-170, -50), steps=18)       # moved, see-through where it was
     r.still(1.0, 0.25)
-    e.web.key('d', ctrl=True)                       # a copy, moved right
-    r.frame(300, wait=0.4)
-    r.at = e.web.center(-170, -50)
-    r.drag(e.web.center(80, -40), steps=16)
-    r.still(1.0, 0.25)
-    e.web.key('z', ctrl=True)
+    e.web.key('e')                                  # the rotate gizmo: rings, view ring, trackball
+    r.frame(800, wait=0.5)
+    ring = gizmo_ring(e)
+    if ring:
+        r.move(ring, 14)
+        r.hold(400)
+        r.drag((ring[0] + 14, ring[1] + 3), steps=14)           # about 45 degrees
+        r.still(1.0, 0.25)
+    e.web.key('w')
+    r.frame(400, wait=0.3)
+    e.web.key('z', ctrl=True)                       # undone, step by step
     r.frame(500, wait=0.5)
     e.web.key('z', ctrl=True)
     r.frame(500, wait=0.5)
     r.hold(900)
     e.call('select', {'ids': []})
     r.save(gif('editing'))
+
+
+def gizmo_ring(e):
+    """A point on the rotate gizmo's green ring (turning about the vertical), found in a picture of
+    the view: on its front half, 45 degrees off its middle, where no other ring crosses it (its
+    sides cross the blue ring, its front the red one)"""
+    tmp = os.path.join(tempfile.gettempdir(), 'jle-gif-ring.png')
+    e.web.mouse('moved', (cd.SIZE[0] - 4, cd.SIZE[1] - 4))
+    time.sleep(0.4)
+    e.web.shot(tmp)
+    im = Image.open(tmp).convert('RGB')
+    green = []
+    for y in range(120, im.height - 120, 2):
+        for x in range(420, im.width - 340, 2):
+            r_, g, b = im.getpixel((x, y))
+            if g - max(r_, b) > 120:
+                green.append((x, y))
+    if len(green) < 10:
+        return None
+    xs = [p[0] for p in green]
+    cx, half = (min(xs) + max(xs)) / 2, (max(xs) - min(xs)) / 2
+    cy = sum(p[1] for p in green) / len(green)
+    front = [p for p in green if p[1] > cy]
+    return min(front, key=lambda p: abs(p[0] - (cx - 0.7 * half))) if front else None
 
 
 def prefabs(e):
@@ -252,17 +279,17 @@ def prefabs(e):
 
 
 def terrain(e):
-    """Two of the slums' grounds painted (each one texture: their cobbles, then the dirt of their
-    ditches), picked in the Terrain tab's Ground; a hill raised with the right button."""
+    """Two of the slums' grounds painted (each one texture: their flagstones, then the cracked ones),
+    picked among the Terrain tab's grounds of Haven City's districts; a hill raised with the right
+    button."""
     e.call('new_level', {'discard_changes': True})
     e.loaded()
     e.call('set_view', {'game_view': False})
     e.web.tab('Terrain')
-    e.web.click('Ground')
     cd.brush(e, style_level='ctysluma', floor_texture='slum-ground-01', mode='paint', size=16)
     for _ in range(120):
-        g = e.web.engine('terrain_ground', {'level': 'ctysluma'})
-        if g and not g.get('reading') and g.get('grounds'):
+        g = e.web.engine('level_style', {'level': 'ctysluma'})
+        if g and g.get('floor'):
             break
         time.sleep(0.5)
     # the slums' zone opened: their levels' grounds, a picture and a texture's name each
@@ -278,14 +305,14 @@ def terrain(e):
         .find(b => b.title === %r); if (!b) return null; const r = b.getBoundingClientRect();
         return [r.x + r.width / 2, r.y + r.height / 2]; })()''' % name)
     r = Rec(e)
-    r.at = tile('slum-ground-01') or e.web.center(-300, 20)
+    r.at = tile('Slum flagstones') or e.web.center(-300, 20)
     e.web.mouse('moved', r.at)
     r.frame(600, wait=0.3)
     r.click(300)
     r.move(e.web.center(-300, 20), 10)
     r.drag(e.web.center(300, 20), steps=26, ms=70)
     r.still(2.0, 0.25)
-    at = tile('city-slum-ground-2-ditch-03')
+    at = tile('Cracked slum flagstones')
     if at:
         r.move(at, 12)
         r.hold(300)
@@ -302,61 +329,13 @@ def terrain(e):
     r.save(gif('terrain'))
 
 
-def walls(e):
-    """The industrial zone wall drawn with the mouse from the Terrain tab's Walls: held where a wall
-    starts, dragged, let go, turned; a gate put in place of a wall, a watchtower of a corner."""
-    cd.new_street(e)
-    e.call('set_view', {'game_view': True, 'hour': 11, 'weather': 'few_clouds'})
-    e.call('set_camera', {'position': [0, 55, 70], 'look_at': [0, 0, -5]})
-    e.web.tab('Terrain')
-    e.web.click('Walls')
-    time.sleep(1)
-    card = e.web.evaluate('''(() => { const b = Array.from(document.querySelectorAll("button[aria-pressed]"))
-        .find(b => b.textContent.includes("Industrial zone wall")); if (!b) return null;
-        const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()''')
-    r = Rec(e)
-    r.at = card or e.web.center(-300, 200)
-    r.frame(600)
-    if card:
-        r.click(300)
-    else:
-        e.web.engine('start_build', {'what': 'wall', 'kit': 'j3-ctyind'})
-    time.sleep(2)
-    a, b, c = e.web.center(-260, 120), e.web.center(200, 120), e.web.center(200, -120)
-    r.move(a, 12)
-    r.drag(b, steps=20, ms=70)
-    e.call('select', {'ids': []})
-    r.still(1.2, 0.3)
-    r.drag(c, steps=16, ms=70)
-    e.call('select', {'ids': []})
-    r.still(1.2, 0.3)
-    e.web.engine('start_build', {'what': 'gate', 'kit': 'j3-ctyind'})
-    r.move(e.web.center(-30, 118), 14)
-    r.hold(500)
-    r.click(300)
-    e.call('select', {'ids': []})
-    r.still(1.5, 0.3)
-    e.web.engine('start_build', {'what': 'tower', 'kit': 'j3-ctyind'})
-    r.move(b, 14)
-    r.hold(500)
-    r.click(300)
-    e.call('select', {'ids': []})
-    r.still(1.5, 0.3)
-    e.web.key('Escape')
-    e.web.key('Escape')
-    r.at = e.web.center(300, 220)
-    r.frame(1200, wait=0.5)
-    e.web.tab('Levels')
-    r.save(gif('walls'))
-
-
 def arrows(e):
-    """A wall's orange arrows (the Scale mode, R) dragged: more of its pieces, never stretched."""
+    """A death zone's orange arrows dragged: larger that way, its other side kept."""
     cd.new_street(e)
     e.call('set_view', {'game_view': True, 'hour': 11, 'weather': 'few_clouds'})
-    e.call('build_structure', {'kind': 'wall', 'level': 'ctysluma', 'position': [-8, 0, 0], 'length': 24})
+    z = e.call('place', {'kind': 'gameplay', 'name': 'death_zone', 'position': [-8, 0.5, 0], 'size': [24, 8, 8]})
+    e.call('select', {'ids': [z['nodes'][0]['id']]})
     e.call('set_camera', {'position': [2, 20, 52], 'look_at': [-2, 5, 0]})
-    e.web.key('r')
     time.sleep(4)
     tmp = os.path.join(tempfile.gettempdir(), 'jle-gif-discs.png')
     e.web.mouse('moved', (cd.SIZE[0] - 4, cd.SIZE[1] - 4))
@@ -429,7 +408,7 @@ def gameplay(e):
     r = Rec(e)
     r.frame(500)
     for x, y in ((0, 0), (8, 1), (16, 2), (24, 3), (32, 3)):
-        e.call('place', {'kind': 'shape', 'name': 'box', 'style': 'ctyport', 'position': [x, y, 0], 'size': [4, 1, 4]})
+        e.call('place', {'kind': 'object', 'name': 'plat', 'position': [x, y + 0.5, 0]})
         r.frame(250, wait=0.3)
     e.call('select', {'ids': []})
     for args in ({'name': 'start', 'position': [0, 1, 0], 'yaw_deg': 90},
@@ -441,10 +420,10 @@ def gameplay(e):
         r.frame(700, wait=0.6)
     r.hold(800)
     cd.new_street(e)
-    for x, z in ((-12, -6), (6, 4), (14, -10)):
-        e.call('place', {'kind': 'shape', 'name': 'box', 'position': [x, 0.5, z], 'size': [4, 3, 4]})
+    cd.place_prefabs(e, ['main-town-building-b'], [-35, 0.5, -35])
+    cd.place_prefabs(e, ['haven-tree'], [28, 0.5, 10])
     e.call('select', {'ids': []})
-    e.call('set_camera', {'position': [0, 34, 48], 'look_at': [0, 0, -4]})
+    e.call('set_camera', {'position': [0, 75, 105], 'look_at': [0, 0, -10]})
     e.web.tab('Nav-mesh')
     time.sleep(2)
     r.frame(600)
@@ -462,6 +441,62 @@ def gameplay(e):
     r.save(gif('gameplay'))
 
 
+def zones(e):
+    """Zones known at a glance: one made with the Zones tab's button, given a color and a name in the
+    inspector, written over it in the view; a second one in another color."""
+    cd.new_street(e)
+    e.call('set_view', {'game_view': False})
+    e.call('set_camera', {'position': [0, 20, 32], 'look_at': [0, 2, -2]})
+    e.call('select', {'ids': []})
+    e.web.tab('Zones')
+    time.sleep(2)
+
+    def at(js):
+        return e.web.evaluate("""(() => { const b = %s; if (!b) return null; b.scrollIntoView({block: "center"});
+            const q = b.getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2]; })()""" % js)
+
+    name_field = """[...document.querySelectorAll("aside input")].find((i) => i.title && i.title.startsWith("Written over"))"""
+    create = """[...document.querySelectorAll("aside button")].find((b) => b.textContent.trim() === "Create a zone")"""
+    r = Rec(e)
+    r.at = e.web.center(250, 150)
+    r.frame(600)
+    for spot, size, color, name in ((e.web.center(-150, 40), [16, 7, 16], '22c55e', 'Market music'),
+                                    (e.web.center(110, 0), [12, 6, 12], '3b82f6', 'Port loading')):
+        before = {n['id'] for n in e.call('find_nodes', {'name': 'zone', 'limit': 50})['nodes']}
+        button = at(create)
+        if button:
+            r.move(button, 12)
+            r.click(300)
+        r.move(spot, 14)
+        r.click(400)                                # the zone placed where the cursor is
+        e.web.key('Escape')
+        made = [n['id'] for n in e.call('find_nodes', {'name': 'zone', 'limit': 50})['nodes'] if n['id'] not in before]
+        if not made:
+            continue
+        z = made[0]
+        e.call('set_shape', {'id': z, 'size': size})
+        e.call('select', {'ids': [z]})
+        r.frame(500, wait=0.6)
+        swatch = at("""document.querySelector('aside button[aria-label="#%s"]')""" % color)
+        if swatch:
+            r.move(swatch, 12)
+            r.click(500)
+        field = at(name_field)
+        if field:
+            r.move(field, 10)
+            r.click(200)
+            for k in range(1, len(name) + 1):           # typed
+                e.web.evaluate("""(() => { const i = %s; i.value = %s; })()""" % (name_field, json.dumps(name[:k])))
+                r.frame(60)
+            e.web.evaluate("""(() => { const i = %s; i.dispatchEvent(new Event("change", {bubbles: true})); })()""" % name_field)
+            r.still(1.0, 0.25)
+    e.call('select', {'ids': []})
+    r.at = None
+    r.still(1.5, 0.5)
+    r.hold(800)
+    r.save(gif('zones'))
+
+
 def assistant(e):
     """What an AI assistant builds through the MCP server, call by call, in the window you see."""
     cd.new_street(e)
@@ -476,8 +511,8 @@ def assistant(e):
         ('place  main-town-building-a', lambda: cd.place_prefabs(e, ['main-town-building-a'], [-45, 0.5, -20])),
         ('place  main-town-building-c', lambda: cd.place_prefabs(e, ['main-town-building-c'], [-3, 0.5, -20])),
         ('place  main-town-building-d', lambda: cd.place_prefabs(e, ['main-town-building-d'], [39, 0.5, -20])),
-        ('build_house  level: ctysluma', lambda: e.call('build_house', {'level': 'ctysluma', 'position': [-48, 0.5, 40],
-                                                                         'seed': 2})),
+        ('place  Slum building (two floors)  variant: 2', lambda: e.call('place', {'kind': 'prefab', 'name': 'Slum building (two floors)',
+                                                                                    'variant': 2, 'position': [-48, 0.5, 40]})),
         ('place  small-fountain', lambda: cd.place_prefabs(e, ['small-fountain'], [0, 0.5, 18])),
         ('place  haven-tree  x2', lambda: cd.place_prefabs(e, ['haven-tree', 'haven-tree'], [-25, 0.5, 30], step=50)),
     ]
@@ -494,8 +529,54 @@ def assistant(e):
     r.save(gif('assistant'))
 
 
-CLIPS = (('levels', levels), ('editing', editing), ('prefabs', prefabs), ('terrain', terrain), ('walls', walls),
-         ('arrows', arrows), ('eraser', eraser), ('gameplay', gameplay), ('assistant', assistant))
+
+TUTORIAL_STEPS = ('A new level, for Jak 3', "The street: the slums' flagstones, painted",
+                  "Two of the game's buildings, two variants", 'A footbridge modeled in Blender, placed',
+                  "Jak's start, a checkpoint, a guard's robot", 'The ground creatures walk on, in one click',
+                  "A zone playing the slums' music", 'The check: nothing missing',
+                  'F5: Jak on the footbridge, in the game', 'Exported for the game')
+
+
+def tutorial(e):
+    """The README's tutorial in one picture: its steps one after the other, a caption each, from
+    docs/captures/tutorial/ (capture_docs.py --only tutorial, and the game's window by hand)."""
+    folder = os.path.join(cd.REPO, 'docs', 'captures', 'tutorial')
+    files = sorted(f for f in os.listdir(folder) if f.endswith('.png'))
+    r = Rec.__new__(Rec)
+    r.frames = []
+    font = ImageFont.truetype('arial.ttf', 17) if os.path.exists('C:/Windows/Fonts/arial.ttf') else None
+    for i, f in enumerate(files):
+        im = Image.open(os.path.join(folder, f)).convert('RGB').resize((800, 450), Image.LANCZOS)
+        d = ImageDraw.Draw(im, 'RGBA')
+        text = '%d. %s' % (i + 1, TUTORIAL_STEPS[i] if i < len(TUTORIAL_STEPS) else f)
+        w = d.textlength(text, font=font)
+        d.rounded_rectangle((14, 392, 14 + w + 26, 426), 8, fill=(18, 22, 28, 230), outline=(249, 115, 22, 255))
+        d.text((27, 400), text, fill=(240, 240, 240, 255), font=font)
+        r.frames.append([im, 2200])
+    r.save(gif('tutorial'))
+
+
+def lighting(e):
+    """The Lighting tab: a slum street's light computed, its lamps placed, then the hour going round:
+    the shadows turning with the sun, the lamps lit at night (capture_docs.lighting_level)."""
+    cd.lighting_level(e)
+    cd.lighting_lamps(e)
+    e.call('bake_light', {})
+    e.call('set_view', {'game_view': True, 'hour': 7, 'weather': 'clear'})
+    e.call('set_camera', {'position': [55, 30, 0], 'look_at': [0, 3, 0]})
+    e.web.tab('Lighting')
+    time.sleep(3)
+    r = Rec(e)
+    for k in range(33):                             # 7:00 to 23:00, half an hour a frame
+        e.call('set_view', {'hour': 7 + 0.5 * k})
+        r.frame(220, wait=0.3)
+    r.frame(1600)
+    r.save(gif('lighting'))
+
+
+CLIPS = (('levels', levels), ('editing', editing), ('prefabs', prefabs), ('terrain', terrain),
+         ('arrows', arrows), ('eraser', eraser), ('gameplay', gameplay), ('zones', zones),
+         ('assistant', assistant), ('tutorial', tutorial), ('lighting', lighting))
 
 
 def main():
