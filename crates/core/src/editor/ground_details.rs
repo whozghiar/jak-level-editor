@@ -108,8 +108,8 @@ impl Editor {
 #[cfg(test)]
 mod tests {
   use super::*;
-  use serde_json::json;
   use crate::scene::{Node, NodeKind};
+  use serde_json::json;
 
   /// hills generated: a plain ground, nothing strewn on it; a detail of an older document stays
   /// on the ground raised under it and goes with the ground erased
@@ -120,11 +120,18 @@ mod tests {
     ed.new_level();
     let call = |ed: &mut Editor, name: &str, a: Value| ed.call(name, &a).unwrap();
     call(&mut ed, "start_terrain_brush", json!({}));
-    call(&mut ed, "set_brush", json!({"gen_size": [32, 32], "hills": 0, "seed": 3}));
+    call(
+      &mut ed,
+      "set_brush",
+      json!({"gen_size": [32, 32], "hills": 0, "seed": 3}),
+    );
     let nodes = ed.scene.nodes.len();
     call(&mut ed, "terrain_generate", json!({"at": [0, 0, 0]}));
     let terrain = ed.terrain.node;
-    assert!(terrain != 0 && ed.scene.nodes.len() == nodes + 1, "only the ground");
+    assert!(
+      terrain != 0 && ed.scene.nodes.len() == nodes + 1,
+      "only the ground"
+    );
     // a rock strewn by an older version
     ed.scene.find_mut(terrain).unwrap().extras[K_TERRAIN_KEY] = json!("k1");
     let rock = ed.scene.add(Node {
@@ -133,9 +140,15 @@ mod tests {
       extras: json!({K_GROUND_DETAIL: {"terrain": "k1", "lift": 0.0, "r": 0.5, "flat": false}}),
       ..Default::default()
     });
-    ed.scene.set_world(rock, &Mat4::translate(Vec3::new(1.0, 0.0, 1.0)));
-    let down = |x: f32, dt: f32| json!({"origin": [x, 60.0, 1.0], "dir": [0.0, -1.0, 0.0], "dt": dt});
-    call(&mut ed, "set_brush", json!({"mode": "raise", "size": 12, "strength": 4}));
+    ed.scene
+      .set_world(rock, &Mat4::translate(Vec3::new(1.0, 0.0, 1.0)));
+    let down =
+      |x: f32, dt: f32| json!({"origin": [x, 60.0, 1.0], "dir": [0.0, -1.0, 0.0], "dt": dt});
+    call(
+      &mut ed,
+      "set_brush",
+      json!({"mode": "raise", "size": 12, "strength": 4}),
+    );
     call(&mut ed, "brush_press", down(1.0, 0.2));
     for _ in 0..5 {
       call(&mut ed, "brush_drag", down(1.0, 0.2));
@@ -143,7 +156,10 @@ mod tests {
     call(&mut ed, "brush_release", down(1.0, 0.0));
     let g = node_terrain(ed.scene.find(terrain).unwrap()).unwrap();
     let y = ed.scene.world_of(rock).col3(3).y;
-    assert!(y > 1.0 && (y - terrain_height(&g, 1.0, 1.0).unwrap()).abs() < 0.6, "{y}");
+    assert!(
+      y > 1.0 && (y - terrain_height(&g, 1.0, 1.0).unwrap()).abs() < 0.6,
+      "{y}"
+    );
     call(&mut ed, "set_brush", json!({"mode": "erase", "size": 6}));
     call(&mut ed, "brush_press", down(1.0, 0.016));
     call(&mut ed, "brush_release", down(1.0, 0.0));
@@ -154,9 +170,9 @@ mod tests {
 #[cfg(test)]
 mod brightness_tests {
   use super::*;
-  use serde_json::json;
   use crate::math::Vec4;
   use crate::scene::pick::PickFilter;
+  use serde_json::json;
 
   /// a level's ground style lit like its open ground: the industrial zone's pavement as bright as
   /// where Jak walks (0.39 averaged with its tunnels and covered streets), the desert's cave floor
@@ -280,7 +296,10 @@ mod brightness_tests {
     }
     let lum = |c: [f32; 3]| (c[0] + c[1] + c[2]) / 3.0;
     let (got, want) = (sun / ambient, lum(open[2]) / lum(open[0]));
-    assert!((got - want).abs() < 0.05, "sun {got}, the slums' open ground {want}");
+    assert!(
+      (got - want).abs() < 0.05,
+      "sun {got}, the slums' open ground {want}"
+    );
   }
 
   /// a patch generated on the slums' square as bright as the square under it (lit from its

@@ -89,7 +89,11 @@ pub(super) fn jsonc(
     j += if i == 0 { "\n    " } else { ",\n    " };
     j += a;
   }
-  j += if actors.is_empty() { "]\n}\n" } else { "\n  ]\n}\n" };
+  j += if actors.is_empty() {
+    "]\n}\n"
+  } else {
+    "\n  ]\n}\n"
+  };
   j
 }
 
@@ -447,7 +451,8 @@ pub(super) fn patrol_path(m: &NavMeshData, at: Vec3) -> Value {
     .filter(|p| p.pat & 1 == 0 && p.count >= 3)
     .map(|p| (0..p.count).map(|k| m.origin + m.verts[p.v[k]]).collect())
     .collect();
-  let mean = |c: &Vec<Vec3>| c.iter().fold(Vec3::new(0.0, 0.0, 0.0), |a, &v| a + v) / c.len() as f32;
+  let mean =
+    |c: &Vec<Vec3>| c.iter().fold(Vec3::new(0.0, 0.0, 0.0), |a, &v| a + v) / c.len() as f32;
   // the polygon (convex) under a point: on the same side of each of its edges
   let under = |x: f32, z: f32| {
     polys.iter().find(|c| {
@@ -629,7 +634,9 @@ impl Jak1Nav {
     }
     let at = self.nodes.len();
     let half = (b.hi - b.lo) * 0.5 + Vec3::new(1.0, 5.0, 1.0);
-    self.nodes.push(((b.lo + b.hi) * 0.5, half, Err(Vec::new())));
+    self
+      .nodes
+      .push(((b.lo + b.hi) * 0.5, half, Err(Vec::new())));
     if ids.len() <= 8 {
       self.nodes[at].2 = Err(ids);
       return at;
@@ -638,7 +645,13 @@ impl Jak1Nav {
     let mid = |t: usize| {
       self.tris[t]
         .iter()
-        .map(|&v| if along_x { self.verts[v].x } else { self.verts[v].z })
+        .map(|&v| {
+          if along_x {
+            self.verts[v].x
+          } else {
+            self.verts[v].z
+          }
+        })
         .sum::<f32>()
     };
     ids.sort_by(|a, b| mid(*a).total_cmp(&mid(*b)));

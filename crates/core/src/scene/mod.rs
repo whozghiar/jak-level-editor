@@ -557,7 +557,11 @@ pub fn level_game(game: &str) -> String {
 impl LevelSettings {
   /// the game the level is made for: "jak1", "jak2" or "jak3"
   pub fn game(&self) -> &str {
-    if self.game.is_empty() { "jak3" } else { &self.game }
+    if self.game.is_empty() {
+      "jak3"
+    } else {
+      &self.game
+    }
   }
 
   pub fn to_json(&self) -> Value {
@@ -612,7 +616,11 @@ impl LevelSettings {
         .unwrap_or_default(),
       collision_heights: heights_of(j.get("collision_heights")),
       ocean: s("ocean"),
-      export: j.get("export").filter(|e| e.is_object()).cloned().unwrap_or(Value::Null),
+      export: j
+        .get("export")
+        .filter(|e| e.is_object())
+        .cloned()
+        .unwrap_or(Value::Null),
       project: s("project"),
       game: level_game(&s("game")),
     }

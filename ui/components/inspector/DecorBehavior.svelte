@@ -388,7 +388,12 @@
           moving(d.motion)
             ? setMotion({ turn: 0, sway: 0, animation: 0 })
             : setMotion(
-                d.motion_default ?? { axis: "y", turn: 30, sway: 0, animation: 0 },
+                d.motion_default ?? {
+                  axis: "y",
+                  turn: 30,
+                  sway: 0,
+                  animation: 0,
+                },
               )}
       >
         {#snippet menu()}
@@ -399,7 +404,8 @@
                 <button
                   class="{small} {d.motion.axis === a ? 'text-orange-300' : ''}"
                   aria-pressed={d.motion.axis === a}
-                  onclick={() => setMotion({ axis: a })}>{a.toUpperCase()}</button
+                  onclick={() => setMotion({ axis: a })}
+                  >{a.toUpperCase()}</button
                 >
               {/each}
             </div>

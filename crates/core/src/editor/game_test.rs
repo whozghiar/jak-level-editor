@@ -39,9 +39,9 @@ use serde_json::{Value, json};
 
 use super::assembly::{ExportWork, export_all};
 use super::export::ExportResult;
-use crate::io::game_export::LevelExportOptions;
 use super::{Editor, Job, Notify};
 use crate::i18n::tr;
+use crate::io::game_export::LevelExportOptions;
 use crate::io::game_install::{
   GameInstall, art_group_dgos, copy_folder, find_extraction, find_install, game_version,
   link_folder, read_jsonc,
@@ -296,8 +296,14 @@ Form:";
     );
     assert_eq!(unknown_name("Successfully built all 3 targets"), None);
     for (said, name) in [
-      ("Type Error: Type battlecontroller is not fully defined.", "battlecontroller"),
-      ("No method or function named bot-simple-check-too-far for type sig-atoll", "bot-simple-check-too-far"),
+      (
+        "Type Error: Type battlecontroller is not fully defined.",
+        "battlecontroller",
+      ),
+      (
+        "No method or function named bot-simple-check-too-far for type sig-atoll",
+        "bot-simple-check-too-far",
+      ),
     ] {
       assert_eq!(unknown_name(said).map(|n| n.0).as_deref(), Some(name));
     }
@@ -682,7 +688,11 @@ impl Editor {
       if d.join("custom_assets").is_dir() {
         out.push(d);
       } else {
-        out.extend(list(&d).into_iter().filter(|s| s.join("custom_assets").is_dir()));
+        out.extend(
+          list(&d)
+            .into_iter()
+            .filter(|s| s.join("custom_assets").is_dir()),
+        );
       }
     }
     out
@@ -733,7 +743,12 @@ impl Editor {
           }
         }
       }
-      let code = at.join("goal_src").join("jak3").join("levels").join(&name).join(format!("{name}-obs.gc"));
+      let code = at
+        .join("goal_src")
+        .join("jak3")
+        .join("levels")
+        .join(&name)
+        .join(format!("{name}-obs.gc"));
       if let Ok(text) = std::fs::read_to_string(code) {
         for part in text.split("-zone-levels '(").skip(1) {
           let loads = part.split(')').next().unwrap_or_default();
@@ -809,7 +824,11 @@ impl Editor {
       .unwrap_or(groups[0]);
     let mut others = Vec::new();
     for g in groups.into_iter().filter(|&g| g != main) {
-      let name = self.scene.find(g).map(|n| n.name.clone()).unwrap_or_default();
+      let name = self
+        .scene
+        .find(g)
+        .map(|n| n.name.clone())
+        .unwrap_or_default();
       let folder = test_dir(TRIED).join("linked").join(&name);
       let _ = std::fs::remove_dir_all(&folder);
       let (work, o) = self.linked_export_work(g, &folder.to_string_lossy())?;
@@ -959,19 +978,30 @@ fn copy_prop_models(
   proj: &Path,
   game: &str,
 ) -> Result<Vec<String>, String> {
-  let to = proj.join("custom_assets").join(game).join("models/custom_levels");
+  let to = proj
+    .join("custom_assets")
+    .join(game)
+    .join("models/custom_levels");
   let mut out: Vec<String> = Vec::new();
   for (name, at) in levels {
     let assets = at.join("custom_assets").join(game);
-    let jsonc = read_jsonc(&assets.join("levels").join(&name).join(format!("{name}.jsonc")))?;
+    let jsonc = read_jsonc(
+      &assets
+        .join("levels")
+        .join(&name)
+        .join(format!("{name}.jsonc")),
+    )?;
     for m in jsonc["custom_models"].as_array().into_iter().flatten() {
       let Some(m) = m.as_str().filter(|m| !out.iter().any(|o| o == m)) else {
         continue;
       };
       std::fs::create_dir_all(&to).map_err(|e| e.to_string())?;
       let file = format!("{m}.glb");
-      std::fs::copy(assets.join("models/custom_levels").join(&file), to.join(&file))
-        .map_err(|e| format!("{file}: {e}"))?;
+      std::fs::copy(
+        assets.join("models/custom_levels").join(&file),
+        to.join(&file),
+      )
+      .map_err(|e| format!("{file}: {e}"))?;
       out.push(m.to_string());
     }
   }
@@ -1763,21 +1793,32 @@ mod tests {
     let folder = ed.default_export_options().folder.replace('\\', "/");
     assert!(folder.ends_with("exports/world/isle"), "{folder}");
     // a zone loading a level exported there: built with the try
-    let level = root.join("exports/world/beach/custom_assets").join(TRIED).join("levels/bch");
+    let level = root
+      .join("exports/world/beach/custom_assets")
+      .join(TRIED)
+      .join("levels/bch");
     std::fs::create_dir_all(&level).unwrap();
     std::fs::write(level.join("level-info.gc"), ";; bch").unwrap();
     assert!(ed.start_gameplay_placement("zone", true));
     let z = ed.place_at(&crate::math::Mat4::identity())[0];
-    ed.set_zone(&serde_json::json!({"id": z, "loads": "ctywide-ff bch"})).unwrap();
+    ed.set_zone(&serde_json::json!({"id": z, "loads": "ctywide-ff bch"}))
+      .unwrap();
     let linked = ed.linked_levels();
     assert!(linked.len() == 1 && linked[0].0 == "bch" && linked[0].1.ends_with("beach"));
     // and the levels the zones of that level load (in its code)
     let code = root.join("exports/world/beach/goal_src/jak3/levels/bch");
     std::fs::create_dir_all(&code).unwrap();
-    std::fs::write(code.join("bch-obs.gc"), "(defun jle-bch-zone-f0 ()
+    std::fs::write(
+      code.join("bch-obs.gc"),
+      "(defun jle-bch-zone-f0 ()
   (jle-bch-zone-levels '(ctywide-ff jgl) '(bch))
-").unwrap();
-    let level = root.join("exports/world/jungle/custom_assets").join(TRIED).join("levels/jgl");
+",
+    )
+    .unwrap();
+    let level = root
+      .join("exports/world/jungle/custom_assets")
+      .join(TRIED)
+      .join("levels/jgl");
     std::fs::create_dir_all(&level).unwrap();
     std::fs::write(level.join("level-info.gc"), ";; jgl").unwrap();
     let linked: Vec<String> = ed.linked_levels().into_iter().map(|l| l.0).collect();

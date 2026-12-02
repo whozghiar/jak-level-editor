@@ -45,10 +45,7 @@
   async function gather() {
     busy = true;
     try {
-      await call(
-        "gather_into_project",
-        fresh ? { name } : { project: chosen },
-      );
+      await call("gather_into_project", fresh ? { name } : { project: chosen });
       windows.close("gather");
     } catch (e) {
       toast(String(e), "error");
@@ -73,7 +70,12 @@
   {/each}
 </div>
 <label class="flex cursor-pointer items-center gap-2">
-  <input type="radio" class={check} checked={fresh} onchange={() => (fresh = true)} />
+  <input
+    type="radio"
+    class={check}
+    checked={fresh}
+    onchange={() => (fresh = true)}
+  />
   {t("project.gather.new")}
 </label>
 {#if fresh}

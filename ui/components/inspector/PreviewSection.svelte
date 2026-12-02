@@ -158,7 +158,8 @@
               aria-pressed={now}
               onclick={() => toggle("break")}
             >
-              {#if now && !previewState.paused}<IconPause />{:else}<IconBreak />{/if}
+              {#if now && !previewState.paused}<IconPause />{:else}<IconBreak
+                />{/if}
             </button></span
           >
           <Tip

@@ -42,9 +42,7 @@ use crate::math::{AABB, Mat4, Quat, Ray, Vec3, length, normalize, radians};
 use crate::navmesh::{navmesh_nodes, navmesh_of_node, navmesh_problem};
 use crate::scene::assemblies::find_assemblies;
 use crate::scene::pick::{PickFilter, covered_below, pick};
-use crate::scene::shapes::{
-  ShapeParams, edit_material, node_shape, reshape, texture_from_image,
-};
+use crate::scene::shapes::{ShapeParams, edit_material, node_shape, reshape, texture_from_image};
 use crate::scene::{NodeKind, kind_name};
 use crate::{log_info, strf};
 

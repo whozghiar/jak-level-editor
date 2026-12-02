@@ -151,7 +151,8 @@
           step="0.05"
           bind:value={bake[k as "sun" | "corners"]}
         />
-        <span class="w-9 shrink-0 text-right text-xs text-neutral-300 tabular-nums"
+        <span
+          class="w-9 shrink-0 text-right text-xs text-neutral-300 tabular-nums"
           >{Math.round(bake[k as "sun" | "corners"] * 100)}%</span
         >
       </div>
@@ -196,8 +197,7 @@
       <button
         class={primary}
         disabled={busy || (!bake.daylight && !bake.lamps)}
-        onclick={compute}
-        >{busy ? t("light.busy") : t("light.compute")}</button
+        onclick={compute}>{busy ? t("light.busy") : t("light.compute")}</button
       >
       {#if done}<span class="text-xs text-green-400">{done}</span>{/if}
     </div>

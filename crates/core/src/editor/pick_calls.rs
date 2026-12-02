@@ -98,10 +98,18 @@ impl Editor {
               name = format!("{name}: {}", z.description);
             }
             if !z.loads.is_empty() {
-              name = format!("{name} [{} {}]", crate::i18n::tr("zone.label.loads"), z.loads);
+              name = format!(
+                "{name} [{} {}]",
+                crate::i18n::tr("zone.label.loads"),
+                z.loads
+              );
             }
             if !z.unloads.is_empty() {
-              name = format!("{name} [{} {}]", crate::i18n::tr("zone.label.unloads"), z.unloads);
+              name = format!(
+                "{name} [{} {}]",
+                crate::i18n::tr("zone.label.unloads"),
+                z.unloads
+              );
             }
             json!({"id": n.id, "name": name})
           }

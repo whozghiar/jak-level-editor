@@ -422,7 +422,11 @@ impl Editor {
           self.placing.creature = str_arg(a, "creature").to_string();
         }
         if name == "lamp" {
-          self.placing.lamp = a.get("lamp").filter(|l| l.is_object()).cloned().unwrap_or_default();
+          self.placing.lamp = a
+            .get("lamp")
+            .filter(|l| l.is_object())
+            .cloned()
+            .unwrap_or_default();
         }
         if !self.start_gameplay_placement(name, false) {
           return fail(if name == "creature" {

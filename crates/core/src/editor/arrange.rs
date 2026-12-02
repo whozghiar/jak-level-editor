@@ -310,7 +310,11 @@ pub fn lamp_mesh(rgb: [f32; 3]) -> Arc<Mesh> {
     mesh.prims.push(p);
   };
   let grey = Vec4::new(0.3, 0.3, 0.3, 1.0);
-  add(Vec3::new(0.1, K_LAMP_HEIGHT - 0.3, 0.1), Vec3::default(), grey);
+  add(
+    Vec3::new(0.1, K_LAMP_HEIGHT - 0.3, 0.1),
+    Vec3::default(),
+    grey,
+  );
   add(Vec3::new(0.8, 0.05, 0.8), Vec3::default(), grey);
   add(
     Vec3::new(0.55, 0.6, 0.55),
@@ -1110,24 +1114,40 @@ mod tests {
     ed.set_zone(&json!({"id": zone[0], "music": ""})).unwrap();
     assert_eq!(ed.zone_info(zone[0]).unwrap()["music"], "");
     // the levels it loads and lets go: a list or names separated by spaces
-    ed.set_zone(&json!({"id": zone[0], "loads": ["ctywide-ff", "mydist"], "unloads": "ctysluma ctyindb"}))
-      .unwrap();
+    ed.set_zone(
+      &json!({"id": zone[0], "loads": ["ctywide-ff", "mydist"], "unloads": "ctysluma ctyindb"}),
+    )
+    .unwrap();
     let info = ed.zone_info(zone[0]).unwrap();
     assert!(info["loads"] == "ctywide-ff mydist" && info["unloads"] == "ctysluma ctyindb");
     // a few words saying what it is for: kept, shown by its name, the game never reads them
     ed.set_zone(&json!({"id": zone[0], "description": " Loads the beach
- "})).unwrap();
-    assert_eq!(ed.zone_info(zone[0]).unwrap()["description"], "Loads the beach");
+ "}))
+      .unwrap();
+    assert_eq!(
+      ed.zone_info(zone[0]).unwrap()["description"],
+      "Loads the beach"
+    );
     ed.selection = [zone[0]].into();
-    assert!(ed.labels_call().to_string().contains("zone: Loads the beach"));
+    assert!(
+      ed.labels_call()
+        .to_string()
+        .contains("zone: Loads the beach")
+    );
     // a zone: no assembly of its own (itself)
     ed.select_assembly(zone[0]);
     assert!(ed.selection.len() == 1 && ed.selection.contains(&zone[0]));
     // View > Zones off: neither drawn nor clicked (still in the scene, exported)
     let ray = crate::math::Ray::new(Vec3::new(40.0, 50.0, 0.0), Vec3::new(0.0, -1.0, 0.0));
-    let hit = |ed: &Editor| crate::scene::pick::pick(&ed.scene, &ray, &ed.pick_filter(&json!({}))).node;
+    let hit =
+      |ed: &Editor| crate::scene::pick::pick(&ed.scene, &ray, &ed.pick_filter(&json!({}))).node;
     let drawn = |ed: &Editor| {
-      let r = ed.scene_snapshot().records.into_iter().find(|r| r.id == zone[0]).unwrap();
+      let r = ed
+        .scene_snapshot()
+        .records
+        .into_iter()
+        .find(|r| r.id == zone[0])
+        .unwrap();
       r.flags & crate::editor::protocol::FLAG_VISIBLE != 0
     };
     assert!(hit(&ed) == zone[0] && drawn(&ed));

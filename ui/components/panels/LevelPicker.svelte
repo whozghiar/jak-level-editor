@@ -69,9 +69,12 @@
       game={mark(chosen)}
       level={chosen.role === "main" ? s.document.level : chosen.name}
     />
-    {#if chosen.replaces}{t("project.replaces", chosen.replaces)}{:else if chosen.project}{t(
-        "project.own_level",
-      )}{:else}{t("project.game_level")}{/if}
+    {#if chosen.replaces}{t(
+        "project.replaces",
+        chosen.replaces,
+      )}{:else if chosen.project}{t("project.own_level")}{:else}{t(
+        "project.game_level",
+      )}{/if}
   </p>
 {/if}
 {#if replaces && chosen && own}

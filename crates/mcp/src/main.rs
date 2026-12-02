@@ -222,7 +222,10 @@ fn tools() -> Value {
         ("collision", any("an object as above, or false")),
         ("bounce", any("{height} or false")),
         ("launch", any("{distance, height, yaw, time} or false")),
-        ("motion", any("{axis, turn, sway, period, animation} or false")),
+        (
+          "motion",
+          any("{axis, turn, sway, period, animation} or false")
+        ),
         ("break", any("{strength, contents, count} or false")),
       ],
       &["ids"],
@@ -248,7 +251,9 @@ fn tools() -> Value {
         ("water", str("'swim', 'wade' or ''")),
         (
           "look",
-          str("the water's look: city, sewer, oasis, palace, forest, ruins, nest or ocean (Haven's sea, drawn by the game)"),
+          str(
+            "the water's look: city, sewer, oasis, palace, forest, ruins, nest or ocean (Haven's sea, drawn by the game)"
+          ),
         ),
         ("voice", str("a voice line (zone_choices voices)")),
         ("sound", str("an ambient loop (zone_choices sounds)")),
@@ -258,7 +263,9 @@ fn tools() -> Value {
         ("task", str("a task node of the story (zone_choices tasks)")),
         (
           "color",
-          str("the color the editor draws it in, to know it: 'rrggbb' or '#rrggbb'; '' its default purple")
+          str(
+            "the color the editor draws it in, to know it: 'rrggbb' or '#rrggbb'; '' its default purple"
+          )
         ),
         (
           "loads",
@@ -277,7 +284,9 @@ fn tools() -> Value {
         ),
         (
           "description",
-          str("what the zone is for, in a few words, shown in the editor (the game never reads it)"),
+          str(
+            "what the zone is for, in a few words, shown in the editor (the game never reads it)"
+          ),
         ),
       ],
       &["id"],
@@ -292,10 +301,22 @@ fn tools() -> Value {
        Look at it with set_view hour (night: the lamps). Undoable.",
       vec![
         ("ids", ids("elements to light (none: the whole level)")),
-        ("sun", num("0..1: how much of the day's light comes from the sun (its shadows), 0.4")),
-        ("corners", num("0..1: how dark the corners and what is under a roof get, 0.5")),
-        ("daylight", boolean("the sky and the sun computed (false: kept as they are), true")),
-        ("lamps", boolean("the lamps computed (false: kept as they are), true")),
+        (
+          "sun",
+          num("0..1: how much of the day's light comes from the sun (its shadows), 0.4")
+        ),
+        (
+          "corners",
+          num("0..1: how dark the corners and what is under a roof get, 0.5")
+        ),
+        (
+          "daylight",
+          boolean("the sky and the sun computed (false: kept as they are), true")
+        ),
+        (
+          "lamps",
+          boolean("the lamps computed (false: kept as they are), true")
+        ),
       ],
       &[],
     ),
@@ -307,7 +328,10 @@ fn tools() -> Value {
         ("id", integer("the lamp")),
         ("color", str("'rrggbb'")),
         ("radius", num("meters it lights, 1..100")),
-        ("intensity", num("0..4: 1 the texture at its full color at its foot")),
+        (
+          "intensity",
+          num("0..4: 1 the texture at its full color at its foot")
+        ),
         ("when", str("night (from 18:00 to 6:00), always, flicker")),
       ],
       &["id"],
@@ -499,7 +523,9 @@ fn tools() -> Value {
         ("mirror", boolean("kind 'prefab': mirrored, left to right")),
         (
           "creature",
-          str("kind 'gameplay', name 'creature': its actor type, one of the creatures of the level's game (the `spawn` types of the editor's data/creatures.json; a wrong one answers the list), e.g. grunt for Jak 3 or Jak II, babak for Jak 1")
+          str(
+            "kind 'gameplay', name 'creature': its actor type, one of the creatures of the level's game (the `spawn` types of the editor's data/creatures.json; a wrong one answers the list), e.g. grunt for Jak 3 or Jak II, babak for Jak 1"
+          )
         ),
         (
           "path",
@@ -507,7 +533,9 @@ fn tools() -> Value {
         ),
         (
           "lamp",
-          any("kind 'gameplay', name 'lamp': {color: 'rrggbb', radius (meters it lights, 10), intensity (1: the texture at its full color at its foot), when: night|always|flicker}")
+          any(
+            "kind 'gameplay', name 'lamp': {color: 'rrggbb', radius (meters it lights, 10), intensity (1: the texture at its full color at its foot), when: night|always|flicker}"
+          )
         ),
         (
           "size",

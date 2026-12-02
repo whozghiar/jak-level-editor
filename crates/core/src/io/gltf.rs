@@ -1780,7 +1780,10 @@ impl<'a> ExportContext<'a> {
         *used.entry(p.material).or_default() += p.idx.len();
       }
     }
-    let most = used.into_iter().max_by_key(|&(m, n)| (n, -m)).map(|(m, _)| m);
+    let most = used
+      .into_iter()
+      .max_by_key(|&(m, n)| (n, -m))
+      .map(|(m, _)| m);
     let mut prims = Vec::new();
     for (pi, p) in m.prims.iter().enumerate() {
       if p.idx.is_empty() {
@@ -1973,9 +1976,7 @@ pub fn export_glb(
     // flat: every node at its world matrix, the builder's extras only
     ctx.builder = true;
     ctx.tod_ratios = tod_ratios(scene, &opts.only);
-    ctx.jak1_light = opts
-      .jak1_light
-      .then(crate::scene::jak1_light::jak3_to_jak1);
+    ctx.jak1_light = opts.jak1_light.then(crate::scene::jak1_light::jak3_to_jak1);
     for &id in &opts.only {
       let Some(n) = scene.find(id) else { continue };
       let mut jn = json!({"name": n.name});

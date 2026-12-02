@@ -139,7 +139,9 @@ impl Editor {
     for doc in names {
       for game in ["jak1", "jak2"] {
         if let Some(name) = doc.strip_prefix(game).and_then(|r| r.strip_prefix('-'))
-          && !out.iter().any(|(d, _, _): &(String, &str, String)| d == doc)
+          && !out
+            .iter()
+            .any(|(d, _, _): &(String, &str, String)| d == doc)
         {
           out.push((doc.to_string(), game, name.to_string()));
         }
@@ -187,7 +189,11 @@ impl Editor {
     }
     if let Some(data) = self.game_data() {
       for level in self.region_levels() {
-        for c in data.level(&level).map(|l| l.continues.clone()).unwrap_or_default() {
+        for c in data
+          .level(&level)
+          .map(|l| l.continues.clone())
+          .unwrap_or_default()
+        {
           let p = c.position;
           out.push(json!({
             "level": level,

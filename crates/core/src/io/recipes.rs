@@ -4004,7 +4004,10 @@ mod tests {
       }
     }
     let mut list = Vec::new();
-    files(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/prefabs"), &mut list);
+    files(
+      &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/prefabs"),
+      &mut list,
+    );
     assert!(!list.is_empty());
     let mut wrong = Vec::new();
     for f in list {
@@ -4015,16 +4018,28 @@ mod tests {
           let Some(src) = p["src"].as_i64().filter(|s| *s >= 0) else {
             continue;
           };
-          let game = sources.get(src as usize).and_then(|s| s[0].as_str()).unwrap_or("");
+          let game = sources
+            .get(src as usize)
+            .and_then(|s| s[0].as_str())
+            .unwrap_or("");
           let imported = n["extras"]["og_import"]["game"].as_str().unwrap_or(game);
           let jak1 = game == "jak1";
           if (jak1 && (p["jak2"] == true || imported == "jak2")) || (p["jak1"] == true && !jak1) {
-            wrong.push(format!("{}: {} ({game}, og_import {imported})", f.display(), n["name"]));
+            wrong.push(format!(
+              "{}: {} ({game}, og_import {imported})",
+              f.display(),
+              n["name"]
+            ));
           }
         }
       }
     }
-    assert!(wrong.is_empty(), "{} pieces of Jak 1 named as Jak II's, e.g. {:?}", wrong.len(), &wrong[..wrong.len().min(3)]);
+    assert!(
+      wrong.is_empty(),
+      "{} pieces of Jak 1 named as Jak II's, e.g. {:?}",
+      wrong.len(),
+      &wrong[..wrong.len().min(3)]
+    );
   }
 
   /// a flat sheet facing up gets its copy `thickness` under it and a rim of two triangles per edge

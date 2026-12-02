@@ -375,8 +375,10 @@ pub fn behavior_code(
   )
 
 ",
-        tests.join("
-       ")
+        tests.join(
+          "
+       "
+        )
       );
     }
     if !locked {

@@ -212,7 +212,9 @@ impl Editor {
       }
       "list_levels" => Ok(self.list_levels(game_of(a))),
       "list_projects" => Ok(self.list_projects()),
-      "add_project" => self.add_project_to_document(s(a, "path")).map(|_| Value::Null),
+      "add_project" => self
+        .add_project_to_document(s(a, "path"))
+        .map(|_| Value::Null),
       "get_level_info" => Ok(self.level_info(s(a, "name"))),
       "level_bounds" => Ok(box_json(self.document_level_bounds(u(a, "group")))),
       "document_junction" => Ok(box_json(self.document_junction(u(a, "a"), u(a, "b")))),
@@ -248,7 +250,9 @@ impl Editor {
       "new_project" => self.new_project(s(a, "name")).map(|p| json!({ "path": p })),
       // Levels > Custom: projects (folders of levels), a level made in one, the document's levels
       // moved into one
-      "create_project" => self.create_project(s(a, "name")).map(|p| json!({ "path": p })),
+      "create_project" => self
+        .create_project(s(a, "name"))
+        .map(|p| json!({ "path": p })),
       "new_level_in_project" => self
         .new_level_in_project(s(a, "project"), s(a, "name"))
         .map(|p| json!({ "path": p })),

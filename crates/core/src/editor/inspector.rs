@@ -61,14 +61,18 @@ impl Editor {
         // the game lights the actors' models itself
         self.scene.index_of(id).is_some_and(|i| {
           let n = &self.scene.nodes[i];
-          n.kind == NodeKind::Render && n.mesh.is_some() && cache.actor.get(i).is_none_or(|&a| a == 0)
+          n.kind == NodeKind::Render
+            && n.mesh.is_some()
+            && cache.actor.get(i).is_none_or(|&a| a == 0)
         })
       })
       .collect();
     let live = a["live"].as_bool().unwrap_or(false);
     let changed = self.inspector_edit(&ids, live, "undo.brightness", |scene| {
       for &id in &ids {
-        let Some(n) = scene.find_mut(id) else { continue };
+        let Some(n) = scene.find_mut(id) else {
+          continue;
+        };
         let old = brightness(n);
         scale_light(n, k / old);
         if (k - 1.0).abs() < 1e-4 {
@@ -234,16 +238,30 @@ mod tests {
     let light = |ed: &Editor| {
       let n = ed.scene.find(w).unwrap();
       let t = n.tod.as_ref().unwrap();
-      (n.mesh.as_ref().unwrap().prims[0].col[0].x, t.palette.as_ref().unwrap().rgba[0], t.palette.as_ref().unwrap().rgba[3])
+      (
+        n.mesh.as_ref().unwrap().prims[0].col[0].x,
+        t.palette.as_ref().unwrap().rgba[0],
+        t.palette.as_ref().unwrap().rgba[3],
+      )
     };
-    call(&mut ed, "set_brightness", json!({"value": 0.7, "live": true}));
+    call(
+      &mut ed,
+      "set_brightness",
+      json!({"value": 0.7, "live": true}),
+    );
     call(&mut ed, "set_brightness", json!({"value": 0.5}));
     let (c, r, a) = light(&ed);
-    assert!((c - 0.4).abs() < 1e-4 && r == 100 && a == 128, "{c} {r} {a}");
+    assert!(
+      (c - 0.4).abs() < 1e-4 && r == 100 && a == 128,
+      "{c} {r} {a}"
+    );
     assert_eq!(extras(&ed, w)["og_brightness"], json!(0.5));
     // the other wall shares the mesh: untouched
     let other = ed.scene.find(walls[1]).unwrap();
-    assert!(other.mesh.as_ref().unwrap().prims[0].col.is_empty() || other.mesh.as_ref().unwrap().prims[0].col[0].x != 0.4);
+    assert!(
+      other.mesh.as_ref().unwrap().prims[0].col.is_empty()
+        || other.mesh.as_ref().unwrap().prims[0].col[0].x != 0.4
+    );
     call(&mut ed, "set_brightness", json!({"value": 1.0}));
     let (c, r, _) = light(&ed);
     assert!((c - 0.8).abs() < 1e-4 && r == 200, "{c} {r}");

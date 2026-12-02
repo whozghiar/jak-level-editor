@@ -137,13 +137,13 @@
 
 <!-- its levels; the group icon gathers them into a project -->
 <div class="flex items-center gap-1">
-<h3 class="{heading} flex-1">
-  {t(
-    levels.some((l) => l.role === "added")
-      ? "inspector.added_levels"
-      : "inspector.levels_title",
-  )}
-</h3>
+  <h3 class="{heading} flex-1">
+    {t(
+      levels.some((l) => l.role === "added")
+        ? "inspector.added_levels"
+        : "inspector.levels_title",
+    )}
+  </h3>
   {#if !s.document.project}
     <span class="inline-flex"
       ><button

@@ -200,52 +200,52 @@
 
     <!-- first: a level of its own, or in place of a level of the game (Jak 3's) -->
     {#if jak3}
-    <h3 class={heading}>{t("export.kind")}</h3>
-    <div class="grid grid-cols-2 gap-2">
-      {#each [false, true] as replacing (replacing)}
-        {@const chosen = replacing === !!o.replaces}
-        <button
-          class="flex flex-col gap-1 rounded border p-2 text-left {chosen
-            ? 'border-orange-500 bg-orange-500/15'
-            : 'border-[#2a2a2a] bg-[#0b0b0b] hover:border-[#3a3a3a]'}"
-          aria-pressed={chosen}
-          onclick={() => {
-            if (!o) return;
-            if (!replacing) o.replaces = "";
-            else if (!o.replaces)
-              o.replaces =
-                engine.state.document.replaces ||
-                (replaceable.includes(engine.state.document.level ?? "")
-                  ? engine.state.document.level
-                  : replaceable[0]) ||
-                "";
-          }}
-        >
-          <span
-            class="font-semibold {chosen
-              ? 'text-orange-300'
-              : 'text-neutral-200'}"
-            >{t(replacing ? "export.kind.replace" : "export.kind.own")}</span
+      <h3 class={heading}>{t("export.kind")}</h3>
+      <div class="grid grid-cols-2 gap-2">
+        {#each [false, true] as replacing (replacing)}
+          {@const chosen = replacing === !!o.replaces}
+          <button
+            class="flex flex-col gap-1 rounded border p-2 text-left {chosen
+              ? 'border-orange-500 bg-orange-500/15'
+              : 'border-[#2a2a2a] bg-[#0b0b0b] hover:border-[#3a3a3a]'}"
+            aria-pressed={chosen}
+            onclick={() => {
+              if (!o) return;
+              if (!replacing) o.replaces = "";
+              else if (!o.replaces)
+                o.replaces =
+                  engine.state.document.replaces ||
+                  (replaceable.includes(engine.state.document.level ?? "")
+                    ? engine.state.document.level
+                    : replaceable[0]) ||
+                  "";
+            }}
           >
-          <span class="text-xs text-neutral-400"
-            >{t(
-              replacing ? "export.kind.replace.tip" : "export.kind.own.tip",
-            )}</span
-          >
-        </button>
-      {/each}
-    </div>
-    {#if o.replaces}
-      <label class="flex items-center gap-2">
-        <span class={label}>{t("export.replaces")}</span>
-        <select class={input} bind:value={o.replaces}>
-          {#each replaceable.includes(o.replaces) ? replaceable : [...replaceable, o.replaces] as l (l)}
-            <option value={l}>{l}</option>
-          {/each}
-        </select>
-      </label>
-      <Tip text={t("export.replaces.tip")} placement="left" />
-    {/if}
+            <span
+              class="font-semibold {chosen
+                ? 'text-orange-300'
+                : 'text-neutral-200'}"
+              >{t(replacing ? "export.kind.replace" : "export.kind.own")}</span
+            >
+            <span class="text-xs text-neutral-400"
+              >{t(
+                replacing ? "export.kind.replace.tip" : "export.kind.own.tip",
+              )}</span
+            >
+          </button>
+        {/each}
+      </div>
+      {#if o.replaces}
+        <label class="flex items-center gap-2">
+          <span class={label}>{t("export.replaces")}</span>
+          <select class={input} bind:value={o.replaces}>
+            {#each replaceable.includes(o.replaces) ? replaceable : [...replaceable, o.replaces] as l (l)}
+              <option value={l}>{l}</option>
+            {/each}
+          </select>
+        </label>
+        <Tip text={t("export.replaces.tip")} placement="left" />
+      {/if}
     {/if}
 
     <h3 class={heading}>{t("export.names")}</h3>
@@ -346,8 +346,7 @@
             type="checkbox"
             class={check}
             checked={o.ocean === "city"}
-            onchange={(e) =>
-              (o!.ocean = e.currentTarget.checked ? "city" : "")}
+            onchange={(e) => (o!.ocean = e.currentTarget.checked ? "city" : "")}
           />
           {t("export.ocean")}
         </label>

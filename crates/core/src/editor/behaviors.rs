@@ -394,7 +394,11 @@ impl Editor {
       for e in std::fs::read_dir(&levels).into_iter().flatten().flatten() {
         if e.path().join("level-info.gc").is_file() {
           let name = e.file_name().to_string_lossy().into_owned();
-          let project = dir.file_name().unwrap_or_default().to_string_lossy().into_owned();
+          let project = dir
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
           out.push(json!({"name": name, "kind": "custom", "project": project}));
         }
       }
@@ -483,8 +487,17 @@ impl Editor {
     for k in ["loads", "unloads", "description", "color"] {
       if let Some(v) = a.get(k) {
         j[k] = match v.as_array() {
-          Some(list) => list.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" ").into(),
-          None => v.as_str().unwrap_or_default().trim_start_matches('#').into(),
+          Some(list) => list
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join(" ")
+            .into(),
+          None => v
+            .as_str()
+            .unwrap_or_default()
+            .trim_start_matches('#')
+            .into(),
         };
       }
     }

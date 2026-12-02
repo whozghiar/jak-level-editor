@@ -67,7 +67,11 @@ the export and the level's code make up for what it does not write (below).
       "- `{code_dir}{code_stem}.gc`: the behaviors set in the editor (the level's code).\n"
     );
   }
-  if rep.files.iter().any(|f| f.contains("/models/custom_levels/")) {
+  if rep
+    .files
+    .iter()
+    .any(|f| f.contains("/models/custom_levels/"))
+  {
     md += "- `custom_assets/jak3/models/custom_levels/`: the models of the props of Jak 1 that move or break in the game, made art groups by the `build-actor` lines below.\n";
   }
   md += &format!(

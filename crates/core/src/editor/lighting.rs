@@ -101,8 +101,10 @@ impl Editor {
     ));
     let seconds = started.elapsed().as_secs_f32();
     crate::log_info!(tr("log.bake_light"), report.nodes, report.lamps, seconds);
-    Ok(json!({"nodes": report.nodes, "vertices": report.vertices, "lamps": report.lamps,
-      "seconds": seconds}))
+    Ok(
+      json!({"nodes": report.nodes, "vertices": report.vertices, "lamps": report.lamps,
+      "seconds": seconds}),
+    )
   }
 
   /// `set_lamp {id, color?, radius?, intensity?, when?}`: a lamp's settings, its light around it
@@ -196,29 +198,53 @@ mod tests {
       let n = ed.scene.find(floor).unwrap();
       let Some(tod) = &n.tod else { return 0 };
       let pal = tod.palette.as_ref().unwrap();
-      (0..pal.size()).map(|c| pal.rgba[c * 32 + 20] as u32).max().unwrap_or(0)
+      (0..pal.size())
+        .map(|c| pal.rgba[c * 32 + 20] as u32)
+        .max()
+        .unwrap_or(0)
     };
     assert_eq!(lit(&ed), 0);
-    ed.call("start_gameplay_placement", &json!({"what": "lamp", "once": true,
-      "lamp": {"color": "ffffff", "radius": 8.0, "when": "night"}}))
-      .unwrap();
+    ed.call(
+      "start_gameplay_placement",
+      &json!({"what": "lamp", "once": true,
+      "lamp": {"color": "ffffff", "radius": 8.0, "when": "night"}}),
+    )
+    .unwrap();
     ed.place_at(&crate::math::Mat4::identity());
     let lamp = ed.primary;
-    assert!(lit(&ed) > 40, "the floor lit at night by the lamp: {}", lit(&ed));
+    assert!(
+      lit(&ed) > 40,
+      "the floor lit at night by the lamp: {}",
+      lit(&ed)
+    );
     // its settings: always on, red; the night's palette empty again
-    ed.call("set_lamp", &json!({"id": lamp, "when": "always", "color": "ff0000"}))
-      .unwrap();
+    ed.call(
+      "set_lamp",
+      &json!({"id": lamp, "when": "always", "color": "ff0000"}),
+    )
+    .unwrap();
     assert!(lit(&ed) < 5, "{}", lit(&ed));
     let list = ed.call("gameplay_list", &json!({})).unwrap();
-    let item = list.as_array().unwrap().iter().find(|i| i["id"] == lamp).unwrap();
-    assert_eq!((item["kind"].as_str(), item["lamp"]["when"].as_str()), (Some("lamp"), Some("always")));
+    let item = list
+      .as_array()
+      .unwrap()
+      .iter()
+      .find(|i| i["id"] == lamp)
+      .unwrap();
+    assert_eq!(
+      (item["kind"].as_str(), item["lamp"]["when"].as_str()),
+      (Some("lamp"), Some("always"))
+    );
     // deleted: no light of its own left, undone: back
     ed.selection = [lamp].into_iter().collect();
     ed.primary = lamp;
     ed.delete_selection();
     let n = ed.scene.find(floor).unwrap();
     let pal = n.tod.as_ref().unwrap().palette.as_ref().unwrap();
-    assert!((0..pal.size()).all(|c| pal.rgba[c * 32 + 24] < 10), "always-on palette as before");
+    assert!(
+      (0..pal.size()).all(|c| pal.rgba[c * 32 + 24] < 10),
+      "always-on palette as before"
+    );
     ed.undo_redo(true);
     assert!(ed.scene.find(lamp).is_some());
     // the whole level computed: one undo step

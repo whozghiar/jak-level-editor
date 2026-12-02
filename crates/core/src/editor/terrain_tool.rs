@@ -20,7 +20,6 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 
-
 use super::remote::Reply;
 use super::{Editor, ToolMode};
 use crate::history::NodeChange;

@@ -557,11 +557,16 @@ fn groups() {
     set_group_tag(n, if prefab { 9 } else { 10 }, "stall", prefab);
   }
   let click = |ed: &mut Editor, id: u32, prefab: bool| {
-    ed.call("select_only", &json!({"id": id, "prefab": prefab})).unwrap();
+    ed.call("select_only", &json!({"id": id, "prefab": prefab}))
+      .unwrap();
     ed.selection.len()
   };
   assert_eq!(
-    (click(&mut ed, ida, true), click(&mut ed, ida, false), click(&mut ed, copies[0], true)),
+    (
+      click(&mut ed, ida, true),
+      click(&mut ed, ida, false),
+      click(&mut ed, copies[0], true)
+    ),
     (2, 1, 1),
     "groups: a prefab selected whole by a click"
   );
@@ -729,15 +734,29 @@ fn editor_calls() {
   std::fs::create_dir_all(&world).unwrap();
   std::fs::copy(&path, world.join("isle.glb")).unwrap();
   let list = ed.call("list_projects", &json!({})).unwrap()["levels"].clone();
-  let of = |n: &str| list.as_array().unwrap().iter().find(|l| l["name"] == n).cloned().unwrap();
+  let of = |n: &str| {
+    list
+      .as_array()
+      .unwrap()
+      .iter()
+      .find(|l| l["name"] == n)
+      .cloned()
+      .unwrap()
+  };
   assert!(of("My-town")["in_document"] == "open" && of("My-town")["dgo"] == "");
   assert!(of("isle")["dgo"] == "world" && of("isle")["in_document"] == "");
   let isle = of("isle")["background"].as_str().unwrap().to_string();
   let count = ed.scene.nodes.len();
   ed.call("add_project", &json!({"path": isle})).unwrap();
   assert!(ed.level_in_document("isle") && ed.scene.nodes.len() == 2 * count + 1);
-  assert!(ed.call("add_project", &json!({"path": isle})).is_err(), "once");
-  assert!(ed.call("add_project", &json!({"path": path})).is_err(), "not itself");
+  assert!(
+    ed.call("add_project", &json!({"path": isle})).is_err(),
+    "once"
+  );
+  assert!(
+    ed.call("add_project", &json!({"path": path})).is_err(),
+    "not itself"
+  );
   let added = ed.call("list_projects", &json!({})).unwrap();
   assert!(added.to_string().contains(r#""in_document":"added""#));
   ed.call("undo", &json!({})).unwrap();

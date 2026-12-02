@@ -28,7 +28,9 @@
     jak2: "Jak II",
     jak3: "Jak 3",
   };
-  const title = $derived(g === "custom" ? t("levels.custom_mark.tip") : names[g]);
+  const title = $derived(
+    g === "custom" ? t("levels.custom_mark.tip") : names[g],
+  );
 </script>
 
 <span

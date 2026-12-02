@@ -216,7 +216,9 @@ fn lamps(scene: &Scene) -> Vec<Lamp> {
     if n.kind != NodeKind::Actor || !cache.visible[i] || cache.reference[i] {
       continue;
     }
-    let Some(l) = lamp_of(&n.extras) else { continue };
+    let Some(l) = lamp_of(&n.extras) else {
+      continue;
+    };
     out.push(Lamp {
       pos: lamp_position(&cache.worlds[i]),
       rgb: l.rgb(),
@@ -246,7 +248,8 @@ fn sky_directions() -> [Vec3; K_SKY_RAYS] {
 }
 
 fn hash01(p: Vec3) -> f32 {
-  let mut x = (p.x * 73.0) as i32 as u32 ^ ((p.y * 179.0) as i32 as u32).rotate_left(11)
+  let mut x = (p.x * 73.0) as i32 as u32
+    ^ ((p.y * 179.0) as i32 as u32).rotate_left(11)
     ^ ((p.z * 283.0) as i32 as u32).rotate_left(22);
   x ^= x >> 16;
   x = x.wrapping_mul(0x7feb352d);
@@ -268,9 +271,19 @@ struct Vertex {
 
 /// the light of a vertex: its 8 palettes. Its own light (the game's artists', a new ground's) times
 /// the shadows and the dark corners found (1 in the open), plus the lamps' light.
-fn light(v: &Vertex, occ: &Occluders, lamps: &[Lamp], sky: &[Vec3; K_SKY_RAYS], s: &BakeSettings) -> [u8; 32] {
+fn light(
+  v: &Vertex,
+  occ: &Occluders,
+  lamps: &[Lamp],
+  sky: &[Vec3; K_SKY_RAYS],
+  s: &BakeSettings,
+) -> [u8; 32] {
   let mut out = v.current;
-  let n = if length(v.n) > 0.5 { v.n } else { Vec3::new(0.0, 1.0, 0.0) };
+  let n = if length(v.n) > 0.5 {
+    v.n
+  } else {
+    Vec3::new(0.0, 1.0, 0.0)
+  };
   let o = v.p + n * 0.04;
   // palette k of its own light, times `f`, plus `add` (the color at its brightest times it)
   let base = brightest(&v.unlit);
@@ -317,9 +330,18 @@ fn light(v: &Vertex, occ: &Occluders, lamps: &[Lamp], sky: &[Vec3; K_SKY_RAYS], 
           reached += c;
         }
       }
-      put(&mut out, k + 1, if lit { 1.0 } else { 1.0 - shade }, [0.0; 3]);
+      put(
+        &mut out,
+        k + 1,
+        if lit { 1.0 } else { 1.0 - shade },
+        [0.0; 3],
+      );
     }
-    let unshadowed = if faced > 0.0 { reached / faced } else { sky_light };
+    let unshadowed = if faced > 0.0 {
+      reached / faced
+    } else {
+      sky_light
+    };
     let f0 = K_LIFT + (1.0 - K_LIFT) * ((1.0 - s.sun) * sky_light + s.sun * unshadowed);
     put(&mut out, 0, f0, [0.0; 3]);
   }
@@ -422,9 +444,22 @@ fn unlit_of(scene: &Scene, i: usize, ratios: &dyn Fn() -> [f32; 8]) -> TodColors
       .map_or(Vec4::new(1.0, 1.0, 1.0, 1.0), |m| m.base_color);
     let mut index = Vec::with_capacity(p.pos.len());
     for v in 0..p.pos.len() {
-      let c = p.col.get(v).copied().unwrap_or(Vec4::new(1.0, 1.0, 1.0, 1.0));
-      let shown = Vec4::new(c.x * base_color.x, c.y * base_color.y, c.z * base_color.z, c.w);
-      index.push(add_color(&mut colors, &mut palette, tod_from_color(shown, &ratios)));
+      let c = p
+        .col
+        .get(v)
+        .copied()
+        .unwrap_or(Vec4::new(1.0, 1.0, 1.0, 1.0));
+      let shown = Vec4::new(
+        c.x * base_color.x,
+        c.y * base_color.y,
+        c.z * base_color.z,
+        c.w,
+      );
+      index.push(add_color(
+        &mut colors,
+        &mut palette,
+        tod_from_color(shown, &ratios),
+      ));
     }
     t.index.push(index);
   }
@@ -440,7 +475,16 @@ pub fn bake_light(scene: &mut Scene, ids: &[u32], s: &BakeSettings) -> Result<Ba
   let targets = bake_targets(scene, ids);
   let vertices: usize = targets
     .iter()
-    .map(|&i| scene.nodes[i].mesh.as_ref().unwrap().prims.iter().map(|p| p.pos.len()).sum::<usize>())
+    .map(|&i| {
+      scene.nodes[i]
+        .mesh
+        .as_ref()
+        .unwrap()
+        .prims
+        .iter()
+        .map(|p| p.pos.len())
+        .sum::<usize>()
+    })
     .sum();
   if vertices > K_BAKE_MAX_VERTICES {
     return Err(format!("{vertices} > {K_BAKE_MAX_VERTICES}"));
@@ -481,7 +525,9 @@ pub fn bake_light(scene: &mut Scene, ids: &[u32], s: &BakeSettings) -> Result<Ba
     let w = &cache.worlds[i];
     let color = |t: &TodColors, pi: usize, v: usize| -> [u8; 32] {
       let at = t.index[pi][v] as usize * 32;
-      t.palette.as_ref().unwrap().rgba[at..at + 32].try_into().unwrap()
+      t.palette.as_ref().unwrap().rgba[at..at + 32]
+        .try_into()
+        .unwrap()
     };
     // its glows: far brighter than most of it
     let lum = |c: &[u8; 32]| {
@@ -512,7 +558,9 @@ pub fn bake_light(scene: &mut Scene, ids: &[u32], s: &BakeSettings) -> Result<Ba
 
   // the rays, on every core
   let mut lit: Vec<[u8; 32]> = vec![[0; 32]; all.len()];
-  let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).max(1);
+  let threads = std::thread::available_parallelism()
+    .map_or(4, |n| n.get())
+    .max(1);
   let chunk = all.len().div_ceil(threads).max(1);
   std::thread::scope(|sc| {
     for (vs, out) in all.chunks(chunk).zip(lit.chunks_mut(chunk)) {
@@ -614,7 +662,11 @@ mod tests {
     let mut p = crate::scene::Primitive::default();
     for z in 0..=d {
       for x in 0..=w {
-        p.pos.push(Vec3::new(x as f32 - w as f32 / 2.0, 0.0, z as f32 - d as f32 / 2.0));
+        p.pos.push(Vec3::new(
+          x as f32 - w as f32 / 2.0,
+          0.0,
+          z as f32 - d as f32 / 2.0,
+        ));
         p.nrm.push(Vec3::new(0.0, 1.0, 0.0));
       }
     }
@@ -647,7 +699,12 @@ mod tests {
         let up = p.nrm.get(v).is_some_and(|n| n.y > 0.9);
         if up && d < best.0 {
           let c = tod.index[pi][v] as usize * 32;
-          best = (d, tod.palette.as_ref().unwrap().rgba[c..c + 32].try_into().unwrap());
+          best = (
+            d,
+            tod.palette.as_ref().unwrap().rgba[c..c + 32]
+              .try_into()
+              .unwrap(),
+          );
         }
       }
     }
@@ -659,7 +716,12 @@ mod tests {
     // a ground, a roof over part of it, a lamp lit at night near the other end
     let mut s = Scene::new();
     let ground = add_grid(&mut s, 40, 10);
-    add_box(&mut s, "roof", Vec3::new(10.0, 0.5, 30.0), Vec3::new(-12.0, 4.0, 0.0));
+    add_box(
+      &mut s,
+      "roof",
+      Vec3::new(10.0, 0.5, 30.0),
+      Vec3::new(-12.0, 4.0, 0.0),
+    );
     let lamp = s.add(Node {
       name: "lamp".into(),
       kind: NodeKind::Actor,
@@ -675,12 +737,26 @@ mod tests {
     // the ground under the roof: darker than in the open, out of the sun
     let open = palettes_at(&s, ground, Vec3::new(5.0, 0.0, 0.0));
     let under = palettes_at(&s, ground, Vec3::new(-12.0, 0.0, 0.0));
-    assert!(open[0] > 110 && (under[0] as u32) < open[0] as u32 * 3 / 4, "{} {}", open[0], under[0]);
+    assert!(
+      open[0] > 110 && (under[0] as u32) < open[0] as u32 * 3 / 4,
+      "{} {}",
+      open[0],
+      under[0]
+    );
     // the high sun's palettes: none under the roof (the low sun's gets under its edge)
-    assert!(open[8] > 10 && under[8] < open[8] / 3 && under[12] < open[12] / 3, "{:?} {:?}", &open[4..20], &under[4..20]);
+    assert!(
+      open[8] > 10 && under[8] < open[8] / 3 && under[12] < open[12] / 3,
+      "{:?} {:?}",
+      &open[4..20],
+      &under[4..20]
+    );
     // the lamp: its color near it, at night (palette 5), nothing far from it
     let near = palettes_at(&s, ground, Vec3::new(14.0, 0.0, 0.0));
-    assert!(near[20] > 60 && near[20] as u32 > near[21] as u32 * 2 && near[22] < 5, "{:?}", &near[20..24]);
+    assert!(
+      near[20] > 60 && near[20] as u32 > near[21] as u32 * 2 && near[22] < 5,
+      "{:?}",
+      &near[20..24]
+    );
     assert!(open[20] < 5, "{}", open[20]);
     // computing again changes nothing (its own color kept)
     let again = bake_light(&mut s, &[], &BakeSettings::default()).unwrap();
@@ -694,7 +770,12 @@ mod tests {
     };
     bake_light(&mut s, &[ground], &only).unwrap();
     let moved = palettes_at(&s, ground, Vec3::new(5.0, 0.0, 0.0));
-    assert!(moved[20] > 60 && moved[0] == open[0], "{} {}", moved[20], moved[0]);
+    assert!(
+      moved[20] > 60 && moved[0] == open[0],
+      "{} {}",
+      moved[20],
+      moved[0]
+    );
     assert!(palettes_at(&s, ground, Vec3::new(14.0, 0.0, 0.0))[20] < 5);
   }
 }

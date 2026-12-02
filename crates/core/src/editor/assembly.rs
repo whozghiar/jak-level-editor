@@ -62,7 +62,11 @@ pub(crate) fn linked_groups(scene: &Scene) -> Vec<u32> {
 
 /// A linked level's project read into its group (what the group held before replaced, the group
 /// back at the origin: its moves were saved into the level), its settings kept on the group
-pub(crate) fn read_linked_level(scene: &mut Scene, group: u32, library: &str) -> Result<(), String> {
+pub(crate) fn read_linked_level(
+  scene: &mut Scene,
+  group: u32,
+  library: &str,
+) -> Result<(), String> {
   let link = scene
     .find(group)
     .and_then(|g| g.extras[K_LINK].as_str())
@@ -303,7 +307,10 @@ impl Editor {
     if folder.is_empty() {
       return Err(tr("save.bad_name").to_string());
     }
-    let dir = Path::new(project).parent().ok_or("no folder")?.join(&folder);
+    let dir = Path::new(project)
+      .parent()
+      .ok_or("no folder")?
+      .join(&folder);
     let file = dir.join(format!("{folder}.glb"));
     if file.exists() {
       return Err(strf!(tr("project.exists"), &folder));
@@ -340,7 +347,10 @@ impl Editor {
     } else {
       project.to_string()
     };
-    let into = Path::new(&target).parent().ok_or("no folder")?.to_path_buf();
+    let into = Path::new(&target)
+      .parent()
+      .ok_or("no folder")?
+      .to_path_buf();
     let same = |a: &Path, b: &Path| {
       let a = std::fs::canonicalize(a).ok();
       a.is_some() && a == std::fs::canonicalize(b).ok()
@@ -362,7 +372,10 @@ impl Editor {
       }
       let to_dir = into.join(dir.file_name().unwrap_or_default());
       if to_dir.exists() {
-        return Err(strf!(tr("project.exists"), &to_dir.to_string_lossy().into_owned()));
+        return Err(strf!(
+          tr("project.exists"),
+          &to_dir.to_string_lossy().into_owned()
+        ));
       }
       // out of the project it was in
       if let Some(old) = dir.parent()
@@ -450,7 +463,8 @@ impl Editor {
     let w = sc.world_of(group);
     let mut s = Scene::new();
     s.settings = LevelSettings::from_json(
-      &sc.find(group)
+      &sc
+        .find(group)
         .map(|g| g.extras[K_SETTINGS].clone())
         .unwrap_or_default(),
     );
@@ -463,7 +477,10 @@ impl Editor {
         n.local = Transform::from_matrix(&(w * n.local.matrix()));
       }
       for p in n.mesh.iter().flat_map(|m| &m.prims) {
-        let t = sc.materials.get(p.material as usize).map_or(-1, |m| m.texture);
+        let t = sc
+          .materials
+          .get(p.material as usize)
+          .map_or(-1, |m| m.texture);
         if t >= 0
           && let Some(u) = used.get_mut(t as usize)
         {
@@ -571,7 +588,13 @@ pub(super) fn export_all(works: Vec<ExportWork>) -> ExportResult {
     read.extend(more);
     let failed = r.is_err();
     if let Ok(rep) = &r {
-      log_info!(tr("log.exported_for_game"), &name, &rep.dir, rep.meshes, rep.actors);
+      log_info!(
+        tr("log.exported_for_game"),
+        &name,
+        &rep.dir,
+        rep.meshes,
+        rep.actors
+      );
     }
     last = (r.map_err(|e| format!("{name}: {e}")), name);
     if failed {
@@ -635,7 +658,10 @@ mod tests {
     let house = back.nodes.iter().find(|n| n.name == "house").unwrap();
     assert_eq!(house.parent, 0);
     assert_eq!(house.local.t.x, 5.0);
-    assert_eq!(back.nodes.iter().find(|n| n.name == "door").unwrap().parent, house.id);
+    assert_eq!(
+      back.nodes.iter().find(|n| n.name == "door").unwrap().parent,
+      house.id
+    );
 
     // saved: the level into its project, the world's file keeps the group alone
     ed.save_linked_levels().unwrap();
@@ -709,7 +735,10 @@ mod tests {
     let n = ed.scene.find(roots[0]).unwrap();
     assert_eq!(n.parent, g);
     assert_eq!(ed.level_of(roots[0]), g);
-    assert_eq!(ed.scene.world_of(roots[0]).col3(3), Vec3::new(5.0, 2.0, 0.0));
+    assert_eq!(
+      ed.scene.world_of(roots[0]).col3(3),
+      Vec3::new(5.0, 2.0, 0.0)
+    );
     assert!(ed.scene.find(own[0]).is_some(), "one start a level");
     // the level of the game it replaces, chosen and undone
     ed.set_level_replaces(g, "ctysluma").unwrap();

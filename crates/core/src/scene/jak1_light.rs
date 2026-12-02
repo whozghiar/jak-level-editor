@@ -239,12 +239,23 @@ mod tests {
     let shown: f32 = (0..8)
       .map(|k| noon.times[k][0] * noon.times[k][3] * c[k * 4] as f32)
       .sum();
-    assert!((j1[2 * 4] as f32 - shown).abs() <= 1.0, "noon {} against {shown}", j1[8]);
+    assert!(
+      (j1[2 * 4] as f32 - shown).abs() <= 1.0,
+      "noon {} against {shown}",
+      j1[8]
+    );
     for (j, hour) in [(1, "morning"), (3, "afternoon"), (4, "sunset")] {
-      assert!(j1[j * 4] as f32 > 0.6 * shown, "{hour}: {} against noon's {shown}", j1[j * 4]);
+      assert!(
+        j1[j * 4] as f32 > 0.6 * shown,
+        "{hour}: {} against noon's {shown}",
+        j1[j * 4]
+      );
     }
     let before = c[2 * 4] as f32;
-    assert!(before <= 0.3 * shown, "written as Jak 3's: {before} at Jak 1's noon, {shown} shown");
+    assert!(
+      before <= 0.3 * shown,
+      "written as Jak 3's: {before} at Jak 1's noon, {shown} shown"
+    );
     assert_eq!(j1[3], c[3]);
     // Jak 1's own palette there and back: its day within 20%
     let jak1 = [60u8, 110, 150, 120, 70, 0, 40, 35];
@@ -256,7 +267,10 @@ mod tests {
     let back = colors_for_jak1(&q.rgba[..32].try_into().unwrap(), &w);
     for j in 1..4 {
       let (a, b) = (jak1[j] as f32, back[j * 4] as f32);
-      assert!((a - b).abs() <= 0.2 * a, "palette {j}: {b} back, {a} at first");
+      assert!(
+        (a - b).abs() <= 0.2 * a,
+        "palette {j}: {b} back, {a} at first"
+      );
     }
   }
 }

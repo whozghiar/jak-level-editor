@@ -738,9 +738,8 @@ pub fn export_level(
   } else {
     Vec::new()
   };
-  let nav_under = |p: Vec3| {
-    navmesh_under(&o.navmeshes, p).filter(|&k| game != "jak1" || jak1_navs[k].is_some())
-  };
+  let nav_under =
+    |p: Vec3| navmesh_under(&o.navmeshes, p).filter(|&k| game != "jak1" || jak1_navs[k].is_some());
   // first the actors exported and their names (no other actor of the level has it), by their id
   // in the game: the links between actors by id become links by name (the builder numbers the
   // actors again)
@@ -783,10 +782,7 @@ pub fn export_level(
       }
       // the objects of the catalog are Jak 3's; Jak 1's and Jak II's levels get their creatures
       // (data/creatures.json)
-      let spawn = n
-        .extras
-        .get(K_SPAWN)
-        .and_then(|_| spawn_of(game, etype));
+      let spawn = n.extras.get(K_SPAWN).and_then(|_| spawn_of(game, etype));
       if !jak3 && spawn.is_none() {
         if exported_part(i) && cache.visible[i] && !etype.is_empty() {
           notes.add("export.note.game_actors", etype, 1);
@@ -969,10 +965,7 @@ pub fn export_level(
       }
     }
     // a creature of Jak 1 or Jak II: its code and models, from data/creatures.json
-    let spawn = n
-      .extras
-      .get(K_SPAWN)
-      .and_then(|_| spawn_of(game, &e.ty));
+    let spawn = n.extras.get(K_SPAWN).and_then(|_| spawn_of(game, &e.ty));
     if let Some(s) = spawn.filter(|_| !jak3) {
       need(&s.code);
       art_groups.extend(s.art.iter().cloned());
@@ -1084,7 +1077,10 @@ pub fn export_level(
         );
       }
       if !jak3 {
-        lump.insert("path".into(), other_games::patrol_path(&o.navmeshes[k], pos));
+        lump.insert(
+          "path".into(),
+          other_games::patrol_path(&o.navmeshes[k], pos),
+        );
       }
     }
     for (tag, v) in spawn.iter().flat_map(|s| &s.lump) {
@@ -1213,7 +1209,10 @@ pub fn export_level(
     // builder's art group alone leaving some out (the bottom of the airlock door's frame drawn as
     // a checkerboard)
     for c in scene.children(n.id) {
-      let Some(m) = scene.find(c).filter(|m| m.extras.get("og_actor_visual").is_some()) else {
+      let Some(m) = scene
+        .find(c)
+        .filter(|m| m.extras.get("og_actor_visual").is_some())
+      else {
         continue;
       };
       for p in m.mesh.iter().flat_map(|mesh| &mesh.prims) {
@@ -1638,11 +1637,7 @@ pub fn export_level(
 {generated}",
       o.name
     );
-    let gc_dir = top
-      .join("goal_src")
-      .join(game)
-      .join("levels")
-      .join(&o.name);
+    let gc_dir = top.join("goal_src").join(game).join("levels").join(&o.name);
     let _ = std::fs::create_dir_all(&gc_dir);
     let gc_path = gc_dir.join(format!("{code_stem}.gc"));
     write_text(&gc_path, &gc)?;
@@ -1667,7 +1662,11 @@ pub fn export_level(
   if !generated.is_empty() {
     gd += &format!("  \"{code_stem}.o\"\n");
   }
-  for ag in art_groups.iter().cloned().chain(props.models.iter().map(|m| format!("{m}-ag"))) {
+  for ag in art_groups
+    .iter()
+    .cloned()
+    .chain(props.models.iter().map(|m| format!("{m}-ag")))
+  {
     gd += &format!("  \"{ag}.go\"\n");
   }
   gd += &format!("  \"{}.go\"\n  ))\n", o.name);
@@ -1737,8 +1736,11 @@ pub fn export_level(
     // the game's own definition stays as it is (continue points, music, missions...): a line after
     // it gives its nickname, the DGO the game loads for it, this level's, as the try does
     let ocean = if o.ocean == "city" {
-      format!("
-(set! (-> {} ocean) '*ocean-map-city*)", o.replaces)
+      format!(
+        "
+(set! (-> {} ocean) '*ocean-map-city*)",
+        o.replaces
+      )
     } else {
       String::new()
     };

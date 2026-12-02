@@ -654,7 +654,12 @@ fn a_level_without_collision_keeps_one_face() {
   let data = real_data();
   let tmp = temp_dir("game-export-backdrop");
   let mut d = Scene::new();
-  let mut n = render("far-hills", make_box("hills", -1), 0, Vec3::new(0.0, 0.0, 0.0));
+  let mut n = render(
+    "far-hills",
+    make_box("hills", -1),
+    0,
+    Vec3::new(0.0, 0.0, 0.0),
+  );
   n.local.s = Vec3::new(20.0, 20.0, 20.0);
   n.extras = json!({ "og_decor": {"collision": {"kind": "none"}} });
   d.add(n);
@@ -672,7 +677,10 @@ fn a_level_without_collision_keeps_one_face() {
   let extras = glb_extras(&read_glb_json(&dir.join("my-hills.glb")));
   assert_eq!(extras["far-hills"]["ignore"], 1);
   let under = &extras["my-hills-collision-under"];
-  assert!(under["set_collision"] == 1 && under["set_invisible"] == 1, "{extras:?}");
+  assert!(
+    under["set_collision"] == 1 && under["set_invisible"] == 1,
+    "{extras:?}"
+  );
   // and one beyond it: the builder's grid a cell on each axis
   assert_eq!(extras["my-hills-collision-span"]["set_collision"], 1);
 }
@@ -695,7 +703,12 @@ fn a_part_without_material_takes_its_meshs() {
     q.x += 3.0;
   }
   mesh.prims.push(bare);
-  d.add(render("ground", Arc::new(mesh), 0, Vec3::new(0.0, 0.0, 0.0)));
+  d.add(render(
+    "ground",
+    Arc::new(mesh),
+    0,
+    Vec3::new(0.0, 0.0, 0.0),
+  ));
   d.begin_frame();
   let o = LevelExportOptions {
     name: "my-bare".into(),
@@ -706,9 +719,19 @@ fn a_part_without_material_takes_its_meshs() {
   };
   export_level(&d, Some(&data), &o).expect("exported");
   let glb = read_glb_json(&tmp.join("export-bare/custom_assets/jak3/levels/my-bare/my-bare.glb"));
-  let node = glb["nodes"].as_array().unwrap().iter().find(|n| n["name"] == "ground").unwrap();
-  let prims = glb["meshes"][node["mesh"].as_u64().unwrap() as usize]["primitives"].as_array().unwrap();
-  assert!(prims.len() == 2 && prims.iter().all(|p| p.get("material").is_some()), "{prims:?}");
+  let node = glb["nodes"]
+    .as_array()
+    .unwrap()
+    .iter()
+    .find(|n| n["name"] == "ground")
+    .unwrap();
+  let prims = glb["meshes"][node["mesh"].as_u64().unwrap() as usize]["primitives"]
+    .as_array()
+    .unwrap();
+  assert!(
+    prims.len() == 2 && prims.iter().all(|p| p.get("material").is_some()),
+    "{prims:?}"
+  );
 }
 
 /// the collision made with the collision tool is written whatever the export's choice of collision
@@ -1227,8 +1250,11 @@ fn the_projects_exported_like_the_cpp_editor() {
         ),
       );
       // the textures of the actors' models, given to the level by name: added since
-      let text = text.replace("  \"textures\": [],
-", "");
+      let text = text.replace(
+        "  \"textures\": [],
+",
+        "",
+      );
       // the region that does nothing, which OpenGOAL's builder needs: added since
       let regions_added = !text.contains("region_trees");
       let ours: String = ours[path]
@@ -1441,14 +1467,22 @@ fn a_level_for_jak1_and_jak2() {
     assert_eq!(jsonc["double_sided_collide"], false, "the builders read it");
     let gd = read_text(&dir.join("my-lvl.gd"));
     let info = read_text(&dir.join("level-info.gc"));
-    assert!(gd.starts_with(";;") && gd.contains("(\"MLV.DGO\"") && gd.ends_with("  \"my-lvl.go\"\n  ))\n"), "{gd}");
+    assert!(
+      gd.starts_with(";;")
+        && gd.contains("(\"MLV.DGO\"")
+        && gd.ends_with("  \"my-lvl.go\"\n  ))\n"),
+      "{gd}"
+    );
     assert!(balanced(&gd) && balanced(&info), "{info}");
     // the start where its flag is, the checkpoint a continue point; the try's part of it
     assert!(
-      info.contains(&format!(";; add this at the end of goal_src/{game}/engine/level/level-info.gc"))
-        && info.contains("(define my-lvl\n")
+      info.contains(&format!(
+        ";; add this at the end of goal_src/{game}/engine/level/level-info.gc"
+      )) && info.contains("(define my-lvl\n")
         && info.contains(":name \"my-lvl-start\"")
-        && info.contains(":trans (new 'static 'vector :x (meters 3.0) :y (meters 1.0) :z (meters 4.0) :w 1.0)")
+        && info.contains(
+          ":trans (new 'static 'vector :x (meters 3.0) :y (meters 1.0) :z (meters 4.0) :w 1.0)"
+        )
         && info.contains(":name \"my-lvl-checkpoint-1\"")
         && info.contains("(#when PC_PORT\n  (cons! *level-load-list* 'my-lvl)")
         && !info.contains("callback-list"),
@@ -1463,7 +1497,10 @@ fn a_level_for_jak1_and_jak2() {
       assert!(info.contains(":lev0 'my-lvl") && info.contains(":mood '*village1-mood*"));
     } else {
       // Jak II's builder dies without a region: one that does nothing
-      assert_eq!(jsonc["region_trees"]["target"]["regions"][0]["shape"], "sphere");
+      assert_eq!(
+        jsonc["region_trees"]["target"]["regions"][0]["shape"],
+        "sphere"
+      );
       assert!(jsonc.get("ambients").is_none() && gd.matches(".go\"").count() == 1);
       assert!(
         info.contains("(new 'static 'level-buffer-state :name 'my-lvl :display? 'display")
@@ -1651,8 +1688,13 @@ fn creatures_on_their_nav_mesh() {
   // its nav meshes initialized by the level's code once linked (the game's own step has passed
   // then: left alone, every creature dies as it is born)
   let code = read_text(&out.join("goal_src/jak3/levels/my-ai/my-ai-obs.gc"));
-  let linked = code.find("(set! (-> bsp nav-meshes) meshes)").expect("nav meshes linked");
-  assert!(code[linked..].contains("(initialize-nav-mesh! (-> meshes i))"), "{code}");
+  let linked = code
+    .find("(set! (-> bsp nav-meshes) meshes)")
+    .expect("nav meshes linked");
+  assert!(
+    code[linked..].contains("(initialize-nav-mesh! (-> meshes i))"),
+    "{code}"
+  );
   let _ = std::fs::remove_dir_all(&tmp);
 }
 
@@ -1788,7 +1830,11 @@ fn pieces_of_each_game_in_a_level_of_each_game() {
   let tmp = temp_dir("game-export-every-game");
   let mut doc = Scene::new();
   doc.add(render("floor", make_floor(-1), 0, Vec3::new(0.0, 0.0, 0.0)));
-  let pieces = [("jak1-vil-wood", "wood"), ("jak2-city-metal", "metal"), ("city-grass", "grass")];
+  let pieces = [
+    ("jak1-vil-wood", "wood"),
+    ("jak2-city-metal", "metal"),
+    ("city-grass", "grass"),
+  ];
   for (k, (picture, surface)) in pieces.iter().enumerate() {
     let mut prefab = Scene::new();
     let t = prefab.add_texture(crate::scene::Texture {
@@ -1801,14 +1847,26 @@ fn pieces_of_each_game_in_a_level_of_each_game() {
     let m = prefab.add_material(Material {
       name: picture.to_string(),
       texture: t,
-      alpha: if k == 1 { AlphaMode::Blend } else { AlphaMode::Opaque },
+      alpha: if k == 1 {
+        AlphaMode::Blend
+      } else {
+        AlphaMode::Opaque
+      },
       ..Default::default()
     });
-    let mut piece = render(&format!("piece-{k}"), make_box("piece", m), 0, Vec3::new(0.0, 1.0, 0.0));
+    let mut piece = render(
+      &format!("piece-{k}"),
+      make_box("piece", m),
+      0,
+      Vec3::new(0.0, 1.0, 0.0),
+    );
     piece.extras = json!({"og_decor": {"collision": {"kind": "shape", "material": surface}}});
     prefab.add(piece);
     // its meshes merged once per prefab, as the editor does (Placing::prefab_meshes)
-    let (at, mut merged) = (Mat4::translate(Vec3::new(10.0 * k as f32, 0.0, 10.0)), HashMap::new());
+    let (at, mut merged) = (
+      Mat4::translate(Vec3::new(10.0 * k as f32, 0.0, 10.0)),
+      HashMap::new(),
+    );
     assert!(!crate::io::prefabs::place_prefab(&mut doc, &prefab, &at, &mut merged).is_empty());
   }
   doc.begin_frame();
@@ -1823,50 +1881,95 @@ fn pieces_of_each_game_in_a_level_of_each_game() {
       ..Default::default()
     };
     export_level(&doc, None, &o).expect("exported");
-    let path = tmp.join(format!("{game}/custom_assets/{game}/levels/my-mix/my-mix.glb"));
+    let path = tmp.join(format!(
+      "{game}/custom_assets/{game}/levels/my-mix/my-mix.glb"
+    ));
     let glb = read_glb_json(&path);
     // the pictures, each in the file
-    let images: Vec<&str> = glb["images"].as_array().unwrap().iter().map(|i| i["name"].as_str().unwrap_or("")).collect();
+    let images: Vec<&str> = glb["images"]
+      .as_array()
+      .unwrap()
+      .iter()
+      .map(|i| i["name"].as_str().unwrap_or(""))
+      .collect();
     for (picture, _) in pieces {
       assert!(images.contains(&picture), "{game}: {picture} in {images:?}");
     }
     let nodes = glb["nodes"].as_array().unwrap();
-    for n in nodes.iter().filter(|n| n["name"].as_str().unwrap().starts_with("piece-")) {
-      for p in glb["meshes"][n["mesh"].as_u64().unwrap() as usize]["primitives"].as_array().unwrap() {
+    for n in nodes
+      .iter()
+      .filter(|n| n["name"].as_str().unwrap().starts_with("piece-"))
+    {
+      for p in glb["meshes"][n["mesh"].as_u64().unwrap() as usize]["primitives"]
+        .as_array()
+        .unwrap()
+      {
         let mat = &glb["materials"][p["material"].as_u64().unwrap() as usize];
-        let tex = &glb["textures"][mat["pbrMetallicRoughness"]["baseColorTexture"]["index"].as_u64().unwrap() as usize];
-        assert!(glb["images"][tex["source"].as_u64().unwrap() as usize]["bufferView"].is_u64(), "{game}: {mat}");
+        let tex = &glb["textures"][mat["pbrMetallicRoughness"]["baseColorTexture"]["index"]
+          .as_u64()
+          .unwrap() as usize];
+        assert!(
+          glb["images"][tex["source"].as_u64().unwrap() as usize]["bufferView"].is_u64(),
+          "{game}: {mat}"
+        );
       }
     }
     // their collision, by their surfaces (Jak 1's fields, which every builder takes)
-    let surfaces: BTreeSet<i64> = nodes.iter().filter_map(|n| n["extras"]["collide_material"].as_i64()).collect();
+    let surfaces: BTreeSet<i64> = nodes
+      .iter()
+      .filter_map(|n| n["extras"]["collide_material"].as_i64())
+      .collect();
     // the translucent tree: Jak 3's and Jak II's levels add it when the game births them, Jak 1's
     // builder writes it
-    let code = read_text(&tmp.join(format!("{game}/goal_src/{game}/levels/my-mix/my-mix-obs.gc")));
+    let code = read_text(&tmp.join(format!(
+      "{game}/goal_src/{game}/levels/my-mix/my-mix-obs.gc"
+    )));
     let gd = read_text(&path.with_file_name("my-mix.gd"));
     let info = read_text(&path.with_file_name("level-info.gc"));
     let readme = read_text(&tmp.join(format!("{game}/README.md")));
     match game {
       "jak1" => assert!(code.is_empty() && !gd.contains("-obs.o") && !info.contains("-login")),
       _ => {
-        assert!(code.contains("(defun my-mix-login ((lev level))") && code.contains("drawable-tree-tfrag-trans"), "{code}");
+        assert!(
+          code.contains("(defun my-mix-login ((lev level))")
+            && code.contains("drawable-tree-tfrag-trans"),
+          "{code}"
+        );
         assert!(gd.contains("  \"my-mix-obs.o\"\n  \"my-mix.go\""), "{gd}");
       }
     }
     if game == "jak2" {
       // its login-func, compiled after Jak II's common code; nothing of Jak 3's
-      assert!(info.contains(":login-func 'my-mix-login") && balanced(&code), "{info}");
-      assert!(!code.contains("all-visible-list") && !code.contains("slot 33"), "{code}");
-      assert!(readme.contains("(goal-src \"levels/my-mix/my-mix-obs.gc\" \"process-focusable\")"), "{readme}");
+      assert!(
+        info.contains(":login-func 'my-mix-login") && balanced(&code),
+        "{info}"
+      );
+      assert!(
+        !code.contains("all-visible-list") && !code.contains("slot 33"),
+        "{code}"
+      );
+      assert!(
+        readme.contains("(goal-src \"levels/my-mix/my-mix-obs.gc\" \"process-focusable\")"),
+        "{readme}"
+      );
     }
     for (_, surface) in pieces {
       let s = crate::io::decor_behaviors::builder_material(surface) as i64;
-      assert!(surfaces.contains(&s), "{game}: {surface} ({s}) in {surfaces:?}");
+      assert!(
+        surfaces.contains(&s),
+        "{game}: {surface} ({s}) in {surfaces:?}"
+      );
     }
     // the light of a piece: (its sunrise, its noon) palettes' red, as written
     let piece = nodes.iter().find(|n| n["name"] == "piece-0").unwrap();
     let prim = &glb["meshes"][piece["mesh"].as_u64().unwrap() as usize]["primitives"][0];
-    let red = |k: &str| glb_accessor_bytes(&path, &glb, prim["attributes"][k].as_u64().unwrap() as usize)[0];
+    let red = |k: &str| {
+      glb_accessor_bytes(
+        &path,
+        &glb,
+        prim["attributes"][k].as_u64().unwrap() as usize,
+      )[0]
+    };
     noon.insert(game, (red("_SUNRISE"), red("_NOON"), red("_MORNING")));
   }
   // Jak 3 and Jak II light the same way (the ambient light, palette 0, almost all of it); Jak 1 by
@@ -1875,7 +1978,10 @@ fn pieces_of_each_game_in_a_level_of_each_game() {
   let (ambient, jak3_noon, _) = noon["jak3"];
   assert!(ambient > 100 && jak3_noon < 40, "{noon:?}");
   let (_, jak1_noon, jak1_morning) = noon["jak1"];
-  assert!(jak1_noon as f32 > 0.6 * ambient as f32 && jak1_morning as f32 > 0.6 * ambient as f32, "{noon:?}");
+  assert!(
+    jak1_noon as f32 > 0.6 * ambient as f32 && jak1_morning as f32 > 0.6 * ambient as f32,
+    "{noon:?}"
+  );
   let _ = std::fs::remove_dir_all(&tmp);
 }
 
@@ -1939,8 +2045,14 @@ fn creatures_of(game: &str, walker: &str, still: &str) -> (Value, String, String
   let code = read_text(&out.join(format!("goal_src/{game}/levels/my-ai/my-ai-obs.gc")));
   let notes = format!("{:?}", r.notes);
   // the creature off its ground left out, the crate (Jak 3's) too
-  assert!(notes.contains("walker-2") && notes.contains("export.note.game_actors"), "{notes}");
-  assert!(balanced(&code) && balanced(&gd) && balanced(&info), "{code}");
+  assert!(
+    notes.contains("walker-2") && notes.contains("export.note.game_actors"),
+    "{notes}"
+  );
+  assert!(
+    balanced(&code) && balanced(&gd) && balanced(&info),
+    "{code}"
+  );
   let _ = std::fs::remove_dir_all(&tmp);
   (jsonc, gd, code, info, notes)
 }
@@ -1960,9 +2072,16 @@ fn creatures_of_jak2() {
   );
   let path = juicer["lump"]["path"].as_array().unwrap();
   assert!(path[0] == "vector3m" && path.len() >= 4, "{path:?}");
-  assert!(jsonc["art_groups"].as_array().unwrap().contains(&json!("juicer-ag")));
+  assert!(
+    jsonc["art_groups"]
+      .as_array()
+      .unwrap()
+      .contains(&json!("juicer-ag"))
+  );
   let at = |f: &str| gd.find(f).unwrap_or_else(|| panic!("{f} in {gd}"));
-  assert!(at("\"juicer.o\"") < at("\"my-ai-obs.o\"") && at("\"my-ai-obs.o\"") < at("\"juicer-ag.go\""));
+  assert!(
+    at("\"juicer.o\"") < at("\"my-ai-obs.o\"") && at("\"my-ai-obs.o\"") < at("\"juicer-ag.go\"")
+  );
   assert!(at("\"juicer-ag.go\"") < at("\"my-ai.go\""));
   assert!(info.contains(":login-func 'my-ai-login"), "{info}");
   assert!(
@@ -2019,11 +2138,22 @@ fn creatures_of_jak1() {
   })
   .expect("a nav mesh");
   let text = nav.code();
-  assert!(text.contains(":poly-count 2") && text.contains(":vertex-count 4"), "{text}");
-  assert!(text.contains(":bounds (new 'static 'sphere :x (meters 102.0) :y (meters 2.0) :z (meters 2.0)"));
+  assert!(
+    text.contains(":poly-count 2") && text.contains(":vertex-count 4"),
+    "{text}"
+  );
+  assert!(
+    text.contains(":bounds (new 'static 'sphere :x (meters 102.0) :y (meters 2.0) :z (meters 2.0)")
+  );
   // 2 triangles: 4 pairs of 2 bits; from 0 to 1 the side shared (its third, #x2), from 1 to 0 its first
-  assert!(text.contains(":route (new 'static 'inline-array vector4ub 1"), "{text}");
-  assert!(text.contains(":adj-poly (new 'static 'array uint8 3 #xff #xff #x1)"), "{text}");
+  assert!(
+    text.contains(":route (new 'static 'inline-array vector4ub 1"),
+    "{text}"
+  );
+  assert!(
+    text.contains(":adj-poly (new 'static 'array uint8 3 #xff #xff #x1)"),
+    "{text}"
+  );
   // over the game's 255 triangles: none
   let mut big = crate::navmesh::NavMeshData::default();
   for k in 0..130 {

@@ -344,13 +344,14 @@ pub fn add_jak1_crates(scene: &mut Scene, library: &AssetLibrary) -> usize {
     let Some(entry) = library.level(&level) else {
       continue;
     };
-    let mut src = match crate::io::game_export::read_original(std::path::Path::new(&entry.background)) {
-      Ok(s) => s,
-      Err(e) => {
-        log_warn!("%s: %s", &entry.background, e);
-        continue;
-      }
-    };
+    let mut src =
+      match crate::io::game_export::read_original(std::path::Path::new(&entry.background)) {
+        Ok(s) => s,
+        Err(e) => {
+          log_warn!("%s: %s", &entry.background, e);
+          continue;
+        }
+      };
     // its crates alone, made props as a conversion makes them
     let doomed = src
       .nodes
@@ -1416,7 +1417,12 @@ impl Editor {
       v.sort();
       v
     };
-    let name_of = |p: &std::path::Path| p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let name_of = |p: &std::path::Path| {
+      p.file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
+    };
     for d in dirs(&root) {
       // a project; a folder of projects (the levels of one world), the project linking them too
       let glb = d.join(format!("{}.glb", name_of(&d)));
@@ -1435,10 +1441,17 @@ impl Editor {
     let levels: Vec<Value> = found
       .into_iter()
       .map(|(group, glb)| {
-        let name = glb.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        let name = glb
+          .file_stem()
+          .unwrap_or_default()
+          .to_string_lossy()
+          .into_owned();
         let state = if open.as_ref() == std::fs::canonicalize(&glb).ok().as_ref() {
           "open"
-        } else if doc.iter().any(|d| d.name == name && d.role == LevelRole::Added) {
+        } else if doc
+          .iter()
+          .any(|d| d.name == name && d.role == LevelRole::Added)
+        {
           "added"
         } else {
           ""
@@ -2225,10 +2238,16 @@ mod tests {
     );
     // the beach's buckets (a crate of Jak 1's code): kept, solid
     assert!(!JAK1_NOT_DECOR.contains(&"bucket"));
-    assert_eq!(jak1_prop_decor("bucket", &Value::Null)["collision"]["kind"], "box");
+    assert_eq!(
+      jak1_prop_decor("bucket", &Value::Null)["collision"]["kind"],
+      "box"
+    );
     // the crates kept, breaking as their crate-type allows, a scout fly an orb
     assert!(!JAK1_NOT_DECOR.contains(&"crate"));
-    let iron = jak1_prop_decor("crate", &json!({"crate-type": "'iron", "eco-info": [8, 65611]}));
+    let iron = jak1_prop_decor(
+      "crate",
+      &json!({"crate-type": "'iron", "eco-info": [8, 65611]}),
+    );
     assert_eq!(iron["collision"]["kind"], "box");
     assert_eq!(iron["break"]["strength"], "iron");
     assert_eq!(iron["break"]["contents"], "orbs");

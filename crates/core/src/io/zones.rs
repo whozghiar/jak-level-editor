@@ -260,7 +260,11 @@ pub fn zone_color(hex: &str) -> Option<[f32; 3]> {
   if hex.len() != 6 {
     return None;
   }
-  let c = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok().map(|v| v as f32 / 255.0);
+  let c = |i: usize| {
+    u8::from_str_radix(&hex[i..i + 2], 16)
+      .ok()
+      .map(|v| v as f32 / 255.0)
+  };
   Some([c(0)?, c(2)?, c(4)?])
 }
 
@@ -977,11 +981,28 @@ mod tests {
   #[test]
   fn crates_and_orbs_never_shown() {
     let actor = |t: &str| json!({ "etype": t });
-    for t in ["crate", "market-crate", "crate-darkeco-cluster", "cranecrate", "money", "skill"] {
-      assert!(!view_shows(NodeKind::Actor, &actor(t), Shown::default()), "{t}");
+    for t in [
+      "crate",
+      "market-crate",
+      "crate-darkeco-cluster",
+      "cranecrate",
+      "money",
+      "skill",
+    ] {
+      assert!(
+        !view_shows(NodeKind::Actor, &actor(t), Shown::default()),
+        "{t}"
+      );
     }
-    for t in ["crater-drifting-smoke-black-small-part", "burning-bush", "ecovent"] {
-      assert!(view_shows(NodeKind::Actor, &actor(t), Shown::default()), "{t}");
+    for t in [
+      "crater-drifting-smoke-black-small-part",
+      "burning-bush",
+      "ecovent",
+    ] {
+      assert!(
+        view_shows(NodeKind::Actor, &actor(t), Shown::default()),
+        "{t}"
+      );
     }
     // a crate of Jak 1 kept as a prop that breaks; a prop that only turns is shown
     let prop = |d: Value| json!({ "og_decor": d });
@@ -1055,7 +1076,10 @@ mod tests {
     assert!((r[1].1["volume"]["faces"][3]["normal"][3].as_f64().unwrap() - 3.0).abs() < 1e-4);
     // a zone loading and letting go of levels: a function of the level's code its region applies,
     // the level's helper once
-    let loading = zone_of(&json!({"og_zone": {"loads": "ctywide-ff, mydist  mybeach", "unloads": "ctysluma ctyindb"}})).unwrap();
+    let loading = zone_of(
+      &json!({"og_zone": {"loads": "ctywide-ff, mydist  mybeach", "unloads": "ctysluma ctyindb"}}),
+    )
+    .unwrap();
     assert!(loading.loads == "ctywide-ff mydist mybeach" && loading.unloads == "ctysluma ctyindb");
     let r = zone_regions(&loading, &b, None, &mut id, "lv", &mut code);
     assert_eq!(r[0].1["on-enter"], "(apply jle-lv-zone-f0)");
@@ -1065,10 +1089,16 @@ mod tests {
     ));
     let unloading = zone_of(&json!({"og_zone": {"unloads": "mybeach"}})).unwrap();
     zone_regions(&unloading, &b, None, &mut id, "lv", &mut code);
-    assert!(code.contains("(defun jle-lv-zone-f1 ()
-  (jle-lv-zone-levels '() '(mybeach))"));
+    assert!(code.contains(
+      "(defun jle-lv-zone-f1 ()
+  (jle-lv-zone-levels '() '(mybeach))"
+    ));
     assert_eq!(code.matches("(defun jle-lv-zone-levels ").count(), 1);
-    assert_eq!(code.matches('(').count(), code.matches(')').count(), "{code}");
+    assert_eq!(
+      code.matches('(').count(),
+      code.matches(')').count(),
+      "{code}"
+    );
     // a water of the game in it: Jak swims in its waves; wading only
     let wade = Zone {
       water: "wade".into(),
@@ -1099,7 +1129,11 @@ mod tests {
       fill.contains("(defun jle-lv-ocean-fill ")
         && fill.contains("\n(jle-lv-ocean-fill 97.0 -5.0 103.0 5.0)\n")
     );
-    assert_eq!(fill.matches('(').count(), fill.matches(')').count(), "{fill}");
+    assert_eq!(
+      fill.matches('(').count(),
+      fill.matches(')').count(),
+      "{fill}"
+    );
     assert!(ocean_fill_code("lv", &[]).is_empty());
     // its water seen: the top, 2 x 1 cells of 8 m at most for 10 x 6 m, white (its color in its
     // texture), the texture's size, facing up

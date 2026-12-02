@@ -635,8 +635,15 @@ pub fn tod_mix(a: &TodColors, b: &TodColors, take_a: &[Vec<bool>]) -> Option<Tod
     }
     let mut index = Vec::with_capacity(ia.len());
     for v in 0..ia.len() {
-      let (rgba, i) = if ta[v] { (&pa.rgba, ia[v]) } else { (&pb.rgba, ib[v]) };
-      let col: [u8; 32] = rgba.get(i as usize * 32..i as usize * 32 + 32)?.try_into().ok()?;
+      let (rgba, i) = if ta[v] {
+        (&pa.rgba, ia[v])
+      } else {
+        (&pb.rgba, ib[v])
+      };
+      let col: [u8; 32] = rgba
+        .get(i as usize * 32..i as usize * 32 + 32)?
+        .try_into()
+        .ok()?;
       if colors.len() >= 65535 {
         return None;
       }
@@ -648,7 +655,11 @@ pub fn tod_mix(a: &TodColors, b: &TodColors, take_a: &[Vec<bool>]) -> Option<Tod
   Some(out)
 }
 
-pub(crate) fn add_color(colors: &mut HashMap<[u8; 32], u16>, palette: &mut TodPalette, col: [u8; 32]) -> u16 {
+pub(crate) fn add_color(
+  colors: &mut HashMap<[u8; 32], u16>,
+  palette: &mut TodPalette,
+  col: [u8; 32],
+) -> u16 {
   let next = colors.len() as u16;
   *colors.entry(col).or_insert_with(|| {
     palette.rgba.extend_from_slice(&col);
@@ -710,8 +721,19 @@ mod tests {
     let far_id = s.add(piece);
     let lit = light_like_surroundings(&mut s, &[near_id, far_id], K_LIGHT_MAX_VERTICES);
     // 40 m away (stairs going out over the sea): the level's light around, facing its way
-    assert_eq!(light_like_surroundings(&mut s, &[mid_id], K_LIGHT_MAX_VERTICES), 1);
-    let m = s.find(mid_id).unwrap().tod.as_ref().unwrap().palette.clone().unwrap();
+    assert_eq!(
+      light_like_surroundings(&mut s, &[mid_id], K_LIGHT_MAX_VERTICES),
+      1
+    );
+    let m = s
+      .find(mid_id)
+      .unwrap()
+      .tod
+      .as_ref()
+      .unwrap()
+      .palette
+      .clone()
+      .unwrap();
     assert_eq!(m.rgba[..32], palette.rgba[..32]);
     let a = s.find(near_id).unwrap();
     let b = s.find(far_id).unwrap();

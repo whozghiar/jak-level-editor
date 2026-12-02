@@ -80,20 +80,20 @@
         : isLamp
           ? "inspector.what.lamp"
           : isTerrain
-          ? "inspector.what.terrain"
-          : info?.group?.prefab
-            ? "inspector.what.prefab"
-            : info?.group
-              ? "inspector.what.group"
-              : isActor
-                ? "inspector.what.actor"
-                : n.kind === "navmesh"
-                  ? "kind.navmesh"
-                  : n.kind === "collision"
-                    ? "kind.collision"
-                    : isRender
-                      ? "inspector.what.decor"
-                      : "kind.group",
+            ? "inspector.what.terrain"
+            : info?.group?.prefab
+              ? "inspector.what.prefab"
+              : info?.group
+                ? "inspector.what.group"
+                : isActor
+                  ? "inspector.what.actor"
+                  : n.kind === "navmesh"
+                    ? "kind.navmesh"
+                    : n.kind === "collision"
+                      ? "kind.collision"
+                      : isRender
+                        ? "inspector.what.decor"
+                        : "kind.group",
   );
   const title = $derived(info?.group ? info.group.name : (n?.name ?? ""));
 
@@ -264,7 +264,10 @@
     {#if isLamp}
       <div class="mt-3">
         <LampSection
-          lamp={{ ...{ color: "ffd08a", radius: 10, intensity: 1, when: "night" }, ...(n.extras.og_lamp ?? {}) }}
+          lamp={{
+            ...{ color: "ffd08a", radius: 10, intensity: 1, when: "night" },
+            ...(n.extras.og_lamp ?? {}),
+          }}
           onchange={(p) => commit("set_lamp", { id: n!.id, ...p })}
         />
       </div>

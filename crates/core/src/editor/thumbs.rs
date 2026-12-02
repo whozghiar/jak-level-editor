@@ -195,7 +195,11 @@ pub fn preview_package(
 fn drawn_in_picture(n: &crate::scene::Node) -> bool {
   n.kind == NodeKind::Render
     && n.extras.get("og_zone").is_none()
-    && n.extras.pointer("/og_decor/collision/kind").and_then(|k| k.as_str()) != Some("invisible")
+    && n
+      .extras
+      .pointer("/og_decor/collision/kind")
+      .and_then(|k| k.as_str())
+      != Some("invisible")
 }
 
 /// a thumbnail's file: its name is the interface's hash of what it shows (hex digits)
@@ -331,7 +335,9 @@ mod tests {
       ..Default::default()
     };
     assert!(drawn_in_picture(&piece(serde_json::json!({}))));
-    assert!(!drawn_in_picture(&piece(serde_json::json!({"og_zone": {"water": "swim"}}))));
+    assert!(!drawn_in_picture(&piece(
+      serde_json::json!({"og_zone": {"water": "swim"}})
+    )));
     assert!(!drawn_in_picture(&piece(
       serde_json::json!({"og_decor": {"collision": {"kind": "invisible"}}})
     )));

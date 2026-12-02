@@ -23,8 +23,10 @@
   import Tip from "../common/Tip.svelte";
   import { range } from "../common/classes";
 
-  let { lamp, onchange }: { lamp: Lamp; onchange: (patch: Partial<Lamp>) => void } =
-    $props();
+  let {
+    lamp,
+    onchange,
+  }: { lamp: Lamp; onchange: (patch: Partial<Lamp>) => void } = $props();
 
   // warm and cold whites, the colors of the game's lamps and neons
   const swatches = [
@@ -47,7 +49,9 @@
 <div class="flex flex-col gap-2">
   <!-- its color -->
   <div class="flex flex-wrap items-center gap-1">
-    <span class="w-16 shrink-0 text-xs text-neutral-400">{t("light.color")}</span>
+    <span class="w-16 shrink-0 text-xs text-neutral-400"
+      >{t("light.color")}</span
+    >
     {#each swatches as c (c)}
       <button
         class="size-5 rounded-full border-2 {lamp.color === c
@@ -67,7 +71,8 @@
   </div>
   <!-- when it is lit -->
   <div class="flex items-center gap-1">
-    <span class="w-16 shrink-0 text-xs text-neutral-400">{t("light.when")}</span>
+    <span class="w-16 shrink-0 text-xs text-neutral-400">{t("light.when")}</span
+    >
     {#each whens as w (w)}
       <button
         class="rounded border px-2 py-0.5 text-xs {lamp.when === w
@@ -80,7 +85,9 @@
   </div>
   <!-- how far, how strongly -->
   <div class="flex items-center gap-2">
-    <span class="w-16 shrink-0 text-xs text-neutral-400">{t("light.radius")}</span>
+    <span class="w-16 shrink-0 text-xs text-neutral-400"
+      >{t("light.radius")}</span
+    >
     <input
       type="range"
       class={range}
