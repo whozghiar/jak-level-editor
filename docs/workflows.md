@@ -95,7 +95,7 @@ own token pushes.
 
 | Workflow | Commands, from the repository's folder |
 |---|---|
-| Lint | `cargo fmt --all --check`, `npx yarn check-format`, `npx yarn typecheck` |
+| Lint | `npx yarn lint` (`cargo fmt --all --check`, `npx yarn check-format`, `npx yarn typecheck`) |
 | Build | `cargo test -p jak-level-editor-core -p jak-level-editor-mcp`, `npx yarn tauri build --no-bundle` |
 | Release | `npx yarn tauri build --config src-tauri/tauri.release.conf.json` (on Windows with `RUSTFLAGS=-C target-feature=+crt-static`) |
 
