@@ -282,7 +282,7 @@ def terrain(e):
     """Two of the slums' grounds painted (each one texture: their flagstones, then the cracked ones),
     picked among the Terrain tab's grounds of Haven City's districts; a hill raised with the right
     button."""
-    e.call('new_level', {'discard_changes': True})
+    cd.new_level(e)
     e.loaded()
     e.call('set_view', {'game_view': False})
     e.web.tab('Terrain')
@@ -398,8 +398,8 @@ def eraser(e):
 
 def gameplay(e):
     """A jumping course made playable: where Jak starts, a checkpoint, a creature, a death zone; then
-    where creatures walk, made in one click."""
-    e.call('new_level', {'discard_changes': True})
+    where creatures walk: Create a nav mesh, a rectangle dragged over the square."""
+    cd.new_level(e)
     e.loaded()
     e.call('set_view', {'game_view': False})
     e.call('set_camera', {'position': [12, 14, 30], 'look_at': [16, -2, 0]})
@@ -428,16 +428,21 @@ def gameplay(e):
     time.sleep(2)
     r.frame(600)
     at = e.web.evaluate('''(() => { const b = [...document.querySelectorAll("aside button")]
-      .find((b) => b.offsetParent && b.textContent.trim() === "Make it for the whole level");
+      .find((b) => b.offsetParent && b.textContent.trim() === "Create a nav mesh");
       if (!b) return null; const q = b.getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2]; })()''')
     if at:
         r.at = e.web.center(200, 150)
         r.move(at, 14)
         r.click()
+        r.frame(500, wait=0.5)
+        # the palette's Surface: a rectangle dragged over the square
+        r.move(e.web.center(-150, -110), 14)
+        r.drag(e.web.center(280, 180), steps=22, ms=70)
     r.still(6.0, 0.4)
     e.call('select', {'ids': []})
     r.at = None
     r.frame(1500, wait=0.5)
+    e.web.key('Escape')
     r.save(gif('gameplay'))
 
 
@@ -574,8 +579,62 @@ def lighting(e):
     r.save(gif('lighting'))
 
 
+def button_at(e, text):
+    """the middle of the first shown button whose text is `text` (None: none shown)"""
+    return e.web.evaluate('''(() => { const b = [...document.querySelectorAll("button")]
+      .find((b) => b.offsetParent && b.textContent.trim() === %s);
+      if (!b) return null; const q = b.getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2]; })()'''
+                          % json.dumps(text))
+
+
+def navmesh(e):
+    """Where the guards walk, on the README tutorial's street (docs/zones-navmesh-lighting.md): Create
+    a nav mesh, a Surface dragged over the ground, then a Path clicked along the street, Enter."""
+    e.call('set_view', {'gameplay': False, 'zones': False, 'navmesh': False, 'lights': False})
+    cd.tutorial_level(e, upto='gameplay')
+    e.call('set_view', {'game_view': True, 'hour': 10})
+    e.call('select', {'ids': []})
+    cam, look = [-33, 55, 50], [-33, 0, 0]
+    e.call('set_camera', {'position': cam, 'look_at': look})
+    e.web.tab('Nav-mesh')
+    e.call('set_view', {'navmesh': True})      # the tab may have been open already, its view unchecked
+    time.sleep(2)
+    r = Rec(e)
+    r.frame(500)
+    at = button_at(e, 'Create a nav mesh')
+    r.at = e.web.center(200, 150)
+    r.caption = 'Create a nav mesh'
+    r.move(at, 14)
+    r.click()
+    r.frame(500, wait=0.5)
+    r.caption = 'Surface: a rectangle over the ground'
+    r.move(cd.to_view(e, cam, look, (-52, 0.5, -13)), 14)
+    r.drag(cd.to_view(e, cam, look, (-14, 0.5, 13)), steps=20, ms=70)
+    r.still(4.0, 0.4)
+    r.caption = 'Path: points along the street'
+    r.move(button_at(e, 'Path'), 14)
+    r.click()
+    cam, look = [85, 50, 35], [5, 0, 0]
+    e.call('set_camera', {'position': cam, 'look_at': look})
+    r.still(1.0, 0.25)
+    for p in cd.HOWTO_PATH:
+        r.move(cd.to_view(e, cam, look, p), 12)
+        r.click(ms=300)
+    r.caption = 'Enter: the path is made'
+    e.web.key('Enter')
+    r.at = None
+    r.still(2.0, 0.4)
+    e.call('select', {'ids': []})
+    e.call('set_camera', {'position': [85, 65, 0], 'look_at': [-12, 0, 0]})
+    r.caption = 'A surface and a path: where the guards walk'
+    r.still(3.0, 0.4)
+    r.hold(1500)
+    e.web.key('Escape')
+    r.save(gif('navmesh'))
+
+
 CLIPS = (('levels', levels), ('editing', editing), ('prefabs', prefabs), ('terrain', terrain),
-         ('arrows', arrows), ('eraser', eraser), ('gameplay', gameplay), ('zones', zones),
+         ('arrows', arrows), ('eraser', eraser), ('gameplay', gameplay), ('navmesh', navmesh), ('zones', zones),
          ('assistant', assistant), ('tutorial', tutorial), ('lighting', lighting))
 
 

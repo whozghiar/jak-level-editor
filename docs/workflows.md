@@ -66,9 +66,10 @@ and the list of files in the draft. The workflow has two jobs:
 
 1. **Version and draft release** (Linux) counts the next version from the repository's tags and
    writes it into `package.json`, `Cargo.toml`, `Cargo.lock` and `src-tauri/tauri.conf.json`. It
-   checks that the three versions match, commits them to the branch, tags that commit and pushes
-   both at once. Then it creates the draft release on that tag, with notes GitHub writes from the
-   commits. Only one release runs at a time (`concurrency: release`), because two would take the
+   reads the `## Unreleased` section of `CHANGELOG.md` (it stops there when the section is empty)
+   and renames it after the version. It checks that the three versions match, commits the files to
+   the branch, tags that commit and pushes both at once. Then it creates the draft release on that
+   tag, the changelog's section as its notes. Only one release runs at a time (`concurrency: release`), because two would take the
    same number.
 2. **Build** (`windows-x64`, `linux-x64` and `macos-universal`):
    - builds the editor and its installers with
@@ -99,7 +100,9 @@ own token pushes.
 | Build | `cargo test -p jak-level-editor-core -p jak-level-editor-mcp`, `npx yarn tauri build --no-bundle` |
 | Release | `npx yarn tauri build --config src-tauri/tauri.release.conf.json` (on Windows with `RUSTFLAGS=-C target-feature=+crt-static`) |
 
-Run Lint before you push: it takes seconds and saves a round trip.
+`npx yarn ci` runs Lint, the tests of Build and the interface's build in one command. Run it before
+every push and push only when it passes: a red workflow on GitHub is a round trip you could have
+saved.
 
 ## Changing a workflow
 

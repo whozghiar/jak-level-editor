@@ -10,10 +10,16 @@ step. What the game has no piece for is modeled in Blender with the
 
 | In the window | What it holds |
 |---|---|
-| The toolbar | **Move (W)**, **Rotate (E)**, the **Eraser (X)**, **Snap**, **Try (F5)**, undo and redo |
-| The bar of icons, on the left | the tabs: Levels, Terrain, Catalog, Prefabs, Gameplay, Zones, Nav-mesh |
+| The toolbar | **Select (Q)** (a click points at an element, nothing moves), **Move (W)**, **Rotate (E)**, the **Eraser (X)**, **Snap**, **Try (F5)**, undo and redo |
+| The bar of icons, on the left | the tabs: Levels, Terrain, Catalog, Prefabs, Gameplay, Zones, Nav-mesh, Lighting |
 | The view, in the middle | the level as the game draws it; what you select shows its gizmo |
+| The check boxes, top left of the view | **Gameplay elements**, **Story status**, **Game rendering**, **Nav meshes**, **Zones** and **Lighting** (the light sources), shown or hidden in one click; only the game rendering at the start |
 | The inspector, on the right | what is selected: its actions, what it does in the game, **More settings** |
+
+An element chosen in a list (the Gameplay, Lighting, Zones and Nav-mesh tabs, the groups) is
+selected, the view goes to it, and it shines for a moment so that your eye finds it. A tab shows its
+own kind while it is open (the Nav-mesh tab the nav meshes, the Lighting tab the light sources);
+another tab selects nothing and hides them again, unless their check box is ticked.
 
 ## Open the game's levels
 
@@ -28,7 +34,8 @@ you see is what the game will show.
 | ![noon](captures/game-rendering/noon-clear.png) | ![night](captures/game-rendering/night.png) | ![storm](captures/game-rendering/storm.png) |
 
 Several levels can be open side by side, at any moment of Jak 3's story. A level of the game you
-change becomes a level of your own, kept in a project with the others of its world.
+change becomes a level of your own, kept in a project with the others of its world; the round arrow
+of its row in the Levels tab, **Reset the level**, puts it back as the game has it.
 [Open a level](user-guide.md#open-a-level) tells more.
 
 ## Select, move, turn
@@ -42,6 +49,8 @@ pivot.
 
 ![A building clicked: the whole prefab selected, dragged, turned with the green ring, then undone](gifs/editing.gif)
 
+- **Select (Q)** only points: a click selects, nothing moves (no gizmo, no drag), and the
+  inspector shows what it is: a light source, a piece of decor, a nav mesh, a zone.
 - **The eraser (X)** takes away what you put with a click: a prefab whole, any other piece alone.
 - **Every change can be undone**, back to any step of **Edit > History**.
 - **Snap** moves by 0.5 m and turns by 15 degrees, so that pieces meet exactly.
@@ -88,20 +97,21 @@ The rocks, pebbles and grass the game lays on its grounds are prefabs you place 
 
 ## Make it playable
 
-The **Gameplay** tab places where Jak starts, the checkpoints he comes back to, the death zones he
-falls into, the water he swims in, and the creatures of the level's game, named as the Jak and Daxter
-wiki names them (in French when the editor is): 13 of Jak 3's and 21 of Jak II's, each played in the
-game (grunts, robo-goons, stingers, roboguards, juicers, centurions...), and 18 of Jak and Daxter's
+The **Gameplay** tab has one button a line: **Create a start point**, **Create a checkpoint**,
+**Create a death zone** and **Create a water zone**. Under them, the creatures of the level's game,
+each by its picture and its English name: 13 of Jak 3's and 21 of Jak II's, each played in the game
+(grunts, robo-goons, stingers, roboguards, juicers, centurions...), and 18 of Jak and Daxter's
 (babaks, lurker crabs, bone armor lurkers...), of which the babak, the lurker crab, the hopper and
-the yakow were played in the game, the others built. Each patrols a few meters
-around its flag and attacks Jak once he comes near. The water's surface is drawn as the game draws
+the yakow were played in the game, the others built. Click one, then click where it is born. Each
+patrols a few meters around its flag and attacks Jak once he comes near. The water's surface is drawn as the game draws
 it: the game keeps it still (only the sea of Haven, drawn by the game itself, moves).
 
 ![A course of platforms: where Jak starts, a checkpoint, a creature, a death zone; then the nav mesh made in one click](gifs/gameplay.gif)
 
 Its **Check the level** lists, as you build, what would break the level in the game (in red: no
 start, a creature with no ground to walk on) and what it lacks (in grey: no checkpoint, no death
-zone). A click on a line shows what it is about.
+zone). A click on a line shows what it is about. Below, **In this level** lists the start points,
+checkpoints, death zones, water zones, creatures and routes, by kind: a click goes to one.
 
 ![The Gameplay tab: the start, a checkpoint, a creature and a death zone placed, the check of the level](captures/building/gameplay.png)
 
@@ -115,17 +125,27 @@ was.
 ## Where creatures walk: the Nav-mesh tab
 
 Creatures walk only on the level's **nav meshes**: flat shapes over the ground telling them where
-they can go. Choose their size and click **Make it for the whole level**:
+they can go. Click **Create a nav mesh**: its tools open in a palette at the left of the view.
 
-| Size | Keeps from the walls | Room above | For |
-|---|---|---|---|
-| **Small** | 0.3 m | 1 m | a stinger: reaches narrow passages |
-| **Medium** | 0.6 m | 2 m | Jak's size, most creatures |
-| **Large** | 1.5 m | 4 m | a roboguard: leaves narrow streets out |
+| Tool | What you do | What it makes |
+|---|---|---|
+| **Surface** | drag a rectangle over the ground | the ground inside it where a creature can walk (it replaces yours there) |
+| **Path** | click points along the ground, then double-click or **Enter** | a strip 4 m wide along them, that a creature follows |
+| **Eraser** | click a nav mesh | it is deleted (**Ctrl+Z** brings it back) |
 
-![A square of the slums with a building and a tree: the ground creatures walk on, in color, around them](captures/building/walk.png)
+The palette folds to a button (the tools stay on); click **Create a nav mesh** again or press
+**Esc** to stop. **More settings...** sets the size of the creature the surfaces are made for.
 
-[Nav-mesh](user-guide.md#13-nav-mesh-where-creatures-walk) tells more.
+![A surface dragged over a square, then a path clicked along the street](gifs/navmesh.gif)
+
+In a level of Jak II or Jak 3, the game's own nav meshes are read from the game installed as the
+level opens and kept as the game has them; a new one never replaces them. The tab lists them apart,
+**The level's** and **Yours**; a click on one selects it, and **Delete** removes it.
+
+![A square of the slums with a building and a tree: Create a nav mesh's palette, the ground creatures walk on in color around them](captures/building/walk.png)
+
+[Nav-mesh](user-guide.md#13-nav-mesh-where-creatures-walk) tells more, and
+[a worked example](zones-navmesh-lighting.md) makes a surface and a path for two guards.
 
 ## Zones
 
@@ -138,40 +158,52 @@ at a glance.
 
 ![Two zones, their names over them; the first selected, its music set in the inspector](captures/building/zones.png)
 
-The game's own regions of the levels you opened show in the same tab, and their continue points
-read in words: `ctyindb-bbush-2` is **Checkpoint · side mission 2**.
+The game's own zones of the levels you opened are read as they open and listed in the same tab,
+and their continue points read in words: `ctyindb-bbush-2` is **Checkpoint · side mission 2**.
+
+[Zones, nav meshes and light: a worked example](zones-navmesh-lighting.md) gives a street its music
+step by step.
 
 ## Light it: the Lighting tab
 
 The **Lighting** tab (the light bulb) lights the level as the game does. The game mixes eight layers
 of light on every vertex by the hour: the sky, the sun from four directions, and three for the
-level's lamps (lit at night, always, flickering). The tab fills them.
+level's light sources (lit at night, always, flickering). The tab fills them.
 
-![A slum street with three lamps: the hour going round, the shadows turning with the sun, the lamps lit at night](gifs/lighting.gif)
+![A slum street with three light sources: the hour going round, the shadows turning with the sun, the lights lit at night](gifs/lighting.gif)
 
-- **Lamps**: choose a color, when it is lit and how far it reaches, click **Place a lamp**, then
-  click where it stands: its bulb is 2.5 m above, and what is around it is lit at once. Move it,
-  change it in the inspector or delete it: its light follows. The game draws no lamp: put it in a
-  lamp of the decor, a window, a fire.
-- **Compute the light**: the decor, the terrain and the shapes lit from the level around them, the
-  whole level or the selection, in a fraction of a second. Each element keeps the light it had (the
+- **Make a sky**: a level made from nothing has no sky until you ask for one (its view stays black
+  behind it); this button gives it the game's, in the editor and in the game.
+- **Light source**: a circle whose light leaves it toward where it faces. Choose a color, when it
+  is lit and how far it reaches, then **Place it by hand** (click where it goes: the circle is
+  2.5 m above the ground clicked, its light pointing down) or **Make the selection a light source**
+  (a lamp of the decor, a window, a fire: the circle in its middle). What is around it is lit at
+  once. Turn it to point its light elsewhere; move it, change it in the inspector or delete it: its
+  light follows. The game draws no circle.
+- **The level's light sources**: in a level of Jak II or Jak 3, the game's own, read from the game
+  installed as the level opens. The tab lists them apart, **The level's** and **Yours**. The game's
+  light is already in the level, so one of the level's adds light only once you change it: it is
+  then marked **changed**, and its inspector's **Reset as in the game** puts it back.
+- **Compute the light** (folded, nothing checked until you ask): the decor, the terrain and the
+  shapes lit from the level around them, the whole level or the selection, in a fraction of a
+  second. Check **Sun and sky**, **Light sources** or both. Each element keeps the light it had (the
   game's artists', a new ground's): the computation darkens it where the sun's four directions are
-  in shadow and where the sky is hidden, and adds the lamps. **Sun** sets how dark the shadows are,
-  **Dark corners** how dark the corners and what is under a roof get. Computing again never darkens
-  it; undo puts the light back.
+  in shadow and where the sky is hidden, and adds the light sources. **Sun** sets how dark the
+  shadows are, **Dark corners** how dark the corners and what is under a roof get. Computing again
+  never darkens it; undo puts the light back.
 - **Brightness of the selection**, and the **hour and weather** the game rendering shows.
 
-![The Lighting tab: the lamps of the street listed, a lamp selected, its settings in the inspector](captures/lighting/tab.png)
+![The Lighting tab: the light sources of the street listed, one selected, its settings in the inspector](captures/lighting/tab.png)
 
-| Before | Computed, 9:00 | Computed, 16:00 | 22:00, three lamps |
+| Before | Computed, 9:00 | Computed, 16:00 | 22:00, three light sources |
 |---|---|---|---|
 | ![before](captures/lighting/before.png) | ![morning](captures/lighting/morning.png) | ![afternoon](captures/lighting/afternoon.png) | ![night](captures/lighting/night.png) |
 
-The export takes the light to the game, the lamps included: Jak 3's levels light them as the city
+The export takes the light to the game, the light sources included: Jak 3's levels light them as the city
 does, Jak II's get a few lines of level code doing the same, and Jak and Daxter's palettes (times
 of the day) get them at night. **F5** sets the game's clock to the hour the editor shows.
 
-![The same street in Jak 3 at 22:00, tried with F5: the red lamp lit always, an orange one lit at night](captures/lighting/in-game-night.png)
+![The same street in Jak 3 at 22:00, tried with F5: the red light lit always, an orange one lit at night](captures/lighting/in-game-night.png)
 
 [Lighting](user-guide.md#lighting-the-level-the-lighting-tab) tells more.
 

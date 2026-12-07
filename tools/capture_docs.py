@@ -46,12 +46,15 @@ import urllib.parse
 import urllib.request
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+import sys  # noqa: E402
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import editor_library  # noqa: E402
 EXE = 'jak-level-editor' + ('.exe' if os.name == 'nt' else '')
 OUT = os.path.join(REPO, 'docs', 'captures')
 SIZE = (1600, 900)
 # where the script writes (preferences, web view data, an export, an extraction): --work
 WORK = os.path.join(tempfile.gettempdir(), 'jle-captures')
-LIBRARY = os.path.join(REPO, 'library')
+LIBRARY = editor_library.library()
 GAME = ''  # --game
 # the folder shown in the pictures for the library (the one the editor proposes)
 SHOWN_LIBRARY = 'C:/Users/you/Documents/Jak Level Editor'
@@ -92,9 +95,9 @@ class Editor:
     """The editor started with its remote control on `port` and its web view's DevTools on
     `devtools`, its preferences in `prefs` (prefs.json written from `prefs_json`, or none) and a
     WebView2 data folder of its own (one shared with another running editor would keep its window
-    from appearing)."""
+    from appearing); `args`: more of its command line (an application starting it: --game-install...)."""
 
-    def __init__(self, exe, port, devtools, prefs, prefs_json, wv2):
+    def __init__(self, exe, port, devtools, prefs, prefs_json, wv2, args=()):
         os.makedirs(prefs, exist_ok=True)
         self.prefs = prefs
         file = os.path.join(prefs, 'prefs.json')
@@ -111,7 +114,7 @@ class Editor:
         self.projects_before = set(os.listdir(self.projects)) if self.projects and os.path.isdir(self.projects) else set()
         env = dict(os.environ, WEBVIEW2_USER_DATA_FOLDER=wv2, JLE_PREFS_DIR=prefs,
                    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--remote-debugging-port=%d' % devtools)
-        self.proc = subprocess.Popen([exe, '--lang', 'en', '--remote-port', str(port)], env=env,
+        self.proc = subprocess.Popen([exe, '--lang', 'en', '--remote-port', str(port), *args], env=env,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(300):
             try:
@@ -402,6 +405,40 @@ def write_picture(path, png):
             time.sleep(0.5)
 
 
+def new_level(e):
+    """A new level with the game's sky (a new level has none until Lighting > Make a sky): the
+    pictures show finished levels"""
+    e.call('new_level', {'discard_changes': True})
+    e.web.engine('set_sky', {'on': True})
+
+
+def drag_navmesh(e, a, b):
+    """Create a nav mesh's Area: a rectangle dragged over the ground from `a` to `b` (points of the
+    view), the nav meshes inside it waited for."""
+    e.web.drag(a, b, steps=16, pause=0.05)
+    time.sleep(0.5)
+    for _ in range(120):
+        if not e.web.evaluate('document.body.innerText.includes("Making it")'):
+            break
+        time.sleep(0.5)
+
+
+def story_bar(e, on):
+    """The Story status check box over the view, ticked or not."""
+    e.web.evaluate('''(() => { const l = [...document.querySelectorAll("main label")]
+      .find((l) => l.textContent.trim() === "Story status");
+      const i = l && l.querySelector("input"); if (i && i.checked !== %s) i.click(); })()''' % ('true' if on else 'false'))
+    time.sleep(0.3)
+
+
+def check_in_view(e):
+    """The Gameplay tab scrolled to its check of the level, under the creatures' pictures"""
+    e.web.evaluate("""(() => {
+      const h = [...document.querySelectorAll("aside h3")].find((h) => h.textContent.startsWith("Check the level"));
+      h && h.scrollIntoView({block: "center"});
+    })()""")
+
+
 def out(feature, name):
     return os.path.join(OUT, feature, name)
 
@@ -472,7 +509,7 @@ def place_prefabs(e, names, at, step=34.0):
 
 def new_street(e):
     """A new level: a paved ground in the style of the slums, game rendering at 10 o'clock."""
-    e.call('new_level', {'discard_changes': True})
+    new_level(e)
     e.loaded()
     e.call('terrain', {'mode': 'paint', 'position': [-60, 0, 0], 'to': [60, 0, 0], 'size': 120,
                        'style': 'ctysluma', 'height': 0.5, 'relief': False})
@@ -557,7 +594,9 @@ def levels(args, e):
     if states:
         e.call('set_story', {'enabled': True, 'step': states})  # the last: after the tower's destruction
     camera(e, 250, 420, 800, 36.25, -9.16)
+    story_bar(e, True)
     e.shot(out('levels', 'story.png'), settle=3)
+    story_bar(e, False)
     open_level(e, 'ctyinda', add=['ctyindb', 'ctywide'])
     camera(e, 1330, 330, 330, 140.77, -26.11)
     e.shot(out('levels', 'several-levels.png'), settle=3)
@@ -869,7 +908,7 @@ def my_model(args, e):
 
 def gameplay(args, e):
     # a jumping course: where Jak starts, a checkpoint halfway, a death zone under it all
-    e.call('new_level', {'discard_changes': True})
+    new_level(e)
     e.loaded()
     e.call('set_view', {'game_view': False})
     for i, (x, y) in enumerate(((0, 0), (8, 1), (16, 2), (24, 3), (32, 3))):
@@ -881,6 +920,7 @@ def gameplay(args, e):
     e.call('select', {'ids': []})
     e.call('set_camera', {'position': [12, 14, 30], 'look_at': [16, -2, 0]})
     e.web.tab('Gameplay')
+    check_in_view(e)
     e.shot(out('building', 'gameplay.png'), settle=6)
     # a moving platform between the second and third steps, its route drawn: selected, the
     # inspector's route
@@ -889,17 +929,19 @@ def gameplay(args, e):
     e.call('select', {'ids': [plat]})
     e.call('set_camera', {'position': [14, 12, 28], 'look_at': [16, 3, 3]})
     e.shot(out('building', 'route.png'), settle=4)
-    # where creatures walk, made in one click for Jak's size: a square of the slums, two buildings
+    # where creatures walk, for Jak's size: a square of the slums, two buildings; Create a nav mesh,
+    # a rectangle dragged over the square (its palette at the left of the view)
     new_street(e)
     place_prefabs(e, ['main-town-building-b'], [-35, 0.5, -35])
     place_prefabs(e, ['haven-tree'], [28, 0.5, 10])
     e.call('select', {'ids': []})
-    e.web.tab('Nav-mesh')
-    e.web.click('Make it for the whole level')
-    time.sleep(8)
-    e.call('select', {'ids': []})
     e.call('set_camera', {'position': [0, 75, 105], 'look_at': [0, 0, -10]})
+    e.web.tab('Nav-mesh')
+    e.web.click('Create a nav mesh')
+    drag_navmesh(e, e.web.center(-150, -110), e.web.center(280, 180))
+    e.call('select', {'ids': []})
     e.shot(out('building', 'walk.png'), settle=3)
+    e.web.key('Escape')
     # two zones known by their color and their name, written over them; the first selected
     new_street(e)
     zones = []
@@ -927,7 +969,7 @@ def terrain(args, e):
     ground as it is, without a level's light)."""
     # the slums' zone opened in the tab, their grounds shown; a stroke of their cobbles, one of the
     # dirt of their ditches
-    e.call('new_level', {'discard_changes': True})
+    new_level(e)
     e.loaded()
     e.call('set_view', {'game_view': False})
     e.web.tab('Terrain')
@@ -958,7 +1000,7 @@ def terrain(args, e):
     e.web.mouse('moved', e.web.center(80, -120))
     e.shot(out('building', 'terrain-paint.png'), settle=5, mouse=True)   # its textures loaded
     # the magnet brush next to a terrain laid 3 m up: the square at its level, then held
-    e.call('new_level', {'discard_changes': True})
+    new_level(e)
     e.loaded()
     e.call('set_view', {'game_view': False})
     t = e.call('terrain', {'mode': 'paint', 'position': [-8, 3, 0], 'to': [8, 3, 0], 'size': 10, 'style': 'deserta',
@@ -984,7 +1026,7 @@ def terrain(args, e):
     brush(e, magnet=False)
     e.web.tab('Levels')
     # hills of the desert: a riverbed dug, a yard flattened and walled, a hill raised
-    e.call('new_level', {'discard_changes': True})
+    new_level(e)
     e.loaded()
     e.call('set_view', {'game_view': False})
     t = e.call('terrain', {'mode': 'generate', 'position': [0, 0, 0], 'area': [96, 96], 'hills': 22, 'roughness': 0.55,
@@ -1071,6 +1113,7 @@ def behaviors(args, e):
 def exporting(args, e):
     open_level(e, 'ctysluma')
     e.call('generate_navmesh', {})
+    e.call('set_view', {'navmesh': True})
     e.loaded()
     e.shot(out('nav-meshes', 'navmesh.png'), settle=3)
     e.web.close_windows()
@@ -1143,13 +1186,15 @@ def assistant(args, e):
 TUTO_GAP = 41.3          # the buildings' middles from the street's: their facades 31 m apart
 
 
-def tutorial_level(e, shot=lambda step: None):
-    # 1. a new level for Jak 3
+def tutorial_level(e, shot=lambda step: None, upto=''):
+    """The README tutorial's level, step by step (`shot` after each); `upto`: stops after that step"""
+    # 1. a new level for Jak 3, and its sky (Lighting > Make a sky)
     e.call('new_level', {'discard_changes': True})
     e.loaded()
     e.call('set_view', {'game_view': True, 'hour': 10, 'weather': 'few_clouds'})
     e.call('select', {'ids': []})
     shot('new-level')
+    e.web.engine('set_sky', {'on': True})
     # 2. the street: the slums' flagstones painted with the terrain brush
     e.call('terrain', {'mode': 'paint', 'position': [0, 0, -75], 'to': [0, 0, 75], 'size': 110,
                        'style': 'ctysluma', 'height': 0.5, 'relief': False})
@@ -1177,6 +1222,8 @@ def tutorial_level(e, shot=lambda step: None):
     e.call('place', {'kind': 'gameplay', 'name': 'death_zone', 'position': [0, -12, 0], 'size': [130, 1, 170]})
     e.call('select', {'ids': []})
     shot('gameplay')
+    if upto == 'gameplay':
+        return bridge
     # 6. the ground creatures walk on, for Jak's size
     e.call('generate_navmesh', {})
     e.call('select', {'ids': []})
@@ -1222,24 +1269,29 @@ def tutorial(args, e):
             e.shot(out('tutorial', name), settle=4)
         elif step == 'gameplay':
             e.web.tab('Gameplay')
+            check_in_view(e)
             e.call('set_camera', {'position': [-55, 30, 30], 'look_at': [-8, 6, 0]})
             e.shot(out('tutorial', name), settle=4)
         elif step == 'navmesh':
             e.web.tab('Nav-mesh')
-            e.call('set_view', {'navmesh': True})
+            e.web.click('Create a nav mesh')
             e.call('set_camera', {'position': [-80, 70, 0], 'look_at': [-5, 0, 0]})
             e.shot(out('tutorial', name), settle=4)
+            e.web.key('Escape')
         elif step == 'zone':
             e.web.tab('Zones')
             e.call('set_camera', {'position': [-90, 45, 0], 'look_at': [0, 6, 0]})
             e.shot(out('tutorial', name), settle=4)
         elif step == 'check':
             e.web.tab('Gameplay')
+            check_in_view(e)
             e.call('set_camera', {'position': [-30, 16, -20], 'look_at': [0, 11, 0]})
             e.shot(out('tutorial', name), settle=4)
         else:
             names.pop(step)
 
+    # the view's check boxes as at a start (an earlier section may have left some on)
+    e.call('set_view', {'gameplay': False, 'zones': False, 'navmesh': False, 'lights': False})
     tutorial_level(e, shot)
     # (the next step, the level tried in the game with F5, is a picture of the game's window: made by
     # hand, see docs/captures/README.md)
@@ -1247,6 +1299,120 @@ def tutorial(args, e):
     e.shot(out('tutorial', '%02d-export.png' % (len(names) + 2)), settle=1)
     e.web.close_windows()
 
+
+
+# -------------------------------------------------------------- zones, nav meshes and light, a worked example
+# docs/zones-navmesh-lighting.md: the README tutorial's street made a guarded street at night (a zone
+# with its music, a surface and a path for the guards, light sources), then a level of the game (one
+# of its light sources changed and reset, the level reset). Pictures in docs/captures/howto/.
+HOWTO_PATH = ((48, 0.5, 8), (26, 0.5, 8), (8, 0.5, -3), (-10, 0.5, -3))
+
+
+def to_view(e, cam, look, p):
+    """Where a point of the world shows in the page (the camera set at `cam` looking at `look`)"""
+    f = [look[i] - cam[i] for i in range(3)]
+    n = math.sqrt(sum(x * x for x in f))
+    f = [x / n for x in f]
+    r = [-f[2], 0.0, f[0]]
+    n = math.sqrt(sum(x * x for x in r))
+    r = [x / n for x in r]
+    u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]]
+    d = [p[i] - cam[i] for i in range(3)]
+    z = sum(d[i] * f[i] for i in range(3))
+    x0, y0, w, h = e.web.view()
+    t = math.tan(math.radians(e.call('get_status')['camera'].get('fov', 60)) / 2)
+    nx = sum(d[i] * r[i] for i in range(3)) / z / (t * w / h)
+    ny = sum(d[i] * u[i] for i in range(3)) / z / t
+    return (x0 + (1 + nx) / 2 * w, y0 + (1 - ny) / 2 * h)
+
+
+def click_view(e, at):
+    e.web.mouse('moved', at)
+    time.sleep(0.15)
+    e.web.mouse('pressed', at, 'left', LEFT, 0, 1)
+    time.sleep(0.1)
+    e.web.mouse('released', at, 'left', 0, 0, 1)
+    time.sleep(0.6)
+
+
+def howto(args, e):
+    e.call('set_view', {'gameplay': False, 'zones': False, 'navmesh': False, 'lights': False})
+    tutorial_level(e, upto='gameplay')
+    e.call('set_view', {'game_view': True, 'hour': 10})
+    # 1. a zone over the street: its music, its name and its color
+    e.web.tab('Zones')
+    zone = e.call('place', {'kind': 'gameplay', 'name': 'zone', 'position': [0, 0.5, 0], 'size': [110, 16, 30]})
+    zid = zone['nodes'][0]['id']
+    e.call('set_zone', {'id': zid, 'color': '22c55e', 'music': 'city1'})
+    e.web.engine('set_node', {'id': zid, 'name': 'Street music'})
+    e.call('select', {'ids': [zid]})
+    e.call('set_camera', {'position': [-95, 45, 40], 'look_at': [0, 4, 0]})
+    e.shot(out('howto', 'zone.png'), settle=4)
+    e.call('select', {'ids': []})
+    # 2. a surface over the west of the street: Create a nav mesh, Surface, a rectangle dragged
+    cam, look = [-20, 95, 70], [5, 0, 0]
+    e.call('set_camera', {'position': cam, 'look_at': look})
+    e.web.tab('Nav-mesh')
+    e.web.click('Create a nav mesh')
+    time.sleep(0.5)
+    drag_navmesh(e, to_view(e, cam, look, (-52, 0.5, -13)), to_view(e, cam, look, (-14, 0.5, 13)))
+    e.call('select', {'ids': []})
+    e.shot(out('howto', 'navmesh-surface.png'), settle=3)
+    # 3. a path from it along the street: Path, a point clicked after another, the strip drawn to
+    # the cursor
+    e.web.click('Path')
+    cam, look = [85, 50, 35], [5, 0, 0]
+    e.call('set_camera', {'position': cam, 'look_at': look})
+    time.sleep(1)
+    for p in HOWTO_PATH[:-1]:
+        click_view(e, to_view(e, cam, look, p))
+    e.web.mouse('moved', to_view(e, cam, look, HOWTO_PATH[-1]))
+    time.sleep(0.8)
+    e.shot(out('howto', 'navmesh-path.png'), settle=1, mouse=True)
+    click_view(e, to_view(e, cam, look, HOWTO_PATH[-1]))
+    e.web.key('Enter')
+    time.sleep(1)
+    # 4. a second guard at the path's start; the creatures shown with the ground they walk on
+    e.call('place', {'kind': 'gameplay', 'name': 'creature', 'creature': 'kg-grunt', 'position': list(HOWTO_PATH[0]),
+                     'yaw_deg': -90})
+    e.call('set_view', {'gameplay': True})
+    e.call('select', {'ids': []})
+    e.web.key('Escape')
+    e.call('set_camera', {'position': [85, 65, 0], 'look_at': [-12, 0, 0]})
+    e.shot(out('howto', 'navmesh-guards.png'), settle=3)
+    e.call('set_view', {'gameplay': False})
+    # 5. light sources by the doors, lit at night; the light computed; 22:00
+    e.web.tab('Lighting')
+    lamps = lighting_lamps(e)
+    e.call('bake_light', {})
+    e.call('set_view', {'hour': 22})
+    e.call('select', {'ids': [lamps[0]]})
+    e.call('set_camera', {'position': [55, 30, 0], 'look_at': [0, 3, 0]})
+    e.shot(out('howto', 'light-sources.png'), settle=4)
+    e.call('select', {'ids': []})
+    e.call('capture_view', {'width': 960, 'height': 560, 'game_hour': 22}, image=out('howto', 'light-night.png'))
+    # 6. a level of the game: one of its light sources made red, the inspector's Reset as in the game
+    e.call('set_view', {'hour': 22})
+    open_level(e, 'ctysluma')
+    e.web.tab('Lighting')
+    lamp = e.call('find_nodes', {'etype': 'light-lamp', 'limit': 400})['nodes'][0]
+    e.web.engine('set_lamp', {'id': lamp['id'], 'color': 'ff2020'})
+    e.call('select', {'ids': [lamp['id']]})
+    p = lamp['position']
+    e.call('set_camera', {'position': [p[0] + 22, p[1] + 10, p[2] + 22], 'look_at': p})
+    e.shot(out('howto', 'game-light.png'), settle=4)
+    e.web.click('Reset as in the game')
+    e.call('select', {'ids': []})
+    # 7. the Levels tab: the level of the game and its Reset the level button
+    e.web.tab('Levels')
+    e.call('set_view', {'hour': 10})
+    e.call('set_camera', {'frame': 'all'})
+    at = e.web.evaluate("""(() => { const b = document.querySelector('aside button[aria-label="Reset the level"]');
+      if (!b) return null; b.scrollIntoView({block: "center"}); const r = b.getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2]; })()""")
+    if at:
+        e.web.mouse('moved', at)
+    e.shot(out('howto', 'level-reset.png'), settle=3, mouse=True)
 
 
 # ---------------------------------------------------------------------------------- the Lighting tab
@@ -1258,7 +1424,7 @@ LIGHT_LAMPS = ((-20, -14, 'ffb060', 'night'), (0, 14, 'ffb060', 'night'), (20, -
 
 def lighting_level(e):
     """The street and its two buildings"""
-    e.call('new_level', {'discard_changes': True})
+    new_level(e)
     e.loaded()
     e.call('terrain', {'mode': 'paint', 'position': [-75, 0, 0], 'to': [75, 0, 0], 'size': 110,
                        'style': 'ctysluma', 'height': 0.5, 'relief': False})
@@ -1303,7 +1469,7 @@ def lighting(args, e):
 SECTIONS = (('getting-started', getting_started), ('levels', levels), ('selecting', selecting), ('groups', groups_),
             ('catalog', catalog), ('prefabs', prefabs), ('building', building), ('my-model', my_model),
             ('game-rendering', game_rendering), ('behaviors', behaviors), ('export', exporting),
-            ('mcp', assistant), ('tutorial', tutorial), ('lighting', lighting))
+            ('mcp', assistant), ('tutorial', tutorial), ('lighting', lighting), ('howto', howto))
 
 
 def main():
@@ -1314,7 +1480,7 @@ def main():
     ap.add_argument('--only', default='', help=', '.join(['first-start'] + [name for name, _ in SECTIONS]))
     ap.add_argument('--out', default=OUT, help='where the pictures go (docs/captures)')
     ap.add_argument('--editor', default='', help='the program (by default target/release, else target/debug)')
-    ap.add_argument('--library', default=LIBRARY, help='the library to read (library/ of the repository)')
+    ap.add_argument('--library', default=LIBRARY, help="the library to read (the editor's)")
     ap.add_argument('--work', default=WORK, help='where the script writes (preferences, an export, an extraction)')
     ap.add_argument('--game', default='', help="the folder of the Jak 3 installed with OpenGOAL (the extraction's picture)")
     args = ap.parse_args()

@@ -17,6 +17,7 @@ to make them again, with the animated pictures of `docs/gifs/`. Each feature has
 | `game-rendering/` | the Sky, hour and weather window: noon, dusk, storm, night; the effects |
 | `behaviors/` | an airlock that opens once a crate is broken |
 | `nav-meshes/` | the nav meshes of a level |
+| `howto/` | the worked example of zones, nav meshes and light sources: the music zone, a surface, a path, two guards, light sources by night, a light source of the game changed, the Levels tab's reset |
 | `export/` | the export window and its report, its end (the tutorial on adding the level by hand), a level made the replacement of one of the game's |
 | `mcp/` | what an assistant built and saw; a facade from the street and from behind; a picture and the street made from it with variants of the slums' buildings |
 | `lighting/` | the Lighting tab with a lamp selected; a slum street before its light was computed, computed at 9:00 and 16:00, at 22:00 with three lamps; the same street in Jak 3 at night |

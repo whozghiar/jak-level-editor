@@ -464,7 +464,9 @@ invisible box: Jak falls to his death in it and comes back at his last checkpoin
 every edge he can fall from. A `creature` (its actor type in `creature`, one of the level's game: the types with a `spawn` in
 `data/creatures.json`, e.g. `grunt` for Jak 3 or Jak II, `babak` for Jak 1; a wrong one answers the
 list) needs a nav mesh under it (`generate_navmesh`), or the export leaves it out (Jak 1's lurker
-snake, quicksand lurker and sand worm walk none).
+snake, quicksand lurker and sand worm walk none). The view draws the gameplay elements, the zones
+and the nav meshes only once asked (`set_view {"gameplay": true, "zones": true, "navmesh": true}`):
+turn them on before `capture_view` to check them.
 
 A `zone` changes the game while Jak is in it, as `set_zone` says: a voice line of the game with its
 hint when he walks in (not when he starts in it), an ambient loop, a music, the follow camera's
@@ -597,7 +599,7 @@ Your client receives the full description of every argument from `tools/list`.
 | `place`, `place_many` | put a `prefab` (a building of the game as a `variant` of it, `mirror`ed), an `object`, a `model` (or a `.glb` made in Blender, `path`: imported into My models first), a `decor` part or a `gameplay` element (`start`, `checkpoint`, `creature`, `death_zone`, `zone`, `water`, `lamp`) at a position, turned, scaled, `on_ground`; `place_many` up to 2,000 at once, one undo |
 | `set_route` | the route a moving platform or an elevator goes along |
 | `reference_image` | a picture the user gives (`path`), shown to the assistant with its main colors (`colors`: how many, 6 by default) |
-| `transform_nodes`, `duplicate_nodes`, `delete_nodes` | move, turn, scale; copy; delete |
+| `transform_nodes`, `duplicate_nodes`, `delete_nodes` | move, turn, scale; copy; delete. A prefab placed is a group (`group` in `place`'s answer): `transform_nodes` with `group` moves or turns it whole, its models with their collision; `ids` alone move those elements without the rest of their prefab |
 | `arrange`, `repeat` | put elements in order (`ground`, `height`, `line`, `face`); copies in a `row`, a `circle` or `scatter`ed |
 | `set_shape`, `set_material` | the size of a box made in the editor (a zone, water, the death zone); a texture for elements |
 | `terrain` | natural ground: paint, erase, raise, dig, smooth, flatten, walls, generated hills, of one of a level's grounds (`floor_texture`) |
@@ -613,7 +615,7 @@ Your client receives the full description of every argument from `tools/list`.
 | `set_visibility`, `select` | hide or show; show elements, a level, an assembly or a group to the user |
 | **Checking** | |
 | `set_camera` | look from a position at a point, or frame elements |
-| `set_view` | the game rendering, the hour, the weather, the rain, the lightning, the lamps, the effects |
+| `set_view` | the game rendering, the hour, the weather, the rain, the lightning, the lamps, the effects; what is drawn besides the decor (`gameplay`, `zones`, `navmesh`, `lights`: off at start, as the view's check boxes) |
 | `capture_view` | a picture of the view (`game_hour`: the game rendering at that hour; `only`: some elements alone) |
 | **Saving and exporting** | |
 | `save_project`, `open_project` | save the document in `library/projects/<name>/`, open one |

@@ -30,12 +30,14 @@ press **F5** to play it in the game.
   districts, painted with a brush.
 - **Makes a level playable**: Jak's start, checkpoints, death zones, water, the creatures of the
   level's game (13 of Jak 3's, 21 of Jak II's and 18 of Jak and Daxter's)
-  and the ground they walk on, made in one click; a check lists what would break the level.
+  and the ground they walk on, drawn as a rectangle in the view (a level's own read from the game);
+  a check lists what would break the level.
 - **Sets zones** (music, sounds, voice lines, camera, levels loaded), each with its name and color,
   and **what objects do** (a door opening once a crate is broken, an airlock, an elevator).
-- **Lights it**: lamps of any color, lit at night, always or flickering, that light what is around
-  them at once, and the light of the sun and the sky computed with its shadows, as the game shows
-  it at every hour.
+- **Lights it**: light sources of any color, lit at night, always or flickering, turned to point
+  their light, that light what is around them at once (a level's own, read from the game, listed
+  apart); a sky for a level made from nothing; and the light of the sun and the sky computed with
+  its shadows, as the game shows it at every hour.
 - **Tries it in the game** with **F5** in seconds, and exports it for a jak-project.
 - **Lets an AI assistant build for you** from your words or a picture ([MCP tutorial](docs/mcp.md)).
 - Speaks **English and French**.
@@ -95,7 +97,8 @@ plays the level at step 11.
 ### 1. A new level for Jak 3
 
 **File > New level** (**Ctrl+N**) asks which game the level is for: choose **Jak 3**, the game that
-gets everything the editor makes.
+gets everything the editor makes. A new level has no sky: open the **Lighting** tab (the light bulb)
+and click **Make a sky**, or the game rendering and the game show it on black.
 
 ![File > New level: Jak and Daxter, Jak II or Jak 3](docs/captures/tutorial/01-new-level.png)
 
@@ -154,10 +157,10 @@ Open the **Gameplay** tab (the runner) and place, each with its button then a cl
 
 | Button | Where | In the game |
 |---|---|---|
-| **Jak starts here** | on the deck (**R** turns the flag to face the other building) | Jak appears there |
-| **Checkpoint** | in the street | where Jak comes back after a fall |
-| **Creature**, with **Robo-goon** chosen beside it | in the street | a Krimzon Guard robot appears there |
-| **Death zone** | in the street, then dragged down under it by its green arrow and widened by its orange arrows | Jak falling off the level comes back at the checkpoint |
+| **Create a start point** | on the deck (**R** turns the flag to face the other building) | Jak appears there |
+| **Create a checkpoint** | in the street | where Jak comes back after a fall |
+| the **Robo-goon**'s picture, under **Creatures** | in the street | a Krimzon Guard robot appears there |
+| **Create a death zone** | in the street, then dragged down under it by its green arrow and widened by its orange arrows | Jak falling off the level comes back at the checkpoint |
 
 **Check the level**, in the same tab, shows a red line: the robot has no ground to walk on yet.
 
@@ -165,11 +168,12 @@ Open the **Gameplay** tab (the runner) and place, each with its button then a cl
 
 ### 7. The ground creatures walk on
 
-Open the **Nav-mesh** tab (the footprints), keep **Medium**, the size of most creatures, and click
-**Make it for the whole level**. The street, the deck and the roofs turn color where a creature can
-walk, around the buildings' walls.
+Open the **Nav-mesh** tab (the footprints) and click **Create a nav mesh**: its tools open at the
+left of the view. Keep **Surface** and drag a rectangle over the street. The street turns color where
+a creature can walk, around the buildings' walls. (**Path**, points clicked along the ground, makes a
+strip a creature follows: [a worked example](docs/zones-navmesh-lighting.md) uses both.)
 
-![The Nav-mesh tab: the walkable ground in color over the street](docs/captures/tutorial/06-navmesh.png)
+![The Nav-mesh tab and Create a nav mesh's palette: the walkable ground in color over the street](docs/captures/tutorial/06-navmesh.png)
 
 ### 8. A music
 
@@ -181,13 +185,14 @@ arrows until it covers the street. In the inspector, name it `Slums music`, pick
 
 ### 9. Light it
 
-Open the **Lighting** tab (the light bulb). Choose a warm color and **At night**, click **Place a
-lamp**, then click at the foot of a building's door; place a second one across the street, and a
-blue one set to **Flickering**. Each lights the street around it at once. Click **Compute the
-light**: the buildings cast their shadows on the street, darker under the footbridge. Under **Hour
-and weather**, click **Night**: the lamps are lit, as the game will show them.
+Open the **Lighting** tab (the light bulb). Choose a warm color and **At night**, click **Light
+source**, then **Place it by hand**, and click at the foot of a building's door: a circle 2.5 m up
+lights the street around it at once. Place a second one across the street, and a blue one set to
+**Flickering**. Unfold **Compute the light**, check **Sun and sky** and **Light sources**, and click
+**Compute the light**: the buildings cast their shadows on the street, darker under the footbridge.
+Under **Hour and weather**, click **Night**: the light sources are lit, as the game will show them.
 
-![The street at night: the light computed, two orange lamps and a blue one lit](docs/captures/lighting/night.png)
+![The street at night: the light computed, two orange light sources and a blue one lit](docs/captures/lighting/night.png)
 
 ### 10. Check
 
@@ -256,22 +261,26 @@ try it, and takes them out when it stops.
   games it installed.
 - **Download it**: each [release](https://github.com/whozghiar/jak-level-editor/releases) has
   installers for Windows (`.exe`, `.msi`), Linux (`.deb`, `.AppImage`) and macOS (`.dmg`), and a
-  portable zip that runs without installing.
+  portable zip that runs without installing. On its own too, it finds by itself the games the
+  OpenGOAL Launcher installed; for games installed another way, *File > Settings* takes one folder
+  for all of them.
 - **Build it yourself**, with Rust and Node.js 22:
   [Build it yourself](docs/architecture.md#10-build-it-yourself-and-test-it) goes step by step.
 
 The editor runs on Windows 10/11, Linux (64-bit) and macOS 12 or later (Apple Silicon and Intel).
 It needs Jak 3 installed with OpenGOAL, from your own copy of the game, and about 4 GB of disk for
 its levels; Jak II and Jak and Daxter, installed the same way, add their levels.
-[Install](docs/user-guide.md#2-install), in the user guide, walks you through it.
+[Install and set up](docs/install.md) walks you through it, step by step.
 
 ## Documentation
 
 | Page | What it tells |
 |---|---|
+| [Install and set up](docs/install.md) | from nothing to a level played in the game: getting the editor, the library, the games installed, the first check |
 | [The Level Editor](docs/level-editor.md) | what the editor does, feature by feature, with GIFs and screenshots |
 | [The Blender add-ons](docs/blender-addon.md) | what the three add-ons do, how to install them, and a complete example: a footbridge modeled in Blender, placed in the editor, walked on in the game |
 | [User guide](docs/user-guide.md) | how to use the editor, step by step, and every feature it has (**F1** in the editor shows the same tutorials) |
+| [Zones, nav meshes and light](docs/zones-navmesh-lighting.md) | a worked example: a street given its music, the ground two guards walk on and lamps lit at night; then the same on a level of the game, put back as the game has it |
 | [What the decor can do in the game](docs/decor-in-the-game.md) | for the curious and for contributors: what the game's code allows a piece of decor to do once exported (collide, bounce, launch, move, break, bend) |
 | [MCP tutorial](docs/mcp.md) | how to build with an AI assistant: setting it up, what to ask, every tool |
 | [The AI pipeline](docs/ai_pipeline_context.md) | for an AI assistant: the tools it builds with, from the editor to Blender, and the rules it keeps |

@@ -5,7 +5,9 @@ and move its pieces, place the game's objects and buildings, build your own, see
 the game lights it, and play it in the game. You do not need to have used a level editor before.
 Each idea is explained the first time it comes up, with an example, and each tool is shown in a
 picture. In the editor, **F1** opens the same lessons as step-by-step tutorials with animations.
-For a quick tour of what the editor does, with GIFs, see [The Level Editor](level-editor.md).
+For a quick tour of what the editor does, with GIFs, see [The Level Editor](level-editor.md); for a
+street made guarded and lit at night, step by step, see
+[Zones, nav meshes and light: a worked example](zones-navmesh-lighting.md).
 
 ## Contents
 
@@ -87,13 +89,15 @@ fall.
 
 ## 2. Install
 
+[Install and set up](install.md) walks you through it from the start, in plain words: what you
+need, getting the editor (inside the OpenGOAL Launcher or on its own), the library, the games
+installed and a first check. This section adds what a curious user may want to know.
+
 ### What you need
 
 - A 64-bit Windows 10/11 or Linux, or macOS 12 or later (Apple Silicon or Intel), with a graphics
-  card that has WebGL2 (any card of the last ten years).
-- On Windows, **WebView2**, the web view the interface is drawn in: Windows 11 has it, and Windows 10
-  once Edge is up to date (else install the
-  [Evergreen runtime](https://developer.microsoft.com/microsoft-edge/webview2/)).
+  card that has WebGL2 (any card of the last ten years). On Windows, **WebView2**, the web view the
+  interface is drawn in: Windows 11 has it, and Windows 10 once Edge is up to date.
 - **Jak 3 installed with OpenGOAL** from your own copy of the game, with the
   [OpenGOAL Launcher](https://github.com/open-goal/launcher) or an
   [OpenGOAL release](https://github.com/open-goal/jak-project/releases) whose extractor installed
@@ -105,35 +109,27 @@ fall.
 
 ### Download it
 
-Each [release](https://github.com/whozghiar/jak-level-editor/releases) has files for Windows
-(`windows-x64`), Linux (`linux-x64`) and macOS (`macos-universal`, Apple Silicon and Intel):
+[Getting the editor](install.md#step-1-get-the-editor) lists the files of a release for each
+system and the first opening on macOS. Each release also has:
 
-- an **installer**: on Windows, `..._x64-setup.exe` (for you alone, no administrator rights) or the
-  `.msi` (for all users); on Linux, the `.deb` or the `.AppImage`; on macOS, the `.dmg` (drag the
-  editor into Applications);
-- a **portable** zip, `jak-level-editor-portable-<platform>.zip`: unzip it anywhere and run
-  `jak-level-editor` (`.exe` on Windows). Nothing is installed;
+- on Windows, an `.msi` besides the `..._x64-setup.exe`: it installs the editor for all users;
 - `jak-level-editor-mcp-<platform>.zip`, the MCP server for an AI assistant (optional,
   [16](#16-building-with-an-ai-assistant)): unzip it next to the editor's program.
 
-Apple has not signed the editor, so macOS refuses to open it the first time. Open **System
-Settings**, then **Privacy & Security**, and click **Open Anyway** next to its name (or run
-`xattr -dr com.apple.quarantine "/Applications/Jak Level Editor.app"` in a Terminal). After that it
-opens normally.
-
-With the [OpenGOAL Launcher](https://github.com/whozghiar/open-goal-launcher), you download nothing
-by hand: its **Settings > Level Editor** installs a release (the portable zip), its header tells you
-when a newer one is out, and its **Level Editor** button opens the editor. To build the editor
-yourself, see [Build it yourself](architecture.md#10-build-it-yourself-and-test-it).
+On macOS, `xattr -dr com.apple.quarantine "/Applications/Jak Level Editor.app"` in a Terminal does
+what **Open Anyway** does. To build the editor yourself, see
+[Build it yourself](architecture.md#10-build-it-yourself-and-test-it).
 
 ### Your library
 
-The first time you start the editor, it asks where to keep your **library**: the folder for
-everything it makes from your game, from the extracted levels to your projects, exports and prefabs
-([what is in it](#18-files-and-folders)). It suggests `Documents/Jak Level Editor`; started by the
-OpenGOAL Launcher, `jak-level-editor/` in the Launcher's installation folder; built and started from
-the repository, `library/` there (git ignores it). **Choose another folder...** picks any other
-folder, and **Confirm** uses it. A folder dropped on the editor's window becomes the library too.
+Your **library** is the folder for everything the editor makes from your game, from the extracted
+levels to your projects, exports and prefabs ([what is in it](#18-files-and-folders)). On a computer
+with the OpenGOAL Launcher, the editor keeps it in `jak-level-editor/` of the Launcher's
+installation folder without asking, whether the Launcher starts it or you do. Otherwise, the first
+time you start the editor, it asks where to keep it and suggests `Documents/Jak Level Editor`
+(built and started from the repository, `library/` there, which git ignores). **Choose another
+folder...** picks any other folder, and **Confirm** uses it. A folder dropped on the editor's window
+becomes the library too.
 
 ![The first start: what the library holds, the folder the editor offers](captures/getting-started/welcome.png)
 
@@ -143,6 +139,14 @@ it by hand. The same window sets the language, the **Games installed** (the fold
 installed with OpenGOAL, which the editor extracts from and tries your levels in), and whether an AI
 assistant may control the editor ([16](#16-building-with-an-ai-assistant)).
 
+The games the OpenGOAL Launcher installed are found by themselves, even when the editor runs on its
+own: their line says **Found in the OpenGOAL Launcher.** (**Given by the OpenGOAL Launcher.** when
+the Launcher started it, and then it cannot be changed here). For games installed another way,
+**One folder for all the games...** gives a folder to every game it holds, the others kept;
+**Choose...** gives one game its own. The line under a game says **OpenGOAL v0.3.9, ready.** when
+its levels can be extracted and tried, or what is missing
+([what the lines mean](install.md#step-3-check-that-the-editor-finds-your-games)).
+
 ![File > Settings: the library, the language, the games installed, the assistant](captures/getting-started/settings.png)
 
 ### Extract your game
@@ -150,9 +154,10 @@ assistant may control the editor ([16](#16-building-with-an-ai-assistant)).
 Before you can open a level, the editor reads your game's levels, once, into your library: **File >
 Extract game assets... > Jak 3** (the window opens by itself while the library holds no game).
 
-1. **The game installed**: the game (Jak 3, Jak II or Jak and Daxter) and its folder. Started by the OpenGOAL Launcher, the editor knows it. On its own, click
-   **Choose...** and pick the Launcher's installation folder (`.../OpenGoal - Jak (PC)`) or an
-   OpenGOAL release's; **File > Settings...** keeps it under **Games installed**. The line under it
+1. **The game installed**: the game (Jak 3, Jak II or Jak and Daxter) and its folder. A game the
+   OpenGOAL Launcher installed is found by itself. Otherwise click **Choose...** and pick an
+   OpenGOAL release's folder (or a Launcher's installation folder); **File > Settings...** keeps it
+   under **Games installed**. The line under it
    says what it found, for example *OpenGOAL v0.3.9: 272 levels (disc SCES-52460)*, or what is
    missing.
 2. **Where to write the levels**: your library.
@@ -180,18 +185,30 @@ to it): *jak3: 272 of 272 levels extracted*, *jak3 story: 62 of 62 layers lent b
 ![The editor: the bar of icons and the Levels tab on the left, the level in the middle as the game draws it](captures/getting-started/window.png)
 
 - The **title bar** names the open level; an orange dot means unsaved changes.
-- The **toolbar**, under the menus, holds the gizmo (**Move (W)**, **Rotate (E)**),
-  the **Eraser (X)**, **Snap** and its steps, **Try (F5)**, undo and redo. **Edit** has the rest:
+- The **toolbar**, under the menus, holds **Select (Q)** (a click points at an element and the
+  inspector tells what it is; nothing moves: no gizmo, no drag), the gizmo (**Move (W)**,
+  **Rotate (E)**), the **Eraser (X)**, **Snap** and its steps, **Try (F5)**, undo and redo. **Edit** has the rest:
   **Local**, **Groups...**, copy, paste, delete.
 - The **Game** menu, at the right end of the menu bar, names the game the open level is made for
   (**Game: Jak II**), and changes it ([The game of a level](#the-game-of-a-level)). The
   **Projects** menu lists your projects ([Projects](#open-a-level)).
 - The **View** menu shows or hides what the view draws: the effects, the actors and their names,
-  the gameplay elements, the zones, the ocean, the fog, the nav meshes, a grid, the textures.
+  the gameplay elements, the zones, the ocean, the fog, the nav meshes, the light sources, a grid,
+  the textures.
 - The **bar of icons** on the left opens the tabs, one per step of the work: **Levels** (the map)
   to open a level and set it up, **Terrain** (the hill) to paint a level's ground, **Prefabs** (the package) and **Catalog** (the grid) to place things, then **Gameplay**
-  (Jak running), **Zones** (a scanned box) and **Nav-mesh** (footprints) to make it playable. Hover
-  an icon for its name; drag a panel's edge to widen it.
+  (Jak running), **Zones** (a scanned box) and **Nav-mesh** (footprints) to make it playable, and
+  **Lighting** (the light bulb) to light it. Hover an icon for its name; drag a panel's edge to
+  widen it.
+- The **check boxes at the top left of the view** show or hide, in one click, the **Gameplay
+  elements**, the **Story status** (the story bar), the **Game rendering**, the **Nav meshes**, the
+  **Zones** (yours and the game's) and the **Lighting** (the light sources' circles). At the start
+  only the game rendering is ticked.
+- A tab shows its own kind while it is open: the Gameplay tab the gameplay elements, the Zones tab
+  the zones, the Nav-mesh tab the nav meshes, the Lighting tab the light sources. Another tab
+  selects nothing and hides them again, unless their check box is ticked.
+- An element chosen in a list of a tab (the Gameplay, Lighting, Zones and Nav-mesh lists, the
+  groups) is selected, the view goes to it, and it shines for a moment so that your eye finds it.
 - The **inspector** (right) shows while something is selected: what it is, a few actions
   (duplicate, make a prefab, group, delete) and what matters for its kind (what an object does in
   the game, what a zone does). The rest, its exact position and its surfaces among them, is folded
@@ -200,7 +217,8 @@ to it): *jak3: 272 of 272 levels extracted*, *jak3 story: 62 of 62 layers lent b
   selection darker or brighter than the level lights it, in the editor and in the game (100 as lit,
   60 for a house in a wall's shade): the whole selection, kept when it is moved.
 - The **story bar**, under the view, shows the level at a point of the story
-  ([11](#11-levels-side-by-side-and-the-story)).
+  ([11](#11-levels-side-by-side-and-the-story)); the **Story status** check box at the top left of
+  the view shows or hides it (hidden at the start).
 - The **status bar** says what the mouse does where it is, the last thing that happened (click it
   for the log) and the work going on (reading the levels, an export).
 
@@ -605,18 +623,18 @@ then placed here as a prefab ([9](#9-building-in-blender)).
 
 ### Gameplay: start, checkpoints, creatures, death zones, zones
 
-Three tabs of the bar of icons make a level playable. **Gameplay** and **Zones** each work on one
-**Level** of the project, chosen at their top (what they create goes into that level and is
-exported with it; their lists show its elements). While one of them is open, a click in the view
-selects only what it is about:
+Three tabs of the bar of icons make a level playable. **Zones** works on one **Level** of the
+project, chosen at its top: what it and the Gameplay tab create goes into that level and is
+exported with it, and their lists show its elements. While one of them is open, a click in the
+view selects only what it is about:
 
 | Tab | Selects | Places |
 |---|---|---|
-| **Gameplay** (Jak running) | the gameplay elements | **Jak** (start, checkpoints, death zones), **Creatures**, **Water**; **Replaces** chooses the level of the game a level of yours takes the place of |
+| **Gameplay** (Jak running) | the gameplay elements | one button a line: **Create a start point**, **Create a checkpoint**, **Create a death zone**, **Create a water zone**; the **Creatures** by their picture; the check of the level; **In this level**, its elements by kind |
 | **Zones** (a scanned box) | the zones | **Create a zone**; the level's zones listed with their description (a click selects and frames one); what the zone selected does, right there; the game's own zones |
 | **Nav-mesh** (footprints) | anything | the nav meshes ([13](#13-nav-mesh-where-creatures-walk)), and how to give a moving object its route |
 
-**View > Gameplay elements** (or **Show the gameplay elements** in the Gameplay tab) shows or hides
+**View > Gameplay elements** (or the **Gameplay elements** check box at the top left of the view) shows or hides
 the first (start, checkpoints, death zones, water, creatures), **View > Zones** the second (levels
 loaded and let go, music, sounds, voice lines), **View > Ocean** Haven's sea and the water of its
 look. Hidden, they all still work in the game.
@@ -629,12 +647,16 @@ game's name shows when you point at it in the Zones tab's list).
 
 | Button | In the editor | In the game |
 |---|---|---|
-| Jak starts here | a blue flag (one per level of the project: placing another in it moves it) | Jak appears there, facing the way of the flag |
-| Checkpoint | a green flag | once Jak passes by it, he comes back there when he dies or falls |
-| Death zone | a red box (its orange arrows make it larger) | not drawn: Jak touching it falls to his death and comes back at his last checkpoint |
-| Creature | an orange flag, the creature chosen in the list beside it: those of the level's game the game lets a level place (13 of Jak 3, 21 of Jak II, 18 of Jak and Daxter), by their name on the Jak and Daxter wiki, in French when the editor is | the creature appears there when the level is loaded, patrols a few meters around and attacks Jak once he is near; it walks the nav mesh under it (Jak 1's lurker snake, quicksand lurker and sand worm need none). Jak 3's and Jak II's were played in the game, and of Jak 1's the babak, the lurker crab, the hopper and the yakow |
-| Zone | a box seen through, in the color you give it, its name written over it | not drawn: what you set in the inspector happens while Jak is in it (below) |
-| Water | a box of water, the look of the level's | its surface drawn, see-through; Jak wades and swims in it up to its top |
+| Create a start point | a blue flag (one per level of the project: placing another in it moves it) | Jak appears there, facing the way of the flag |
+| Create a checkpoint | a green flag | once Jak passes by it, he comes back there when he dies or falls |
+| Create a death zone | a red box (its orange arrows make it larger) | not drawn: Jak touching it falls to his death and comes back at his last checkpoint |
+| a creature's picture, under **Creatures** | an orange flag, for the creature clicked: those of the level's game the game lets a level place (13 of Jak 3, 21 of Jak II, 18 of Jak and Daxter), each by its picture and its English name (drag a picture onto the view for a single one) | the creature appears there when the level is loaded, patrols a few meters around and attacks Jak once he is near; it walks the nav mesh under it (Jak 1's lurker snake, quicksand lurker and sand worm need none). Jak 3's and Jak II's were played in the game, and of Jak 1's the babak, the lurker crab, the hopper and the yakow |
+| Create a zone (Zones tab) | a box seen through, in the color you give it, its name written over it | not drawn: what you set in the inspector happens while Jak is in it (below) |
+| Create a water zone | a box of water, the look of the level's | its surface drawn, see-through; Jak wades and swims in it up to its top |
+
+**In this level**, under the check of the level, lists the start points, checkpoints, death zones,
+water zones, creatures and routes of the level, by kind: a click selects one and the view goes to
+it.
 
 **Airlocks.** Two airlock doors of the game (`com-airlock-inner`, `com-airlock-outer`) 50 m
 apart at most make an airlock: the export lets each open only once the other is fully shut, the
@@ -650,7 +672,7 @@ an airlock finds the levels around it loaded. A creature needs ground it can wal
 ([13](#13-nav-mesh-where-creatures-walk)): the export links it to that ground, or leaves it out
 and says so in its notes.
 
-**Water.** A water (the Gameplay tab's **Water**) selected shows only its water in the inspector:
+**Water.** A water (the Gameplay tab's **Create a water zone**) selected shows only its water in the inspector:
 
 | Setting | In the game |
 |---|---|
@@ -699,13 +721,14 @@ there from above), the rest as scripts run when Jak enters and while he is insid
 the game its music and camera back. A voice line plays when Jak walks in, not when he starts in the
 zone.
 
-**Your zones and the game's.** **View > Zones**, or **Show my zones** in the Zones tab, shows or
-hides the zones in the view: hidden, they can neither be seen nor clicked, and they still play in
-the game. The water goes with **View > Gameplay elements**, and the water of the look **Haven's
+**Your zones and the game's.** **View > Zones**, the **Zones** check box over the view, or **Show
+my zones** in the Zones tab, shows or hides the zones in the view, yours and the game's (the Zones
+tab shows them while it is open): hidden, they can neither be seen nor clicked, and they still play
+in the game. The water goes with **View > Gameplay elements**, and the water of the look **Haven's
 sea** with **View > Ocean** (the game's sea and it). A zone is a box the export reads: it has no
 assembly to edit, and rays (placing on the ground, the MCP's `raycast`) go through it.
-**Show the game's zones** (the Zones tab, **The game's zones**) draws
-the regions the game's levels of the document have, a color each: an ambient sound (violet), a voice
+**The game's zones** (the Zones tab) lists the regions the game's levels of the document have, read
+as the level opens, and the view draws them with the zones, a color each: an ambient sound (violet), a voice
 line (pink), water (blue), a fall to death (red), the loading of the levels around (green), the
 camera (yellow), and the game's checkpoints as flags. The chips choose which kinds; the list finds one (a click frames it, the mouse over
 it gives its script). Its **pencil** (ambient sounds, voice lines, water) makes it a zone of yours at
@@ -795,20 +818,10 @@ Example: **ctysluma**'s `slum-ground-01`, **Size** 16 m, a stroke across the vie
 
 ![The Terrain tab: the slums' grounds, one chosen, two strokes painted](captures/building/terrain-paint.png)
 
-**More options** holds the rest:
-
-- **Relief of the level style**: the new ground goes up and down as the level's does (the slums'
-  worn cobbles, the desert's dunes); off, flat.
-- **Magnet brush** (**M**): the ground keeps the level of the ground beside the square, the terrain
-  you are painting or else the top of the decor next to it (a platform, a quay: 2 cm under it); the
-  free brush lays it at the height where the stroke starts. Example: beside a terrain laid 3 m up,
-  the magnet brush paints at 3 m and makes that terrain larger.
-- **Start a new terrain**: the next stroke makes another terrain element. Before the first stroke,
-  **Cell size** sets the size of its cells instead: smaller for finer shapes, larger for wide
-  grounds (fewer triangles).
-- **Generate the ground**: hills of the **Area** and **Height** asked, of the ground chosen, made at
-  once around the brush. Over the level's own ground (a street, a square), the new ground follows
-  it, its edges just under it, and takes its light.
+**M** turns the **magnet brush** on or off: the ground keeps the level of the ground beside the
+square, the terrain you are painting or else the top of the decor next to it (a platform, a quay:
+2 cm under it); the free brush lays it at the height where the stroke starts. Example: beside a
+terrain laid 3 m up, the magnet brush paints at 3 m and makes that terrain larger.
 
 The ground is lit like the level's open ground, not like its tunnels and covered streets: the
 industrial zone's paving as bright as where Jak walks on it, a new district generated beside the
@@ -890,7 +903,8 @@ editor, walked on in the game.
 
 ## 10. Seeing it as the game does: sky, hour, weather
 
-**The game rendering** (**View > Game rendering**, key **G**), on from the start, draws the level
+**The game rendering** (**View > Game rendering**, key **G**, or its check box at the top left of
+the view), on from the start, draws the level
 with the game's own renderer: its light at the hour and in the weather you choose, its fog, its
 sky. **G** switches to the editor's own view, where every light is on (handy in dark corners).
 
@@ -905,8 +919,7 @@ sky. **G** switches to the editor's own view, where every light is on (handy in 
   level.
 - **What it changes**: under clouds the sun dims and the light greys, with haze or rain the fog
   closes in, at night the level's lamps light up. Some effects show only at some hours, and all of
-  them fade in the fog far away. The window sums it up (*the sun is up, its light 0.92; the fog
-  closes in at 1000 m; the lamps are off*).
+  them fade in the fog far away.
 - **The level's lights** shows or hides the lights baked in the level: its lamps at night, the
   lights always on, the flickering ones.
 - **Signs**: the city's signs and posters (Hip Hog's, the Krimzon Guard's emblem) are effects laid
@@ -933,13 +946,25 @@ The game lights every vertex of a level with eight layers of light, mixed by the
 (palette 0), the sun from four directions (1 to 4: low in the east, high in the east, high in the
 west, low in the west; the moon at night) and three layers for the level's lamps (5 lit from 18:00
 to 6:00, 6 lit always, 7 flickering). The game's artists filled them for each level; the **Lighting**
-tab (the light bulb, last of the left bar) fills them for yours. It holds the lamps, the light
-computed, the brightness of the selection, and the hour and weather above.
+tab (the light bulb, last of the left bar) fills them for yours. It holds a sky for a new level,
+the light sources, the light computed, the brightness of the selection, and the hour and weather
+above.
 
-![A slum street with three lamps: the hour going round, the shadows turning with the sun, the lamps lit at night](gifs/lighting.gif)
+![A slum street with three light sources: the hour going round, the shadows turning with the sun, the lights lit at night](gifs/lighting.gif)
 
-**Lamps.** Set the lamps to come, then click **Place a lamp** and click where one stands (drag the
-button into the view for a single one):
+**A sky.** A level made from nothing (**File > New level**) has no sky: the game rendering shows it
+black behind the level, and the game exports it without one. **Make a sky**, at the top of the tab
+while the level has none, gives it the game's sky (the sun, the clouds, the colors of the hour), in
+the editor and in the game. The levels of the game have theirs.
+
+**Light sources.** A light source is a circle: its light leaves it toward where it faces, fully in
+front of it, a quarter of it to its sides, none behind. Set the next one's settings, click **Light
+source**, then:
+
+- **Place it by hand**, and click in the view: the circle goes 2.5 m above the ground clicked, its
+  light pointing down (drag the button into the view for a single one);
+- or **Make the selection a light source**: the element selected (a lamp of the decor, a window, a
+  fire) gets a circle in its middle, with these settings.
 
 | Setting | What it does |
 |---|---|
@@ -948,43 +973,54 @@ button into the view for a single one):
 | **Reach** | how far it lights, 2 to 40 m, fading to nothing there |
 | **Strength** | 1: the texture at its full color at the lamp's foot |
 
-The lamp's bulb is 2.5 m above where you click, on its pole; the light reaches what the bulb sees,
-not what is behind a wall. What is around it is lit as soon as it is placed. Selected, a lamp shows
-the same settings in the inspector; each change, a move or deleting it lights its surroundings again.
-The game draws no lamp, only its light: place it in a lamp of the decor, under a window, by a fire.
-The list under the settings shows the level's lamps; a click selects one and shows it.
+The light reaches what the circle sees, not what is behind a wall. What is around it is lit as soon
+as it is placed. Turn it (**E**) to point its light elsewhere: up at a facade, along a street.
+Selected, a light source shows the same settings in the inspector; each change, a move, a turn or
+deleting it lights its surroundings again. The game draws no circle, only its light: place it in a
+lamp of the decor, under a window, by a fire.
 
-**Compute the light.** **Compute the light** lights the decor, the terrain and the shapes from the
+**The level's own.** In a level of Jak II or Jak 3, the game's own light sources are read from the
+game installed as the level opens (the game's decompiled files of the level: when they are missing,
+the level has none listed). The tab lists them apart from yours, under **The level's** and
+**Yours**; a click on one selects it, the view goes to it and it shines a moment. The game's light
+is already in the level, so one of the level's light sources adds no light until you change it
+(its color, reach, strength, when it is lit, its place or its direction): it is then marked
+**changed**, and lights the level like yours. Its inspector's **Reset as in the game** puts it back
+as the game has it (its settings, its place and its direction).
+
+**Compute the light.** The section is folded, and nothing in it is checked until you ask: unfold
+it, check **Sun and sky**, **Light sources** or both, then **Compute the light**. It lights the
+decor, the terrain and the shapes from the
 level around them: rays from each vertex toward the sun's four directions (the shadows), toward the
-sky (the corners, the foot of the walls, under a roof or a footbridge) and toward the lamps. Each
+sky (the corners, the foot of the walls, under a roof or a footbridge) and toward the light sources. Each
 element keeps the light it had before (the game's artists', a ground painted with its level's light)
-and gets darker where it is in shadow, and lit where the lamps reach. It is quick: a street of two
+and gets darker where it is in shadow, and lit where the light sources reach. It is quick: a street of two
 buildings and their ground, 90 000 vertices, in 0.2 s.
 
 | Setting | What it does |
 |---|---|
 | **Sun** | how much of the day's light comes from the sun: its shadows darker the higher it is; 0: only the sky's even light |
 | **Dark corners** | how dark the corners and what is under a roof get; 0: none |
-| **Sun and sky**, **Lamps** | what is computed; the other kept as it is |
+| **Sun and sky**, **Light sources** | what is computed; the other kept as it is |
 | **The whole level**, **The selection** | what is lit |
 
 Computing again starts from the light each element had at first: it never darkens it twice. Undo
 puts the light back as it was. A piece placed afterwards takes the light of what is around it, the
-shadows and the lamps included; compute again to give it its own shadows. Moved, a piece takes the
+shadows and the light sources included; compute again to give it its own shadows. Moved, a piece takes the
 light of where it goes.
 
-| Before | Computed, 9:00 | Computed, 16:00 | 22:00, three lamps |
+| Before | Computed, 9:00 | Computed, 16:00 | 22:00, three light sources |
 |---|---|---|---|
 | ![before](captures/lighting/before.png) | ![morning](captures/lighting/morning.png) | ![afternoon](captures/lighting/afternoon.png) | ![night](captures/lighting/night.png) |
 
 **In the game.** The export writes the light into the level's palettes for every game. Jak 3's levels
-light the lamps as the city does (the mood `update-mood-ctyindb`); Jak II's own mood leaves the lamp
-layers off, so a Jak II level with lamps gets a mood of its own in its code, lighting them the same
-way; Jak and Daxter's palettes are times of the day, the lamps going into those of the night.
-**F5** sets the game's clock to the hour the editor shows, so that a try at 22:00 shows the lamps
-lit.
+light the light sources as the city lights its lamps (the mood `update-mood-ctyindb`); Jak II's own
+mood leaves those layers off, so a Jak II level with light sources gets a mood of its own in its
+code, lighting them the same way; Jak and Daxter's palettes are times of the day, the light sources
+going into those of the night. **F5** sets the game's clock to the hour the editor shows, so that a
+try at 22:00 shows them lit.
 
-![The street in Jak 3 at 22:00, tried with F5: the red lamp lit always, an orange one lit at night](captures/lighting/in-game-night.png)
+![The street in Jak 3 at 22:00, tried with F5: the red light lit always, an orange one lit at night](captures/lighting/in-game-night.png)
 
 The light computed borrows its idea from the light baking of Theory-box's
 [Jak 1 Level Builder Tool](https://github.com/Theory-box/Jak-1-Level-Builder-Tool) (Cycles in
@@ -999,7 +1035,9 @@ and click **Add to the document**: it comes at its place in the world. Below the
 tab lists the document's levels, each with its game's mark and a row of icons (the mouse over one
 says what it does): the **eye** shows or hides it (the level you opened too: all its elements), the
 **target** frames it, the **link** frames where it meets the level you opened, **select** takes it
-whole (to move it), the **cross** takes it out. Then the levels **around it in the game** (click
+whole (to move it), the **round arrow** (**Reset the level**, on a level of the game) puts it back as
+the game has it, what you changed, deleted or placed in it gone (**Ctrl+Z** brings it back), the
+**cross** takes it out. Then the levels **around it in the game** (click
 one to add it), and those **Shown with this level** by the game (uncheck one to hide it).
 
 **Levels of Jak II and Jak and Daxter** come in as decor of Jak 3: choose **Jak II** or **Jak 1**
@@ -1088,25 +1126,39 @@ on from there; the **restore** icon beside it stops it and puts the object back 
 ## 13. Nav-mesh: where creatures walk
 
 The game's creatures walk on **nav meshes**: flat shapes laid over the ground that tell them where
-they can go. You need one under each creature you place with the Gameplay tab's **Creature**
+they can go. You need one under each creature you place from the Gameplay tab's **Creatures**
 ([Gameplay](#gameplay-start-checkpoints-creatures-death-zones-zones)); without creatures, skip this.
 
-The quick way is the **Nav-mesh** tab (the footprints): choose the creatures' size, then **Make it
-for the whole level**.
+The **Nav-mesh** tab (the footprints) makes them: click **Create a nav mesh**. Its palette opens at
+the left of the view, with three simple tools:
 
-| Size | Keeps from the walls | Room above | Highest step | For |
-|---|---|---|---|---|
-| **Small** | 0.3 m | 1 m | 0.5 m | a flitter: reaches narrow passages and low ceilings |
-| **Medium** | 0.6 m | 2 m | 0.8 m | Jak's size, most creatures (a grunt, a guard) |
-| **Large** | 1.5 m | 4 m | 1 m (slopes under 35 degrees) | a roboguard: leaves narrow streets out |
+| Tool | What you do | What it makes |
+|---|---|---|
+| **Surface** | drag a rectangle over the ground (drawn as you drag) | the ground inside it where a creature can walk, around the walls and the crates; it replaces your nav meshes there |
+| **Path** | click points along the ground one after another, then double-click or press **Enter** (**Backspace** takes the last point off, **Esc** the whole path) | a strip 4 m wide along the points, following the ground: a creature walks along it |
+| **Eraser** | click a nav mesh (its name shows by the cursor) | it is deleted; **Ctrl+Z** brings it back |
 
-The ground they can walk on shows in color over the level (**Show it over the level**), around the
-walls and the crates; death zones and decor Jak goes through are left out. **Clear it** takes it
-away. **More settings...** (or **Level > Nav meshes...**) gives more control: a creature of the size
-you set, the whole level or only around the selection, and **Export the nav meshes...** writes them
-alone for the game. Each nav mesh is drawn in its own color, and is saved with the project and the
-export. Select one: the inspector says whether it suits the game, and **Generate this area again**
-makes it again.
+The palette's arrow folds it to a button, the tools still on; its cross, **Create a nav mesh** again
+or **Esc** stops them. A creature stays on the nav mesh it is born on: a surface and a path apart are
+two patrols that never meet. [Zones, nav meshes and light: a worked example](zones-navmesh-lighting.md)
+makes both for two guards of a street.
+
+The ground they can walk on shows in color over the level while the tab is open (the **Nav
+meshes** check box over the view shows it from every tab), around the walls and the crates; death
+zones and decor Jak goes through are left out. **Clear yours** takes yours away. **More settings...**
+(or **Level > Nav meshes...**) sets the size of the creature the surfaces are made for (how far it
+keeps from the walls, the room it needs above it, the highest step it climbs, the steepest slope),
+and **Export the nav meshes...** writes them alone for the game. Each nav mesh is drawn in its own
+color, and is saved with the project and the export. Select one: the inspector says whether it
+suits the game, and **Delete** removes it. A nav mesh is neither copied nor made a prefab: the
+inspector has no such buttons for it. **Generate this area again**, in the inspector, makes a
+surface of yours again from what a new level holds now; the game's nav meshes, the paths and the
+nav meshes of a level of the game are kept as they are.
+
+**The level's own.** In a level of Jak II or Jak 3, the game's own nav meshes are read from the game
+installed as the level opens; a nav mesh you make never replaces them. The tab lists them apart from
+yours, under **The level's** and **Yours**; a click on one selects it, the view goes to it and it
+shines a moment.
 
 Which surfaces count? On a level of the game, the editor uses its collision as the export gives it
 to the game, not every roof drawn: a roof Jak could never reach has no collision, and a creature
@@ -1114,9 +1166,11 @@ there would fall through it. Only ground counts (not a flat top the game marks a
 deadly, burning or sliding surface), and only where the decor is still shown: a piece you deleted
 or hid takes its collision with it, as in the export.
 
-| The nav meshes of the slums | Made in one click around three crates (Medium) |
+| The nav meshes of the slums | A surface dragged over a square |
 |---|---|
 | ![slums](captures/nav-meshes/navmesh.png) | ![walk](captures/building/walk.png) |
+
+![Create a nav mesh on a street: a surface dragged over a square, then a path clicked along the street](gifs/navmesh.gif)
 
 ## 14. Saving
 
@@ -1135,7 +1189,7 @@ save**.
 ### Try it in the game (F5)
 
 **F5** (or **Try (F5)** in the toolbar, or **Level > Try in the game**) plays your level in the game
-you installed, Jak at its start (the **Jak starts here** flag of the Gameplay tab, else a point of the
+you installed, Jak at its start (the start point, the Gameplay tab's **Create a start point**, else a point of the
 level), or at the checkpoint selected when one is: select a checkpoint, press F5, and Jak starts
 there. Nothing of the game is installed, decompiled or compiled for it. It plays in the game the
 level is made for ([The game of a level](#the-game-of-a-level)): a level for Jak II in Jak II. The
@@ -1160,10 +1214,9 @@ editor closes that game and takes the two files away.
 
 What follows is Jak 3's: a level for Jak II or Jak and Daxter is tried alone.
 
-**A level replacing one of the game's** (the Levels tab's *Replace a level of the game*, or the
-Gameplay tab's **Replaces**) is tried in its place: the game loads your level where it loads that
-one, and Jak starts at the game's continue point showing it nearest to your **Jak starts here**
-flag. **The levels its doors load** (a door's **Rooms behind it**, set with its behavior) are tried
+**A level replacing one of the game's** (**Level > Replace a level of the game...**) is tried in its
+place: the game loads your level where it loads that one, and Jak starts at the game's continue
+point showing it nearest to your start point. **The levels its doors load** (a door's **Rooms behind it**, set with its behavior) are tried
 with it when they were exported before (a level of its own in `library/exports/`): they are built and declared too, and the door loads them as in the
 game. **The levels added to the document** that a level of yours replaces (exported before, its
 latest export) are tried in their place too. Example: Haven's wall (`ctywide`) replaced with an
@@ -1178,12 +1231,13 @@ only the objects its visibility data shows, and the builder writes none.
 
 The game of a try listens to the compiler on a port of its own, the first free one from 8130:
 OpenGOAL's `gk` always takes 8114 for Jak 3 whatever its `--port` says, so the editor runs a copy of
-your `gk` with that one number changed (kept in `game-test/jak3/gk-<port>/` of the settings folder;
+your `gk` with that one number changed (kept in `cache/game-test/jak3/gk-<port>/` of your library;
 your installed game is never changed). Other OpenGOAL games, yours or another tool's, can run
 meanwhile. For a game started by hand, `tools/gk_on_port.py <gk.exe> <port>` makes the same copy.
 
-When a try fails, its message is in the log; `goalc.log` and `gk.log`, in `game-test/jak3/` of the
-settings folder, hold what the compiler and the game said.
+When a try fails, its message is in the log; `goalc.log` and `gk.log`, in `cache/game-test/jak3/`
+of your library, hold what the compiler and the game said, written as they say it (open them while
+the game runs).
 
 ### Export it
 
@@ -1232,7 +1286,7 @@ The window's fields:
   still in place, and makes one from the shape of what you placed or moved; **Made from the decor**
   makes it all from the shapes, which is heavier.
 - **Start (m)**: where the player starts. It is a continue point of the level by default, or the
-  **Jak starts here** flag when there is one.
+  start point (**Create a start point**) when there is one.
 - **Folder**: where it is written.
 
 The behaviors you set are written as the level's own code, and the code the objects need goes into
@@ -1246,7 +1300,7 @@ objects were left out because the game would crash on them:
 - objects whose code needs a level of the game by its name (the volcano's breaking ground needs
   `volcanoa` loaded): replace that level to keep them;
 - battles, whose creatures come from the game's own tables, with models the level does not have:
-  place creatures with the Gameplay tab's **Creature** instead.
+  place creatures from the Gameplay tab's **Creatures** instead.
 
 **Replace a level of the game.** A level made from one of the game's (say `ctyindb`) can take its
 place: the game then loads yours wherever it loaded the original, with its continue points, music
@@ -1348,6 +1402,8 @@ first start ([Your library](#your-library)):
   textures-index.json    the index of the game's textures the Blender add-on lists
   building-patterns.json how each level's buildings are made, measured by the add-on
   textures-cache/        the pictures of the textures the add-on showed
+  cache/                 what the editor makes again when missing: the pictures of the panels
+                         (thumbs/) and the work folder of Try in the game, F5 (game-test/)
 ```
 
 The prefabs, projects and exports hold the game's data: keep them on your computer. How the
@@ -1357,7 +1413,6 @@ repository itself is laid out is in [the architecture](architecture.md#3-the-map
 `~/.local/share/OpenGOAL/level-editor` on Linux and
 `~/Library/Application Support/OpenGOAL/level-editor` on macOS, whether you open the editor on its
 own or from the OpenGOAL Launcher. It holds your preferences (the library, the games installed, the
-language, the recent projects, whether an assistant may control the editor), the pictures of the
-panels, what the catalog read of the levels, and the work folders of the extraction (`extract/`)
-and of F5 (`game-test/`). The settings of the editor's earlier versions are moved there once, and
+language, the recent projects, whether an assistant may control the editor), what the catalog
+read of the levels, and the work folder of the extraction (`extract/`). The settings of the editor's earlier versions are moved there once, and
 their old folders deleted ([which ones](architecture.md#16-what-the-host-gives-the-editor)).

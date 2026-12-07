@@ -196,7 +196,7 @@ The footbridge takes the light of the street around it by itself.
 
 ### 7. Walk on it, in the game
 
-Put **Gameplay > Jak starts here** on the deck, then press **F5**
+Put **Gameplay > Create a start point** on the deck, then press **F5**
 ([Try it in the game](user-guide.md#try-it-in-the-game-f5)). Jak appears on the footbridge and stays
 there: the collision holds.
 

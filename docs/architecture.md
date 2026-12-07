@@ -246,7 +246,7 @@ first tests, and none of their triangles is ever looked at.
 **Components.** `ui/LevelEditor.svelte` is the root. It holds the title bar, the frame
 (`components/frame/`: the menus, the toolbar, the story bar), the bar of icons on the left and the
 panel of its tab (`components/panels/`: Levels, Terrain, Prefabs, Catalog, Gameplay, Zones,
-Nav-mesh), the inspector (`components/inspector/`), the windows (`components/windows/`) and the
+Nav-mesh, Lighting), the inspector (`components/inspector/`), the windows (`components/windows/`) and the
 guide (`components/guide/`).
 Each is a Svelte component: one file with its HTML, its code and its style, which redraws itself
 when its data changes.
@@ -270,7 +270,10 @@ sends a new matrix (16 numbers), not its triangles again. There are two ways of 
   of 128 m: move the crate, and only its chunk is made again, not the whole district.
 
 **What the interface decides alone**: the camera, the gizmo while you drag, the box you draw, the
-previews while a button is held. Everything that changes the document goes to the engine as one
+previews while a button is held, and the shine of an element chosen in a list (the Gameplay,
+Lighting, Zones, Nav-mesh and Groups lists): `viewport.focus(ids)` (`ui/render/viewport_api.ts`)
+frames their bounds (6 m at least) and `flash(ids)` outlines them bright, pulsing three times for
+1.5 s (`FLASH_MS`; the renderer's `outlineFlash` and `flashStrength`). Everything that changes the document goes to the engine as one
 call.
 
 ## 6. How the two talk
@@ -315,16 +318,18 @@ given without asking who started it:
 | | On its own (*Jak Level Editor*) | From the OpenGOAL Launcher |
 |---|---|---|
 | Installed and opened | by you: an installer or the portable zip of a release ([user guide](user-guide.md#download-it)) | by the launcher ([17](#17-in-the-launcher)) |
-| The library, at first (the host's `default_library`) | `Documents/Jak Level Editor` | `<the launcher's install folder>/jak-level-editor` (`--default-library`) |
+| The library, at first (the host's `default_library`) | with the OpenGOAL Launcher installed (its `settings.json`), `<the launcher's install folder>/jak-level-editor`, taken without asking (`library_given`); else `Documents/Jak Level Editor`, offered by the first-run assistant | `<the launcher's install folder>/jak-level-editor` (`--default-library`), taken without asking |
 | Its preferences | `%APPDATA%/OpenGOAL/level-editor` | the same folder |
-| The game levels are extracted from and tried in (`game_installs`) | the folder chosen in *File > Settings* (the preference `game_installs`) | the game the launcher installed with its active version (`--game-install`) |
+| The game levels are extracted from and tried in (`game_installs`) | the folder chosen in *File > Settings* (the preference `game_installs`), else the games the OpenGOAL Launcher installed on the computer (its `settings.json`) | the game the launcher installed with its active version (`--game-install`) |
 | Command line | yes ([19](#19-command-line)) | the launcher's |
 
 These are the Windows folders ([16](#16-what-the-host-gives-the-editor) gives Linux's and macOS's).
 Because both ways share the preferences folder, the library, the language and the recent projects
 follow the editor however you open it. The launcher keeps no copy of the editor's code, so a new
 release of this repository reaches its users without a new release of the launcher
-([RELEASING.md](../RELEASING.md#5-the-opengoal-launcher)).
+([RELEASING.md](../RELEASING.md#5-the-opengoal-launcher)). `python tools/smoke_hosts.py --editor
+<exe>` starts a built editor both ways, with fresh preferences, and checks that each finds the games
+where it should.
 
 Neither way installs or compiles the game: **F5** tries the level in the game you installed, and the
 export writes files to copy into a jak-project, OpenGOAL's sources ([24](#24-the-export-for-the-game);
@@ -458,8 +463,9 @@ cargo fmt --all --check                                      # the Rust code's f
 npx yarn check-format                                        # the interface's formatting (npx yarn format fixes it)
 ```
 
-The engine's tests need no game data: those that read the extracted levels skip themselves when
-`library/jak3/library.json` is missing. They check, among others, the scene, glTF round trips,
+The engine's tests need no game data: those that read the extracted levels find them in the
+editor's library (its preferences' `library_root`, only read; else `library/` of the repository,
+`test_library::real_library`) and skip themselves when it holds no `jak3/library.json`. They check, among others, the scene, glTF round trips,
 prefabs and groups, the export for the game, the translations, the game view, the weathers, the
 terrain brush and the nav meshes. GitHub runs the same checks at every push
 ([workflows.md](workflows.md)).
@@ -569,6 +575,7 @@ Each of its tools is a file of `crates/core/src/editor/`:
 | `stretch.rs` | the stretch handles of any element in the Scale mode (R): a box made in the editor (a zone, water, the death zone) made larger by 0.5 m steps, else its box in its own frame (a prefab or a group whole) scaled along a side; `stretch_handles` says where they are and how far they go, `stretch` resizes or scales it at the size a handle was dragged to, its other side kept; drawn and dragged by `ui/render/stretch_tool.svelte.ts` |
 | `regions.rs` | the game's regions of the document's levels (`level_regions`: spheres, faces, volumes, what their scripts do), one made a zone of the editor's (`region_to_zone`), the game's own then left out of the export of the level replaced (`LevelSettings::regions_replaced`); any left out or put back (`set_region_left_out`, one undo step) |
 | `eraser.rs` | the eraser: what a click takes away (`erase_target`: a group whole, a ground detail of an older document alone, never the locked ground) and the erasing, one undo step; `ui/render/eraser_tool.svelte.ts` outlines it red |
+| `export.rs` (`generate_navmesh_call`), `crates/core/src/navmesh.rs` | the nav mesh tools of the Nav-mesh tab (`ui/render/navmesh_tool.svelte.ts`, their palette `NavmeshPalette.svelte`): a rectangle dragged (Surface) asks `generate_navmesh` for a region, and `replace_navmeshes` replaces the editor's nav meshes there, never the game level's own (`og_navmesh_game`); points clicked (Path) ask `navmesh_path` (`navmesh_path_call`), whose `navmesh::path_navmesh` makes a strip 4 m wide along them (one quad a cut, mitred at the joints, each cut at the ground's height under it, at most 255 polygons), marked `og_navmesh_path`; the Eraser deletes the one under the cursor. `navmesh_data`'s `regenerable` is true only for a surface of the editor in a level that is not one of the game's |
 | `arrange.rs` | arranging, repeating, the history list, the gameplay markers (start, checkpoints, creatures' spawn points, death zones), zones and water placed (their look: `water_material`), the routes of moving objects |
 | `groups.rs` | groups: elements kept together under a name (`og_group`) |
 | `preview.rs` | the inspector's preview of an object's animation or effect |
@@ -729,20 +736,36 @@ starts the app, as the OpenGOAL Launcher does, fills them with the command line'
 [7](#7-on-its-own-or-from-the-opengoal-launcher) gives their values. The editor never asks who gave
 them: it uses what it is given and hides what it is not.
 
-**The preferences** (`crates/core/src/prefs.rs`) and the caches next to them (the panels' pictures
-in `thumbs/`, what the catalog read of the levels in `index/`, `remote.json`) are in `Prefs::dir()`,
+**The games installed** (`io/game_install.rs`, `game_installs` in `editor/game_test.rs`). For each
+game, the first of: the host's folder (`--game-install`, `from_host`); the preference
+`game_installs` (*File > Settings*: `set_game_install {game, folder}`, a folder given to one game
+going to the other games it holds that have none; `game: "all"` sets it for every game the folder
+holds); the folder the OpenGOAL Launcher installed it in, read from its `settings.json`
+(`installationDir` and `games.<game>.isInstalled`, in `prefs::launcher_dir()`, the Launcher's config
+folder) even when the editor runs on its own (`from_launcher`). The folder is laid out as the
+Launcher's (`active/bin/`, `active/<game>/data/`), a release's (`gk`, `data/`) or a jak-project's
+(`out/build/<preset>/bin/`).
+
+**The preferences** (`crates/core/src/prefs.rs`) and what is kept next to them (what the catalog
+read of the levels in `index/`, `remote.json`) are in `Prefs::dir()`,
 whoever started the editor: `$JLE_PREFS_DIR` when it is set (tests and captures, with fresh
 preferences), else `%APPDATA%/OpenGOAL/level-editor` on Windows, `~/.local/share/OpenGOAL/level-editor`
 on Linux, `~/Library/Application Support/OpenGOAL/level-editor` on macOS. The first time, the
 newest folder of the earlier editors becomes that one, its caches with it. The others are deleted,
 then and at every start: the standalone app's `OpenGOAL/jak-level-editor`, the OpenGOAL Launcher's
 `<its config folder>/OpenGOAL-Launcher/jak-level-editor` and the C++ editor's
-`OpenGOAL/open-goal-level-editor`.
+`OpenGOAL/open-goal-level-editor`. The heavy caches, made again when missing, are in the library's
+`cache/` (`prefs::cache_dir`): the panels' pictures (`thumbs/`) and the tries in the game
+(`game-test/`), on the disk of the games the library holds; in `Prefs::dir()` without a library or
+with `$JLE_PREFS_DIR`. Those of the earlier editors, in `Prefs::dir()`, are deleted at start.
 
 **The library** (`crates/core/src/editor/library.rs`). Until the user has chosen one (the
 preference `library_chosen`), the interface shows the first-run assistant (`library_setup`,
 `choose_library {path}`), which offers `default_library`. Preferences from before that preference
-whose library holds an extracted game count as chosen. File > Settings changes the library later;
+whose library holds an extracted game count as chosen. A host's library marked `library_given` (the
+OpenGOAL Launcher's folder: given by `--default-library`, or found by the standalone app when the
+Launcher is installed) is taken as chosen at the start, without the assistant, and kept in the
+preferences: started either way, the editor then uses the same library. File > Settings changes the library later;
 another folder is used as it is, and nothing is moved or deleted. `default_library` falls back to
 `library/` of the editor's repository only when the program runs from it (a development build),
 never to the program's folder.
@@ -911,6 +934,7 @@ library/projects/<group>/<name>/                   a project of a folder of proj
 library/exports/<project>/                         a level exported for the game
 library/exports/<group>/<project>/                 one of a folder of projects (the try finds both)
 library/textures-index.json, building-patterns.json   the Blender add-on's measures (tools/game_textures.py, tools/game_buildings.py: 27)
+library/cache/thumbs/, cache/game-test/<game>/     the caches made again when missing: the panels' pictures, the tries in the game (prefs::cache_dir)
 ```
 
 A level of Jak 1 opened or added (`make_game_level`) keeps its look under Jak 3's lights: Jak 1's 8
@@ -943,7 +967,10 @@ A regular glTF binary. Each node carries its kind in its extras (`og_kind`: `ren
 | `og_spawn` | actors | a creature's spawn point: the editor draws its flag, never the creature |
 | `og_brightness` | decor | the inspector's light slider: its palettes and colors times this against the light it gets (0.25 to 2.5), kept when it is lit again |
 | `og_tod_unlit` | decor | its lighting before the light was computed (`scene/light_bake.rs`), as `og_tod`: what each computation starts from |
-| `og_lamp` | lamps | a lamp's `color` (`rrggbb`), `radius` (m), `intensity`, `when` (`night`, `always`, `flicker`: palettes 5, 6, 7); its actor's `etype` is `light-lamp`, never exported |
+| `og_lamp` | light sources | a light source's `color` (`rrggbb`), `radius` (m), `intensity`, `when` (`night`, `always`, `flicker`: palettes 5, 6, 7); its actor's `etype` is `light-lamp`, never exported; a circle that lights toward its −Y |
+| `og_lamp_game` | light sources | one read from the game's level: its settings and place when read (`{lamp, t, r}`); it adds light only once changed (`light_bake::game_lamp_changed`) |
+| `og_navmesh_game` | nav meshes | one read from the game's level |
+| `og_navmesh_path` | nav meshes | one made by the Path tool: never regenerated |
 | `og_ground_detail` | decor | a detail an older document's terrain brush strewed: its terrain, its height above the ground |
 | `og_shape` | shapes | kind, size, texture repeat, steps, bend, corners, bumps |
 | `og_import` | Jak II's | the game, level and part it comes from, its checks |
@@ -961,7 +988,7 @@ back into its own project (`linked_scene`: its nodes at the root where they are 
 settings; `save_linked_levels`), then the project's file. **Export** exports each linked level with
 its own last options into its own folder (`linked_export_work`, one after the other:
 `export_all`); **F5** tries the linked level of the selection, else the first, with the others
-exported again into `<prefs>/game-test/jak3/linked/<level>/` and built with it (those replacing a
+exported again into `<library>/cache/game-test/jak3/linked/<level>/` and built with it (those replacing a
 level of the game in its place). The levels a linked level holds itself (`og_level` under it) are
 part of it: not listed as the document's. A project's file has its name in its settings
 (`project`, read from the file's header by `project_title`: the Projects menu lists those files,
@@ -977,10 +1004,14 @@ the game changed is saved at once as `<level>_custom` (`keep_game_level_edits`, 
 
 **The Gameplay and Zones tabs.** `io/zones.rs gameplay_kind` sorts the elements: the gameplay
 elements (start, checkpoint, creature, death zone, water) and the zones; `view_shows` gives View's
-choice (Gameplay elements, Zones, Ocean for the water of Haven's sea) to the snapshot, the picks, the
-box selection and the game view's chunks. The tab open sets `selectable_only` (`set_selectable_only`:
-picks and boxes keep only its kind) and the level it works on (`set_target_level`): `place_at` puts
-the gameplay elements and zones placed into that level's group (`placing_level`), one start a level.
+choice (Gameplay elements, Zones, Lighting for the light sources' circles, Ocean for the water of
+Haven's sea; all off but the game rendering at start, `ViewSettings::default`) to the snapshot, the
+picks, the box selection and the game view's chunks. A tab of the left panel shows its kind while
+open (`LevelEditor.svelte`: Gameplay, Zones, Nav-mesh and Lighting turn their View flag on, set
+back as it was when another tab opens) and clears the selection. The tab open sets
+`selectable_only` (`set_selectable_only`: picks and boxes keep only its kind) and the level it works
+on (`set_target_level`): `place_at` puts the gameplay elements and zones placed into that level's
+group (`placing_level`), one start a level.
 Crates and precursor orbs of the three games (`is_pickup`: their actors, and Jak 1's crates kept as
 props that break) are never shown nor picked: they stay in the document and are exported.
 
@@ -1137,10 +1168,18 @@ since it reads the copy a build puts next to it ([19](#19-command-line)); the en
 - **The light computed** (`crates/core/src/scene/light_bake.rs`, the Lighting tab): rays from each
   vertex against one tree of the level's geometry in the world (`bvh.rs`, the first hit ends a
   shadow ray), on every core: toward the sky (12 around the normal: the corners), toward the 4
-  directions of `*mood-direction-table*` (the shadows) and toward the lamps. A node keeps its light
-  from before (`Node::unlit`, saved as `og_tod_unlit`): palette 0 is darkened by the shadows and the
-  corners, palettes 1..4 by their direction's shadow, palettes 5..7 get the lamps added. A lamp
-  placed, moved, set or deleted lights again what is within its reach, the sun's palettes kept.
+  directions of `*mood-direction-table*` (the shadows) and toward the light sources. A node keeps its
+  light from before (`Node::unlit`, saved as `og_tod_unlit`): palette 0 is darkened by the shadows
+  and the corners, palettes 1..4 by their direction's shadow, palettes 5..7 get the light sources
+  added. A light source faces its −Y: a vertex gets ((1 + dot(−Y, toward the vertex))·0.5)² of it
+  (all in front, a quarter to the side, none behind). One placed, moved, turned, set or deleted
+  lights again what is within its reach, the sun's palettes kept. The game's own light sources and
+  nav meshes come from the game installed, read as a level opens or is added (`editor/game_level.rs`,
+  `load_game_extras`, outside the history: the level stays unchanged; `import_game_lights` and
+  `import_game_navmeshes` for the MCP): the level's bsp, the last object of its DGO in the decompiler's
+  `dgo.txt`, read from `<data>/decompiler_out/<game>/raw_obj/<bsp>.go` (`io/extraction/bsp.rs`,
+  `read_lights`, `read_navmeshes`; Jak II and Jak 3). Their light is already in the level's
+  palettes, so a game light source counts only once changed (`og_lamp_game`). `reset_lamp` puts one back as `og_lamp_game` holds it; `reset_level` (`editor/levels.rs`) reads a level of the game again (`open_level` or `add_level` in a job), replaces its nodes with it and its game extras, in one undo step.
   Jak II's export adds a mood lighting palettes 5..7 to the level's code (its `update-mood-default`
   leaves them off); Jak 1's gets them through its night palettes (`jak1_light.rs`).
 - **The sky** (`ui/render/sky.ts`) is drawn behind the level: the mood's sky color high up and its
@@ -1148,7 +1187,7 @@ since it reads the copy a build puts next to it ([19](#19-command-line)); the en
   morning's light direction, +x, to the evening's); stars at night. Procedural clouds drift,
   covering as much of the sky as the weather's `mood-clouds` (`cloud-min` .. `cloud-max`). They are
   lit by the ambient light and the sun as `sky-tng` lights its clouds, darker in a storm, and a
-  lightning flash lights them. The Game rendering window shows half a turn of the sky in a texture.
+  lightning flash lights them. A level without a sky (`LevelSettings::no_sky`) is drawn on black. The Game rendering window shows half a turn of the sky in a texture.
 - **Rain and lightning**: rain streaks fall around the camera (`rain` 0..1). A storm (cloud above
   0.75) flashes every 5 to 10 seconds (`gen-lightning-and-thunder!`), brightening the light from
   above.
@@ -1304,8 +1343,10 @@ memory: the report says when it passes 1 MB. ctywide's collision spans its mount
 
 **Lighting.** Each piece keeps its 8 palettes as the game has them. The pieces made in the editor
 get palettes made from their color, in the proportions of the level's. A new level is lit by the
-city's mood (its mood function is `update-mood-ctyindb`, in the game's common code) and has the sky
-(the level flag `sky`). Its palettes 5 to 7 (the lamps at night, the lights always on, the
+city's mood (its mood function is `update-mood-ctyindb`, in the game's common code). It has no sky
+(`LevelSettings::no_sky`, set for a new level) until the Lighting tab's **Make a sky** (`set_sky`):
+then Jak 3's `level-info` gets `:level-flags (level-flags sky)` (else `(level-flags)`), Jak 1's and
+Jak II's `:sky #t` (else `#f`). Its palettes 5 to 7 (the lamps at night, the lights always on, the
 flickering ones) are then lit as the editor shows them. With the default mood they stay off, and
 the pieces of indoor levels, lit by them alone, are black.
 
@@ -1403,8 +1444,8 @@ Launcher installation, an OpenGOAL release, a jak-project.
 
 | Step | What | Where |
 |---|---|---|
-| export | the document exported as the level `jle-test` (nickname `jlt`) | `<prefs>/game-test/jak3/work/` |
-| goalc | the game's `goalc`, kept between tries (not when the last try's game closed on its own: a goalc left connected to a crashed game hung on its next `make`): a fresh goalc knows no type, so it compiles the engine once (`(make "$OUT/obj/entity-debug.o")`, about 20 s), in a project of its own: links to the installed game's `goal_src`, `iso_data` and `decompiler_out/jak3/raw_obj`, a copy of its `decompiler/config/jak3/`, an `out/` of its own | `<prefs>/game-test/jak3/goalc/` |
+| export | the document exported as the level `jle-test` (nickname `jlt`) | `<library>/cache/game-test/jak3/work/` |
+| goalc | the game's `goalc`, kept between tries (not when the last try's game closed on its own: a goalc left connected to a crashed game hung on its next `make`): a fresh goalc knows no type, so it compiles the engine once (`(make "$OUT/obj/entity-debug.o")`, about 20 s), in a project of its own: links to the installed game's `goal_src`, `iso_data` and `decompiler_out/jak3/raw_obj`, a copy of its `decompiler/config/jak3/`, an `out/` of its own | `<library>/cache/game-test/jak3/goalc/` |
 | build | goalc loads `jle-test.gp`: the game's `game.gp`, then the lines the export's README adds to it (`build-custom-level`, the level's code as a `goalc` step, `custom-level-cgo`), the level linked into the project's `custom_assets/jak3/levels/`. Its `inputs.jsonc` lists `GAME.CGO` and the fewest DGOs holding the level's art groups, as the game's `goal_src/jak3/dgos/*.gd` list them (`art_group_dgos`): the builder reads no other. `(make "$OUT/iso/JLT.DGO")` builds the level, compiles its code and packs it | `goalc/out/jak3/` |
 | put | the DGO and the `.fr3` copied next to the game's | the game's `out/jak3/iso/JLT.DGO`, `out/jak3/fr3/jle-test.fr3` |
 | start | `gk -- -boot -fakeiso -debug` (the last try's closed first: it scans `out/jak3/iso` when it starts), goalc connected (`(lt)`) once Jak is there | |
@@ -1477,7 +1518,8 @@ is, on 8114. `tools/gk_on_port.py` makes the same copy for games started by hand
 start while another program holds its port, and stops when gk says it could not take it: goalc
 never talks to another game. `stop_game_test` (the window closing) kills gk and goalc (killed,
 because a goalc that quits resets its game) and removes the two files. `goalc.log` and `gk.log` are
-written next to `work/` after each try.
+written next to `work/` as the two programs print (`Program::start`), from their start: readable
+while the game runs.
 
 ## 25. The remote control and the MCP server
 
