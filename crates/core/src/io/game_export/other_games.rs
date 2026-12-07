@@ -205,8 +205,10 @@ pub(super) fn level_info(
   bottom: f32,
   checkpoints: &[(String, Vec3, f32)],
   haze: f32,
+  sky: bool,
   login: bool,
 ) -> String {
+  let sky = if sky { "#t" } else { "#f" };
   let (name, nick) = (&o.name, &o.nickname);
   let mut continues = continue_point(game, &format!("{name}-start"), name, start.0, start.1);
   for (k, (_, p, yaw)) in checkpoints.iter().enumerate() {
@@ -234,7 +236,7 @@ pub(super) fn level_info(
        :mood '*village1-mood*
        :mood-func 'update-mood-village1 ;; Sandover's, as the test-zone: its sky and its hours
        :ocean #f
-       :sky #t
+       :sky {sky}
        :sun-fade 1.0
        :continues '({continues}
         )
@@ -280,7 +282,7 @@ pub(super) fn level_info(
     :mood-func 'update-mood-default
     :mood-init #f
     :ocean #f
-    :sky #t
+    :sky {sky}
     :use-camera-other #f
     :part-engine-max 16
     :continues '({continues}

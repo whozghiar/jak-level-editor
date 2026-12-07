@@ -206,6 +206,7 @@ impl Editor {
       "remove_level" => self
         .remove_document_level(u(a, "group"))
         .map(|_| Value::Null),
+      "reset_level" => self.reset_level(u(a, "group")).map(|_| Value::Null),
       "set_load_actors" => {
         self.load_actors = b(a, "actors").unwrap_or(false);
         done
@@ -222,6 +223,10 @@ impl Editor {
       "turn_own_level" => {
         self.turn_own_level(f(a, "degrees").unwrap_or(90.0));
         done
+      }
+      "set_sky" => {
+        self.set_sky(a.get("on").and_then(Value::as_bool).unwrap_or(true));
+        Ok(json!({"sky": !self.scene.settings.no_sky}))
       }
       "set_haze" => {
         self.set_haze(f(a, "haze").unwrap_or(0.0));
@@ -567,6 +572,7 @@ impl Editor {
         Ok(self.navmesh_state())
       }
       "navmesh_state" => Ok(self.navmesh_state()),
+      "navmesh_path" => self.navmesh_path_call(a),
       "navmesh_data" => Ok(self.navmesh_data(get(a, "ids"))),
       "export_navmeshes" => {
         let first = a.get("first_aid").and_then(Value::as_u64).map(|v| v as u32);
@@ -613,13 +619,18 @@ impl Editor {
       "start_eraser" | "stop_eraser" | "erase_target" | "erase" => self
         .eraser_call(name, a)
         .unwrap_or_else(|| Err(format!("unknown call: {name}"))),
-      "catalog" | "prefabs" | "texture_list" | "palette_texture" | "selection_meshes" => self
+      "catalog" | "creature_models" | "prefabs" | "texture_list" | "palette_texture"
+      | "selection_meshes" => self
         .catalog_call(name, a)
         .unwrap_or_else(|| Err(format!("unknown call: {name}"))),
       "thumb_store" => super::thumbs::store_thumb(s(a, "name"), s(a, "png")).map(|_| Value::Null),
       // lighting.rs
-      "bake_light" | "set_lamp" => self
+      "bake_light" | "set_lamp" | "reset_lamp" | "make_light_source" => self
         .lighting_call(name, a)
+        .unwrap_or_else(|| Err(format!("unknown call: {name}"))),
+      // game_level.rs
+      "import_game_lights" | "import_game_navmeshes" => self
+        .game_level_call(name, a)
         .unwrap_or_else(|| Err(format!("unknown call: {name}"))),
       _ => Err(format!("unknown call: {name}")),
     }
@@ -662,6 +673,24 @@ impl Editor {
     let size = [f(a, "width").unwrap_or(1.0), f(a, "height").unwrap_or(1.0)];
     let corner = |k: &str| get::<[f32; 2]>(a, k).unwrap_or_default();
     Ok(self.box_nodes(&vp, size, corner("a"), corner("b")))
+  }
+
+  /// whether the level has the game's sky (LevelSettings::no_sky: the Lighting tab's Make a sky),
+  /// undoable; made, the game view shows it
+  pub fn set_sky(&mut self, on: bool) {
+    let before = self.scene.settings.no_sky;
+    if before == !on {
+      return;
+    }
+    self.scene.settings.no_sky = !on;
+    if on {
+      self.view.game_view = self.view.game_view_ready;
+    }
+    self.history.push(crate::history::HistoryEntry::new(
+      tr(if on { "undo.sky" } else { "undo.no_sky" }),
+      move |s| s.settings.no_sky = before,
+      move |s| s.settings.no_sky = !on,
+    ));
   }
 
   /// how hazy the level is in the game (0..1, LevelSettings::haze), undoable

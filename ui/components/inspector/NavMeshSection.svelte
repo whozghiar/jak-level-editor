@@ -1,7 +1,9 @@
 <script lang="ts">
   // The inspector's section of a nav mesh (ui_navmesh_inspector, panels.cpp): its polygons, its
   // walkable area, whether it suits the game, its area generated again with the parameters of
-  // Level > Nav meshes. Mounted by the inspector for a node of kind "navmesh": <NavMeshSection {id} />
+  // Level > Nav meshes (only a surface made in the editor in a level of the user's: never the
+  // game's, a path, nor one in a level of the game). Mounted by the inspector for a node of kind
+  // "navmesh": <NavMeshSection {id} />
   import { onMount } from "svelte";
   import { engine } from "../../lib/engine.svelte";
   import { t } from "../../lib/i18n";
@@ -15,6 +17,7 @@
     polys: unknown[];
     area: number;
     problem: string | null;
+    regenerable: boolean;
   };
   let m = $state<NavData | null>(null);
 
@@ -43,15 +46,17 @@
     {:else}
       <p class="text-green-400">{t("navmesh.ok")}</p>
     {/if}
-    <span class="inline-flex self-start"
-      ><button
-        class="rounded border border-[#2a2a2a] bg-[#0b0b0b] px-3 py-1 text-sm hover:border-[#3a3a3a] hover:bg-[#1a1a1a] disabled:pointer-events-none disabled:opacity-50"
-        disabled={busy}
-        onclick={() => call("generate_navmesh", { node: id })}
+    {#if m.regenerable}
+      <span class="inline-flex self-start"
+        ><button
+          class="rounded border border-[#2a2a2a] bg-[#0b0b0b] px-3 py-1 text-sm hover:border-[#3a3a3a] hover:bg-[#1a1a1a] disabled:pointer-events-none disabled:opacity-50"
+          disabled={busy}
+          onclick={() => call("generate_navmesh", { node: id })}
+        >
+          {t("navmesh.regenerate")}
+        </button></span
       >
-        {t("navmesh.regenerate")}
-      </button></span
-    >
-    <Tip text={t("navmesh.regenerate.tip")} placement="left" />
+      <Tip text={t("navmesh.regenerate.tip")} placement="left" />
+    {/if}
   </section>
 {/if}

@@ -1,41 +1,34 @@
 <script lang="ts">
-  // The Nav-mesh tab's body: the nav meshes of the whole level in one click, for a creature of a
-  // size chosen among three (small, medium, large: what each means said under them; the Nav meshes
-  // window keeps every setting), shown over the view, cleared; and how a moving object is given its
-  // route.
+  // The Nav-mesh tab's body: Create a nav mesh (its tools over the view, navmesh_tool and
+  // NavmeshPalette: a rectangle over the ground, a floor clicked, the eraser; the creature's size);
+  // the level's own, read from the game installed with the level, and yours listed apart, a click
+  // going to one (the inspector makes it again or it is deleted); cleared; the Nav meshes window
+  // for every setting; and how a moving object is given its route.
   import { onMount } from "svelte";
-  import { toggleView } from "../../lib/actions.svelte";
+  import IconNavmesh from "~icons/mdi/vector-polyline";
+  import { ui } from "../../lib/actions.svelte";
   import { engine } from "../../lib/engine.svelte";
   import { t } from "../../lib/i18n";
   import { call, onEngine } from "../../lib/rpc";
+  import { viewport } from "../../render/viewport_api";
   import { windows } from "../../lib/windows.svelte";
-  import { button, check, muted } from "../common/classes";
+  import { button, muted } from "../common/classes";
   import Tip from "../common/Tip.svelte";
 
-  type NavState = {
-    params: Record<string, number>;
-    busy: boolean;
-    nodes: number[];
+  type Mesh = {
+    id: number;
+    name: string;
     polys: number;
     area: number;
+    game: boolean;
+    problem: string | null;
   };
-  // the creature's size: its radius, height, highest step, steepest slope
-  const sizes = {
-    small: {
-      agent_radius: 0.3,
-      agent_height: 1,
-      max_climb: 0.5,
-      max_slope: 45,
-    },
-    medium: {
-      agent_radius: 0.6,
-      agent_height: 2,
-      max_climb: 0.8,
-      max_slope: 45,
-    },
-    large: { agent_radius: 1.5, agent_height: 4, max_climb: 1, max_slope: 35 },
-  } as const;
-  type Size = keyof typeof sizes;
+  type NavState = {
+    busy: boolean;
+    nodes: number[];
+    meshes: Mesh[];
+    area: number;
+  };
 
   let st = $state<NavState>();
   const refresh = async () =>
@@ -48,30 +41,17 @@
     ];
     return () => offs.forEach((off) => off());
   });
-
-  // the size the settings are closest to
-  const size = $derived.by((): Size | "" => {
-    const r = st?.params.agent_radius;
-    if (r === undefined) return "";
-    return (Object.keys(sizes) as Size[]).reduce((a, b) =>
-      Math.abs(sizes[a].agent_radius - r) < Math.abs(sizes[b].agent_radius - r)
-        ? a
-        : b,
-    );
-  });
   const busy = $derived(!!st?.busy || !!engine.jobs["navmesh"]);
 
-  async function make() {
-    if (!engine.state.view.navmesh) toggleView("navmesh");
-    st =
-      (await call<NavState>("generate_navmesh", {
-        region: "all",
-        keep_selected: false,
-      })) ?? st;
+  async function find(m: Mesh) {
+    await call("select", { ids: [m.id], mode: "replace" });
+    viewport.focus([m.id], 10);
   }
+  const game = $derived(st?.meshes.filter((m) => m.game) ?? []);
+  const yours = $derived(st?.meshes.filter((m) => !m.game) ?? []);
   async function clear() {
-    if (!st?.nodes.length) return;
-    await call("select", { ids: st.nodes, mode: "replace" });
+    if (!yours.length) return;
+    await call("select", { ids: yours.map((m) => m.id), mode: "replace" });
     await call("delete_selection");
   }
 </script>
@@ -81,44 +61,59 @@
     ? t("walk.made", st.nodes.length, Math.round(st.area))
     : t("walk.none")}
 </p>
-<div class="mt-1 flex flex-wrap items-center gap-1">
-  <span class="w-14 text-neutral-400">{t("walk.size")}</span>
-  {#each Object.keys(sizes) as k (k)}
+<div class="mt-1.5 flex flex-col gap-1.5">
+  <div class="flex items-center gap-1">
     <button
-      class="rounded border px-1.5 py-0.5 text-xs {size === k
-        ? 'border-orange-500 bg-orange-500/15'
-        : 'border-[#2a2a2a] bg-[#0b0b0b] hover:border-[#3a3a3a]'}"
-      onclick={() =>
-        call("set_navmesh", { params: sizes[k as Size] }).then(refresh)}
-      >{t(`walk.size.${k}`)}</button
+      class="flex flex-1 items-center justify-center gap-1.5 rounded border px-2 py-1.5 text-sm {ui.navCreate
+        ? 'border-orange-500 bg-orange-500/15 text-orange-200'
+        : 'border-[#2a2a2a] bg-[#0b0b0b] hover:border-[#3a3a3a] hover:bg-[#1a1a1a]'}"
+      aria-pressed={ui.navCreate}
+      onclick={() => {
+        ui.navCreate = !ui.navCreate;
+        ui.navPalette = true;
+      }}
     >
-  {/each}
+      <IconNavmesh class="text-sky-300" />
+      {t(ui.navCreate ? "walk.create.on" : "walk.create")}
+    </button>
+    <Tip text={t("walk.create.tip")} />
+  </div>
+  {#if busy}<p class="text-orange-300">{t("walk.making")}</p>{/if}
+  <div class="flex flex-wrap gap-1.5">
+    {#if yours.length}
+      <button class={button} disabled={busy} onclick={clear}
+        >{t("walk.clear")}</button
+      >
+    {/if}
+    <button class={button} onclick={() => windows.open("navmesh")}
+      >{t("walk.settings")}</button
+    >
+  </div>
 </div>
-<Tip text={t("walk.size.tip")} />
-{#if size}<p class={muted}>{t(`walk.size.${size}.about`)}</p>{/if}
-<div class="mt-1.5 flex flex-wrap gap-1.5">
-  <button class={button} disabled={busy} onclick={make}
-    >{t(busy ? "walk.making" : "walk.make")}</button
-  >
-  <Tip text={t("walk.make.tip")} />
-  {#if st?.nodes.length}
-    <button class={button} disabled={busy} onclick={clear}
-      >{t("walk.clear")}</button
-    >
+{#snippet list(title: string, tip: string, meshes: Mesh[])}
+  {#if meshes.length}
+    <p class="mt-2 text-xs text-neutral-400">{title} ({meshes.length})</p>
+    <Tip text={tip} />
+    <div class="flex max-h-40 flex-col overflow-y-auto">
+      {#each meshes as m (m.id)}
+        <button
+          class="flex items-center gap-1.5 rounded px-1 py-0.5 text-left hover:bg-neutral-700"
+          onclick={() => find(m)}
+        >
+          <span class="truncate">{m.name}</span>
+          <span class="ml-auto shrink-0 text-xs text-neutral-500"
+            >{t("walk.polys", m.polys)}</span
+          >
+          {#if m.problem}
+            <span class="shrink-0 text-amber-400" title={m.problem}>!</span>
+          {/if}
+        </button>
+      {/each}
+    </div>
   {/if}
-  <button class={button} onclick={() => windows.open("navmesh")}
-    >{t("walk.settings")}</button
-  >
-</div>
-<label class="mt-1 flex cursor-pointer items-center gap-2 self-start">
-  <input
-    type="checkbox"
-    class={check}
-    checked={!!engine.state.view.navmesh}
-    onchange={() => toggleView("navmesh")}
-  />
-  {t("walk.show")}
-</label>
+{/snippet}
+{@render list(t("walk.list.game"), t("walk.list.game.tip"), game)}
+{@render list(t("walk.list.yours"), t("walk.list.yours.tip"), yours)}
 <p class="mt-2 font-semibold text-neutral-300">{t("route.title")}</p>
 <Tip guide="route" />
 <p class={muted}>{t("route.how")}</p>

@@ -1,14 +1,13 @@
 <script lang="ts">
-  // Level > Nav meshes (ui_navmesh_window, panels.cpp): the creature's parameters, the generation
-  // (on the engine's worker: the new meshes replace those of the region, one undo step, selected),
-  // what the document has, the nav_data file for the game. The engine keeps the fields
+  // Level > Nav meshes (ui_navmesh_window, panels.cpp): the creature's parameters the Nav-mesh
+  // tab's surfaces are made with, the last one made, what the document has, the nav_data file for
+  // the game. The engine keeps the fields
   // (navmesh_state, set_navmesh); the view draws the meshes (render/navmesh_overlay.ts).
   import { save } from "@tauri-apps/plugin-dialog";
   import { onMount } from "svelte";
   import { engine } from "../../lib/engine.svelte";
   import { t } from "../../lib/i18n";
   import { call, onEngine } from "../../lib/rpc";
-  import { check } from "../common/classes";
   import Tip from "../common/Tip.svelte";
 
   type Params = Record<string, number>;
@@ -21,7 +20,6 @@
   };
   type NavState = {
     params: Params;
-    keep_selected: boolean;
     first_aid: number;
     busy: boolean;
     generation: number;
@@ -30,8 +28,6 @@
     polys: number;
     area: number;
     bad: number;
-    selection_region: boolean;
-    selection_points: number;
   };
 
   // [field, text key, step, min, max, unit, decimals]
@@ -58,14 +54,6 @@
   function setParam(f: Field, value: number) {
     if (!Number.isFinite(value)) return;
     set({ params: { [f[0]]: Math.min(Math.max(value, f[3]), f[4]) } });
-  }
-
-  async function generate(region: "all" | "selection") {
-    const s = await call<NavState>("generate_navmesh", {
-      region,
-      keep_selected: st?.keep_selected ?? false,
-    });
-    if (s) st = s;
   }
 
   // what the document has
@@ -96,8 +84,6 @@
   });
 
   const busy = $derived(!!st?.busy || !!engine.jobs["navmesh"]);
-  const open = $derived(engine.state.document.open);
-  const keepBlocked = $derived(!!st?.keep_selected && !st.selection_points);
 
   const muted = "text-xs text-neutral-500";
   const warn = "text-orange-400";
@@ -147,32 +133,6 @@
       </div>
     </details>
 
-    <label class="mt-2 flex items-center gap-2">
-      <input
-        type="checkbox"
-        class={check}
-        checked={st.keep_selected}
-        onchange={(e) => set({ keep_selected: e.currentTarget.checked })}
-      />
-      {t("navmesh.keep_selected")}
-    </label>
-    <Tip text={t("navmesh.keep_selected.tip")} placement="left" />
-    <button
-      class={button}
-      disabled={busy || !open || keepBlocked}
-      onclick={() => generate("all")}
-    >
-      {t("navmesh.generate_all")}
-    </button>
-    <Tip text={t("navmesh.generate_all.tip")} placement="left" />
-    <button
-      class={button}
-      disabled={busy || !open || keepBlocked || !st.selection_region}
-      onclick={() => generate("selection")}
-    >
-      {t("navmesh.generate_selection")}
-    </button>
-    <Tip text={t("navmesh.generate_selection.tip")} placement="left" />
     {#if busy}
       <p class={muted}>{t("navmesh.working")}</p>
     {:else if st.last?.ok}

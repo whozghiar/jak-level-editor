@@ -171,7 +171,7 @@ fn roots_box(scene: &Scene, roots: &[u32]) -> AABB {
 }
 
 /// The ground under a point (the first surface below it, but `skip` and what is under them)
-fn ground_below(scene: &Scene, p: Vec3, skip: &[u32]) -> Option<f32> {
+pub(crate) fn ground_below(scene: &Scene, p: Vec3, skip: &[u32]) -> Option<f32> {
   let f = PickFilter {
     actors: false,
     include_locked: true,
@@ -287,11 +287,12 @@ impl Editor {
   }
 }
 
-/// A lamp's marker: a bulb of its color on a pole, the light at the bulb (light_bake::K_LAMP_HEIGHT)
-pub fn lamp_mesh(rgb: [f32; 3]) -> Arc<Mesh> {
-  use crate::scene::light_bake::K_LAMP_HEIGHT;
+/// A light source's marker: a circle of its color, the light at its middle, and a short stroke
+/// toward where it faces (its -y; light_bake); `lift` meters up (the placement's preview, on the
+/// ground, shows it where it goes)
+pub fn lamp_mesh(rgb: [f32; 3], lift: f32) -> Arc<Mesh> {
   let mut mesh = Mesh::new();
-  mesh.name = "marker-lamp".into();
+  mesh.name = "marker-light".into();
   let mut add = |size: Vec3, at: Vec3, color: Vec4| {
     let shape = make_shape(
       &ShapeParams {
@@ -304,22 +305,20 @@ pub fn lamp_mesh(rgb: [f32; 3]) -> Arc<Mesh> {
     );
     let mut p = shape.prims[0].clone();
     for v in &mut p.pos {
-      *v += at;
+      *v += at + Vec3::new(0.0, lift, 0.0);
     }
     p.col = vec![color; p.pos.len()];
     mesh.prims.push(p);
   };
-  let grey = Vec4::new(0.3, 0.3, 0.3, 1.0);
   add(
-    Vec3::new(0.1, K_LAMP_HEIGHT - 0.3, 0.1),
-    Vec3::default(),
-    grey,
-  );
-  add(Vec3::new(0.8, 0.05, 0.8), Vec3::default(), grey);
-  add(
-    Vec3::new(0.55, 0.6, 0.55),
-    Vec3::new(0.0, K_LAMP_HEIGHT - 0.3, 0.0),
+    Vec3::new(1.2, 0.05, 1.2),
+    Vec3::new(0.0, -0.025, 0.0),
     Vec4::new(rgb[0], rgb[1], rgb[2], 1.0),
+  );
+  add(
+    Vec3::new(0.08, 0.9, 0.08),
+    Vec3::new(0.0, -0.9, 0.0),
+    Vec4::new(0.85, 0.85, 0.85, 1.0),
   );
   Arc::new(mesh)
 }
@@ -327,7 +326,8 @@ pub fn lamp_mesh(rgb: [f32; 3]) -> Arc<Mesh> {
 /// A flag on a pole, the color of what it marks: in the editor only (the export never draws it)
 pub fn marker_mesh(kind: &str) -> Arc<Mesh> {
   if kind == crate::scene::light_bake::K_LAMP {
-    return lamp_mesh(crate::scene::light_bake::LampSettings::default().rgb());
+    use crate::scene::light_bake::{K_LAMP_HEIGHT, LampSettings};
+    return lamp_mesh(LampSettings::default().rgb(), K_LAMP_HEIGHT);
   }
   let color = if kind == K_START {
     Vec4::new(0.15, 0.45, 1.0, 1.0)
@@ -870,6 +870,11 @@ impl Editor {
       if let Some(l) = crate::scene::light_bake::lamp_of(&n.extras) {
         item["color"] = json!(l.color);
         item["lamp"] = json!(l);
+        // a light source of the game's level: changed since read?
+        if let Some(changed) = crate::scene::light_bake::game_lamp_changed(n) {
+          item["game"] = json!(true);
+          item["changed"] = json!(changed);
+        }
       }
       out.push(item);
     }
@@ -1150,6 +1155,8 @@ mod tests {
         .unwrap();
       r.flags & crate::editor::protocol::FLAG_VISIBLE != 0
     };
+    // View > Zones on (off at the start: the check boxes over the view show only the game's look)
+    ed.call("set_view", &json!({"zones": true})).unwrap();
     assert!(hit(&ed) == zone[0] && drawn(&ed));
     ed.call("set_view", &json!({"zones": false})).unwrap();
     assert!(hit(&ed) != zone[0] && !drawn(&ed) && ed.scene.find(zone[0]).is_some());

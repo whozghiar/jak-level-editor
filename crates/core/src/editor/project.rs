@@ -45,6 +45,8 @@ impl Editor {
     self.scene.settings.level = "custom-level".into();
     // for the game chosen last (Prefs::game)
     self.scene.settings.game = crate::scene::level_game(&crate::prefs::Prefs::get().game);
+    // no sky until one is made (the Lighting tab)
+    self.scene.settings.no_sky = true;
     // nothing of the game's to light it: the editor's own view (the game rendering would show it
     // all blue, under the sky)
     self.view.game_view = false;
@@ -63,6 +65,8 @@ impl Editor {
     self.new_document();
     self.scene = loaded;
     self.history.clear();
+    // the game's light sources and nav meshes of its levels of the game, when it has none yet
+    self.load_game_extras();
     self.saved_revision = self.history.revision();
     self.project_path = path.to_string();
     self.save_prefs(|p| p.add_recent_project(path));

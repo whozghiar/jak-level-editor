@@ -297,11 +297,14 @@ pub(super) fn level_info(
   checkpoints: &[(String, Vec3, f32)],
   banks: &[String],
   haze: f32,
+  sky: bool,
   with_at: &dyn Fn(Vec3) -> Vec<String>,
 ) -> String {
   // haze: the fog nearer (fog-mult scales the fog's far distance, time-of-day.gc) and never thin
   // (the mood's fog kept above min-fog, mood.gc)
   let haze = haze.clamp(0.0, 1.0);
+  // the game's sky drawn behind it
+  let sky = if sky { " sky" } else { "" };
   let fog_mult = num((1.0 - 0.75 * haze) as f64);
   let min_fog = num((0.5 + 0.5 * haze) as f64);
   let (name, nick) = (&o.name, &o.nickname);
@@ -345,7 +348,7 @@ pub(super) fn level_info(
     :taskname 'default
     :index #x128 ;; the test-zone's: give it a number no other level has
     :master-level #f
-    :level-flags (level-flags sky)
+    :level-flags (level-flags{sky})
     :packages '()
     :run-packages '(\"common\")
     :memory-mode (level-memory-mode {memory})

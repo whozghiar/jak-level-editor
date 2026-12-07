@@ -1,7 +1,8 @@
 <script lang="ts">
   // File > Settings: the library folder (another one is used as it is: nothing moved or deleted),
-  // the language, the games installed whose levels are extracted and tried (game_installs; the
-  // host's, the OpenGOAL Launcher's, cannot be changed), whether an assistant (the MCP server) may
+  // the language, the games installed whose levels are extracted and tried (game_installs: found
+  // in the OpenGOAL Launcher's settings by themselves, one folder chosen for all of them, or each
+  // its own; the host's, the Launcher embedding the editor, cannot be changed), whether an assistant (the MCP server) may
   // control the editor (its remote control: remote_state, set_remote_control).
   import { open } from "@tauri-apps/plugin-dialog";
   import { onMount } from "svelte";
@@ -19,6 +20,7 @@
     game: string;
     folder: string;
     from_host: boolean;
+    from_launcher: boolean;
     install: { version: string } | null;
     error: string; // why levels cannot be tried in it
     extract_error: string; // why its levels cannot be extracted ("" when they can)
@@ -60,6 +62,16 @@
       (await call<GameInstall[]>("set_game_install", { game, folder })) ??
       installs;
     refreshGameTest();
+  }
+
+  // one folder for every game it holds (the OpenGOAL Launcher's installation folder holds the
+  // three), the others kept
+  async function chooseAll() {
+    const path = await open({
+      directory: true,
+      defaultPath: installs.find((g) => g.folder)?.folder || undefined,
+    });
+    if (typeof path === "string") setInstall("all", path);
   }
 
   async function chooseInstall(g: GameInstall) {
@@ -118,6 +130,11 @@
 
   <h3 class={heading}>{t("settings.games")}</h3>
   <p class="mb-2 {muted}">{t("settings.games.help")}</p>
+  {#if installs.some((g) => !g.from_host)}
+    <button class="{button} mb-2 self-start" onclick={chooseAll}
+      >{t("settings.games.choose_all")}</button
+    >
+  {/if}
   {#each installs as g (g.game)}
     {@const game = games.find((x) => x.id === g.game)}
     <div class="mb-2 flex flex-col">
@@ -133,7 +150,7 @@
           <button class={button} onclick={() => chooseInstall(g)}
             >{t("settings.games.choose")}</button
           >
-          {#if g.folder}<button
+          {#if g.folder && !g.from_launcher}<button
               class={button}
               onclick={() => setInstall(g.game, "")}
               >{t("settings.games.forget")}</button
@@ -155,6 +172,7 @@
               ? t(g.extract_error)
               : ""}
         {#if g.from_host}{t("settings.games.from_host")}{/if}
+        {#if g.from_launcher}{t("settings.games.from_launcher")}{/if}
         {#if !game?.ready}{t("settings.games.wip")}{/if}
       </p>
     </div>

@@ -397,6 +397,7 @@ interface Particle {
   life: number;
   // a 3D sprite: its own axes in the world (its x, its z: the quad's sides)
   axes?: [Vec3, Vec3];
+  from: Emitter; // the effect that launched it: gone, its particles go too
 }
 
 interface Emitter {
@@ -447,7 +448,7 @@ export class ParticleSystem {
   }
 
   // The effects to run this frame: each by an id of the caller (an actor), its group and where it
-  // is; the effects not given again stop launching and go once their particles are gone
+  // is; the effects not given again stop, their particles with them (keep)
   beginFrame() {
     for (const e of this.emitters.values()) e.seen = false;
   }
@@ -470,12 +471,21 @@ export class ParticleSystem {
   // the time passed (seconds: 60 steps a second, at most 10 a call), the camera (the effects far
   // from it do not launch), the hour (the hour-mask of some parts; < 0: every part, any hour)
   update(data: ParticleData, dt: number, camera: Vec3, hour = 12) {
-    for (const [id, e] of this.emitters) if (!e.seen) this.emitters.delete(id);
+    const gone = [...this.emitters].filter(([, e]) => !e.seen);
+    if (gone.length) this.keep(new Set(gone.map(([id]) => id)), false);
     this.time = Math.min(this.time + dt, 10 / 60);
     while (this.time >= 1 / 60) {
       this.time -= 1 / 60;
       this.step(data, camera, hour);
     }
+  }
+  // Only the effects of `ids` (`kept` false: all but them), with their particles: the others'
+  // actors are gone, and a particle that never ends (a poster, a flag) would stay where it was
+  keep(ids: Set<number>, kept = true) {
+    for (const id of [...this.emitters.keys()])
+      if (ids.has(id) !== kept) this.emitters.delete(id);
+    const live = new Set(this.emitters.values());
+    this.particles = this.particles.filter((p) => live.has(p.from));
   }
   clear() {
     this.emitters.clear();
@@ -554,6 +564,7 @@ export class ParticleSystem {
     };
     for (; n > 0 && this.particles.length < this.maxParticles; n--) {
       const p: Particle = {
+        from: e,
         f: new Float32Array(SP.Count),
         pos: [0, 0, 0],
         vel: [0, 0, 0],
@@ -1170,6 +1181,8 @@ class Effects {
             });
         }
       } while (this.again);
+      // a capture draws without stepping the effects: those of the actors gone leave now
+      this.system.keep(new Set(this.emitters.map((e) => e.id)));
     } catch (e) {
       console.warn("[effects]", e);
     } finally {

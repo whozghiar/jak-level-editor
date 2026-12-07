@@ -9,6 +9,7 @@
   import { engine } from "../lib/engine.svelte";
   import { gameView } from "./game_view";
   import { attachNavmeshOverlay } from "./navmesh_overlay";
+  import { attachNavmeshTool } from "./navmesh_tool.svelte";
   import { attachRouteOverlay } from "./route_overlay";
   import { effects } from "./particles";
   import { attachPlaceTool } from "./place_tool.svelte";
@@ -38,6 +39,7 @@
       attachTerrainTool(),
       attachStretchTool(),
       attachEraserTool(),
+      attachNavmeshTool(),
       attachPreview(),
       attachCoords(),
       attachRegionsOverlay(),

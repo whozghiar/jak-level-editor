@@ -22,6 +22,7 @@
   import IconMaximize from "~icons/mdi/window-maximize";
   import IconClose from "~icons/mdi/window-close";
   import logo from "../src-tauri/icons/32x32.png";
+  import { check } from "./components/common/classes";
   import Tip from "./components/common/Tip.svelte";
   import Window, { dragPointer } from "./components/common/Window.svelte";
   import MenuBar from "./components/frame/MenuBar.svelte";
@@ -32,6 +33,7 @@
   import GamePanel from "./components/panels/GamePanel.svelte";
   import ZonesPanel from "./components/panels/ZonesPanel.svelte";
   import NavmeshPanel from "./components/panels/NavmeshPanel.svelte";
+  import NavmeshPalette from "./components/panels/NavmeshPalette.svelte";
   import LightingPanel from "./components/panels/LightingPanel.svelte";
   import LevelsPanel from "./components/panels/LevelsPanel.svelte";
   import PrefabsPanel from "./components/panels/PrefabsPanel.svelte";
@@ -40,6 +42,7 @@
     confirmDiscard,
     openProjectFile,
     quit,
+    toggleView,
     ui,
     type LeftTab,
   } from "./lib/actions.svelte";
@@ -203,6 +206,36 @@
     const what = tab === "gameplay" || tab === "zones" ? tab : "";
     untrack(() => call("set_selectable_only", { what }).catch(() => {}));
   });
+  // another tab: nothing selected, the view as its check boxes say. A tab shows its own kind while
+  // it is open (the Nav-mesh tab the nav meshes...), hidden again when it is left if its check box
+  // was not ticked.
+  const tabView: Partial<Record<LeftTab, string>> = {
+    gameplay: "gameplay",
+    zones: "zones",
+    navmesh: "navmesh",
+    lighting: "lights",
+  };
+  let lastTab = ui.leftTab;
+  let shownByTab: { key: string; was: boolean } | null = null;
+  $effect(() => {
+    const tab = ui.leftTab;
+    untrack(() => {
+      if (tab === lastTab) return;
+      lastTab = tab;
+      ui.navCreate = false;
+      if (shownByTab)
+        call("set_view", { [shownByTab.key]: shownByTab.was }).catch(() => {});
+      shownByTab = null;
+      if (!s.document.open) return;
+      call("stop_placement").catch(() => {});
+      call("select", { ids: [], mode: "replace" }).catch(() => {});
+      const key = tabView[tab];
+      if (key) {
+        shownByTab = { key, was: !!s.view[key] };
+        if (!shownByTab.was) call("set_view", { [key]: true }).catch(() => {});
+      }
+    });
+  });
   const Panel = $derived(tabs.find((x) => x.id === ui.leftTab)!.panel);
 
   // the panels' widths, as the C++ clamps them
@@ -324,7 +357,80 @@
 
     <main class="relative min-w-0 flex-1 bg-[#0b0b0b]">
       <Viewport />
-      {#if s.story.available}
+      {#if s.document.open}
+        <!-- what the view shows, at hand: the playable elements, the story bar, the game's look, the
+             nav meshes, the zones, the light sources -->
+        <div class="absolute top-2 left-2 z-10 flex flex-col items-start gap-2">
+          <div
+            class="flex flex-col gap-0.5 rounded border border-[#2a2a2a] bg-[#0b0b0b]/80 px-2 py-1 text-xs text-neutral-200"
+          >
+            <label
+              class="flex cursor-pointer items-center gap-1.5"
+              title={t("menu.view.gameplay.tip")}
+            >
+              <input
+                type="checkbox"
+                class={check}
+                checked={s.view.gameplay}
+                onchange={() => {
+                  if (shownByTab?.key === "gameplay")
+                    shownByTab.was = !s.view.gameplay;
+                  toggleView("gameplay");
+                }}
+              />
+              {t("menu.view.gameplay")}
+            </label>
+            {#if s.story.available}
+              <label
+                class="flex cursor-pointer items-center gap-1.5"
+                title={t("view.story_bar.tip")}
+              >
+                <input
+                  type="checkbox"
+                  class={check}
+                  bind:checked={ui.storyBar}
+                />
+                {t("view.story_bar")}
+              </label>
+            {/if}
+            <label
+              class="flex cursor-pointer items-center gap-1.5"
+              title={t("menu.view.game_view.tip")}
+            >
+              <input
+                type="checkbox"
+                class={check}
+                checked={s.view.game_view}
+                onchange={() => toggleView("game_view")}
+              />
+              {t("menu.view.game_view")}
+            </label>
+            {#each [["navmesh", "view.navmesh"], ["zones", "view.zones"], ["lights", "view.lights"]] as [key, text] (key)}
+              <label
+                class="flex cursor-pointer items-center gap-1.5"
+                title={t(`${text}.tip`)}
+              >
+                <input
+                  type="checkbox"
+                  class={check}
+                  checked={!!s.view[key]}
+                  onchange={() => {
+                    // ticked or not by hand: kept so when the tab showing it is left
+                    if (shownByTab?.key === key) shownByTab.was = !s.view[key];
+                    toggleView(key);
+                  }}
+                />
+                {t(text)}
+              </label>
+            {/each}
+          </div>
+          <!-- the Nav-mesh tab's Create a nav mesh: its tools -->
+          {#if ui.navCreate && ui.leftTab === "navmesh"}
+            <NavmeshPalette />
+          {/if}
+        </div>
+      {/if}
+      {#if s.story.available && ui.storyBar}
         <div class="absolute inset-x-2 bottom-2"><StoryBar /></div>
       {/if}
     </main>

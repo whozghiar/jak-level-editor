@@ -574,9 +574,9 @@ impl Editor {
             };
             (name, json!({"etype": pl.path, K_SPAWN: true}))
           } else {
-            // a lamp named for what it is (its type is the editor's)
+            // a light source named for what it is (its type is the editor's)
             let base = if pl.name == crate::scene::light_bake::K_LAMP {
-              "lamp"
+              "light"
             } else {
               pl.name.as_str()
             };
@@ -588,9 +588,13 @@ impl Editor {
               extras[k] = v.clone();
             }
           }
-          // a lamp's bulb of its color
+          // a light source: a circle of its color, above the ground clicked
+          let mut local = local;
           let mesh = match crate::scene::light_bake::lamp_of(&extras) {
-            Some(l) => Some(super::arrange::lamp_mesh(l.rgb())),
+            Some(l) => {
+              local.t.y += crate::scene::light_bake::K_LAMP_HEIGHT;
+              Some(super::arrange::lamp_mesh(l.rgb(), 0.0))
+            }
             None => mesh,
           };
           let id = self.scene.add(Node {

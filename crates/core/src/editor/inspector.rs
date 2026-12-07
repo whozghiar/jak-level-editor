@@ -128,6 +128,11 @@ impl Editor {
       "roots": roots.len(),
       "group": group,
       "groups": self.document_groups().len(),
+      // a light source of the game's level: changed since it was read (reset_lamp), null else
+      "game_lamp_changed": self
+        .scene
+        .find(id)
+        .and_then(crate::scene::light_bake::game_lamp_changed),
     })
   }
 }

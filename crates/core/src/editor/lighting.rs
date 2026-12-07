@@ -6,10 +6,11 @@ use serde_json::{Value, json};
 use super::Editor;
 use crate::history::NodeChange;
 use crate::i18n::tr;
-use crate::math::{AABB, Vec3};
+use crate::math::{AABB, Quat, Vec3};
 use crate::scene::NodeKind;
 use crate::scene::light_bake::{
-  BakeSettings, K_LAMP_KEY, LampSettings, bake_light, bake_targets, lamp_of, lamp_position,
+  BakeSettings, K_LAMP_GAME, K_LAMP_KEY, LampSettings, bake_light, bake_targets, lamp_of,
+  lamp_position,
 };
 use crate::strf;
 
@@ -126,18 +127,7 @@ impl Editor {
     let mut change = NodeChange::new(&self.scene);
     change.save_subtree(&self.scene, id);
     let at = lamp_position(&self.scene.world_of(id));
-    if let Some(n) = self.scene.find_mut(id) {
-      n.extras[K_LAMP_KEY] = json!(new);
-    }
-    // its bulb of its color
-    let bulb = self.scene.descendants(id);
-    for b in bulb {
-      if let Some(n) = self.scene.find_mut(b)
-        && n.extras.get("og_marker").is_some()
-      {
-        n.mesh = Some(super::arrange::lamp_mesh(new.rgb()));
-      }
-    }
+    self.set_lamp_settings(id, &new);
     self.relight_lamps_near(&mut change, &[(at, old.radius.max(new.radius))]);
     self.scene.begin_frame();
     self
@@ -146,10 +136,111 @@ impl Editor {
     Ok(json!(new))
   }
 
+  /// a lamp's settings and its bulb of its color
+  fn set_lamp_settings(&mut self, id: u32, lamp: &LampSettings) {
+    if let Some(n) = self.scene.find_mut(id) {
+      n.extras[K_LAMP_KEY] = json!(lamp);
+    }
+    for b in self.scene.descendants(id) {
+      if let Some(n) = self.scene.find_mut(b)
+        && n.extras.get("og_marker").is_some()
+      {
+        n.mesh = Some(super::arrange::lamp_mesh(lamp.rgb(), 0.0));
+      }
+    }
+  }
+
+  /// `reset_lamp {id}`: a light source of the game's level as the game has it again (its
+  /// settings, where it is, where it faces: og_lamp_game), the light around where it was and where
+  /// it is made again, one undo step
+  pub fn reset_lamp(&mut self, a: &Value) -> Result<Value, String> {
+    let id = a.get("id").and_then(Value::as_u64).unwrap_or(0) as u32;
+    let n = self.scene.find(id);
+    let (Some(old), Some(was)) = (
+      n.and_then(|n| lamp_of(&n.extras)),
+      n.and_then(|n| n.extras.get(K_LAMP_GAME)).cloned(),
+    ) else {
+      return Err(tr("light.reset.not_game").to_string());
+    };
+    let lamp = serde_json::from_value::<LampSettings>(was["lamp"].clone())
+      .unwrap_or_default()
+      .clamped();
+    let f = |k: &str, i: usize| was[k][i].as_f64().unwrap_or(0.0) as f32;
+    let mut change = NodeChange::new(&self.scene);
+    change.save_subtree(&self.scene, id);
+    let before = lamp_position(&self.scene.world_of(id));
+    if let Some(n) = self.scene.find_mut(id) {
+      n.local.t = Vec3::new(f("t", 0), f("t", 1), f("t", 2));
+      n.local.r = Quat {
+        x: f("r", 0),
+        y: f("r", 1),
+        z: f("r", 2),
+        w: f("r", 3),
+      };
+    }
+    self.set_lamp_settings(id, &lamp);
+    self.scene.begin_frame();
+    let after = lamp_position(&self.scene.world_of(id));
+    self.relight_lamps_near(&mut change, &[(before, old.radius), (after, lamp.radius)]);
+    self.scene.begin_frame();
+    self
+      .history
+      .push(change.commit(&self.scene, tr("undo.lamp_reset").to_string(), None));
+    Ok(json!(lamp))
+  }
+
+  /// `make_light_source {id?}`: an element of the level (else the one selected) made a light
+  /// source: one at its middle, of the settings of the next ones (`lamp`, else the placement's),
+  /// lighting around it at once, selected; one undo step: {id}
+  pub fn make_light_source(&mut self, a: &Value) -> Result<Value, String> {
+    let id = a
+      .get("id")
+      .and_then(Value::as_u64)
+      .map_or(self.primary, |i| i as u32);
+    let n = self
+      .scene
+      .find(id)
+      .ok_or_else(|| tr("light.make.nothing").to_string())?;
+    let name = format!("{}-light", n.name.trim_end_matches(".mb"));
+    let b = self.subtree_bounds(id).0;
+    if !b.valid() {
+      return Err(tr("light.make.nothing").to_string());
+    }
+    let lamp: LampSettings =
+      serde_json::from_value(a.get("lamp").cloned().unwrap_or(self.placing.lamp.clone()))
+        .unwrap_or_default();
+    let lamp = lamp.clamped();
+    let parent = self.level_of(id);
+    let at = self.scene.world_of(parent).inverse().point(b.center());
+    let mut change = NodeChange::new(&self.scene);
+    let light = self.add_light_source(
+      parent,
+      &name,
+      crate::math::Transform {
+        t: at,
+        ..Default::default()
+      },
+      &lamp,
+      json!({}),
+    );
+    self.scene.begin_frame();
+    let spheres = self.lamp_spheres(&[light]);
+    self.relight_lamps_near(&mut change, &spheres);
+    self.scene.begin_frame();
+    self
+      .history
+      .push(change.commit(&self.scene, tr("undo.make_light").to_string(), None));
+    self.selection = [light].into_iter().collect();
+    self.primary = light;
+    Ok(json!({"id": light}))
+  }
+
   pub(crate) fn lighting_call(&mut self, name: &str, a: &Value) -> Option<Result<Value, String>> {
     Some(match name {
       "bake_light" => self.bake_light_call(a),
       "set_lamp" => self.set_lamp(a),
+      "reset_lamp" => self.reset_lamp(a),
+      "make_light_source" => self.make_light_source(a),
       _ => return None,
     })
   }
@@ -160,6 +251,8 @@ mod tests {
   use std::sync::Arc;
 
   use super::*;
+  use crate::math::length;
+  use crate::scene::light_bake::K_LAMP;
   use crate::scene::{Mesh, Node, Primitive};
 
   /// an editor with a floor of 1 m squares, 20 m across, its middle at the origin
@@ -250,5 +343,74 @@ mod tests {
     // the whole level computed: one undo step
     let r = ed.call("bake_light", &json!({})).unwrap();
     assert!(r["nodes"].as_u64().unwrap() >= 1 && r["lamps"] == 1, "{r}");
+  }
+
+  // an element selected made a light source: a circle in its middle, selected, one undo step
+  #[test]
+  fn the_selection_made_a_light_source() {
+    let (mut ed, floor) = editor_with_floor();
+    ed.primary = 0;
+    assert!(
+      ed.call("make_light_source", &json!({})).is_err(),
+      "nothing selected"
+    );
+    ed.selection = [floor].into_iter().collect();
+    ed.primary = floor;
+    let before = ed.history.revision();
+    let r = ed
+      .call(
+        "make_light_source",
+        &json!({"lamp": {"color": "ff0000", "radius": 6.0}}),
+      )
+      .unwrap();
+    let id = r["id"].as_u64().unwrap() as u32;
+    let n = ed.scene.find(id).unwrap();
+    assert_eq!(n.name, "floor-light");
+    assert_eq!(n.extras["etype"], K_LAMP);
+    assert_eq!(n.extras[K_LAMP_KEY]["color"], "ff0000");
+    assert!(
+      length(ed.scene.world_of(id).col3(3)) < 1e-3,
+      "in the floor's middle"
+    );
+    assert_eq!(ed.primary, id);
+    assert_eq!(ed.history.revision(), before + 1, "one undo step");
+    ed.undo_redo(true);
+    assert!(ed.scene.find(id).is_none());
+  }
+
+  // a light source of the game changed, then as the game has it again: one undo step
+  #[test]
+  fn a_game_light_reset() {
+    use crate::scene::light_bake::game_lamp_changed;
+    let (mut ed, _) = editor_with_floor();
+    let game = LampSettings {
+      color: "ffffff".into(),
+      radius: 6.0,
+      intensity: 1.0,
+      when: "always".into(),
+    };
+    let was = json!({K_LAMP_GAME: {"lamp": game, "t": [1.0, 3.0, 2.0], "r": [0.0, 0.0, 0.0, 1.0]}});
+    let local = crate::math::Transform {
+      t: Vec3::new(1.0, 3.0, 2.0),
+      ..Default::default()
+    };
+    let id = ed.add_light_source(0, "game-light", local, &game, was);
+    ed.scene.begin_frame();
+    let changed = |ed: &Editor| game_lamp_changed(ed.scene.find(id).unwrap());
+    assert_eq!(changed(&ed), Some(false));
+    assert!(ed.call("reset_lamp", &json!({"id": 0})).is_err());
+    ed.call(
+      "set_lamp",
+      &json!({"id": id, "color": "ff0000", "radius": 9.0}),
+    )
+    .unwrap();
+    ed.scene.find_mut(id).unwrap().local.t = Vec3::new(5.0, 3.0, 2.0);
+    assert_eq!(changed(&ed), Some(true));
+    let before = ed.history.revision();
+    ed.call("reset_lamp", &json!({"id": id})).unwrap();
+    assert_eq!(changed(&ed), Some(false), "its settings and place back");
+    assert_eq!(ed.history.revision(), before + 1, "one undo step");
+    ed.undo_redo(true);
+    assert_eq!(changed(&ed), Some(true));
   }
 }

@@ -22,6 +22,12 @@ export const ui = $state({
   leftTab: "levels" as LeftTab,
   // Level > Replace a level of the game: the Levels tab shows its section (C++ m_scroll_to_replace)
   scrollToReplace: false,
+  // the story bar under the view (its check box over the view): hidden until asked
+  storyBar: false,
+  // the Nav-mesh tab's Create a nav mesh: its tools over the view (navmesh_tool), their palette
+  // shown or folded
+  navCreate: false,
+  navPalette: true,
   // what waits for the user to agree to lose the unsaved changes (the discard window)
   pendingDiscard: null as (() => void) | null,
 });

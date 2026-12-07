@@ -18,7 +18,7 @@ use crate::i18n::tr;
 use crate::io::asset_store::AssetStore;
 use crate::io::catalog::{
   CatalogModel, CatalogObject, CatalogPart, build_catalog, effect_kind, jak2_creatures,
-  list_catalog_models, list_parts,
+  list_catalog_models, list_parts, resolve_actor_model,
 };
 use crate::io::game_data::data_dir;
 use crate::io::jak2_import::jak2_structure;
@@ -468,10 +468,36 @@ impl Editor {
   }
 
   /// The catalog's calls (api.rs): None when `name` is not one of them.
+  /// `creature_models {game}`: the model of each creature a spawn point of `game` offers, where
+  /// the library has one (the Gameplay tab's pictures): {type: model file}
+  pub fn creature_models(&mut self, game: &str) -> Value {
+    let game = if game.is_empty() { "jak3" } else { game };
+    let data = if game == "jak3" {
+      self.game_data()
+    } else {
+      None
+    };
+    let lib = self.game_library(game).clone();
+    let mut out = serde_json::Map::new();
+    for sp in super::arrange::spawns(game) {
+      let art = sp.art.first().map_or("", |a| a.trim_end_matches("-ag"));
+      let lump = if art.is_empty() {
+        json!({})
+      } else {
+        json!({"art-name": art})
+      };
+      if let Some(m) = resolve_actor_model(&lib, data.as_deref(), &sp.etype, &lump, "") {
+        out.insert(sp.etype.clone(), json!(m.path));
+      }
+    }
+    Value::Object(out)
+  }
+
   pub(crate) fn catalog_call(&mut self, name: &str, a: &Value) -> Option<Result<Value, String>> {
     let s = |k: &str| a.get(k).and_then(Value::as_str).unwrap_or_default();
     Some(match name {
       "catalog" => Ok(self.catalog_list(a)),
+      "creature_models" => Ok(self.creature_models(s("game"))),
       "prefabs" => {
         let folder = self.prefab_folder();
         if !folder.is_empty() {

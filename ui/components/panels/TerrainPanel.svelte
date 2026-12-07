@@ -72,15 +72,7 @@
   import { engine } from "../../lib/engine.svelte";
   import { has, t } from "../../lib/i18n";
   import { call } from "../../lib/rpc";
-  import {
-    button,
-    check,
-    heading,
-    input,
-    muted,
-    range,
-    small,
-  } from "../common/classes";
+  import { heading, input, muted, range } from "../common/classes";
   import Tip from "../common/Tip.svelte";
 
   const s = $derived(engine.state);
@@ -311,84 +303,5 @@
         "terrain.strength.tip",
       )}
     {/if}
-
-    <!-- the rest, folded -->
-    <details class="mt-2">
-      <summary class="cursor-pointer text-xs font-semibold text-neutral-400"
-        >{t("terrain.panel.more")}</summary
-      >
-      <div class="mt-1.5 flex flex-col gap-1.5">
-        <label class="flex items-center gap-1.5 text-xs">
-          <input
-            type="checkbox"
-            class={check}
-            checked={!!b.relief}
-            onchange={(e) =>
-              set({ relief: (e.currentTarget as HTMLInputElement).checked })}
-          />
-          {t("terrain.relief")}
-        </label>
-        <Tip text={t("terrain.relief.tip")} />
-        <label class="flex items-center gap-1.5 text-xs">
-          <input
-            type="checkbox"
-            class={check}
-            checked={!!b.magnet}
-            onchange={(e) =>
-              set({ magnet: (e.currentTarget as HTMLInputElement).checked })}
-          />
-          {t("terrain.magnet")}
-        </label>
-        <Tip text={t("terrain.magnet.tip")} />
-        {#if b.node}
-          <button
-            class="{small} self-start"
-            onclick={() => call("terrain_start_new")}
-            >{t("terrain.start_new")}</button
-          >
-          <Tip text={t("terrain.start_new.tip")} />
-        {:else}
-          {@render slider(
-            "terrain.cell",
-            b.cell ?? 1,
-            0.5,
-            4,
-            `${(b.cell ?? 1).toFixed(1)} m`,
-            false,
-            (v) => set({ cell: v }),
-            "terrain.cell.tip",
-          )}
-        {/if}
-        <!-- hills made at once where the brush is -->
-        <p class="mt-1 text-xs font-semibold text-neutral-300">
-          {t("terrain.generate")}
-        </p>
-        {@render slider(
-          "terrain.generate.size",
-          b.gen_size?.[0] ?? 64,
-          8,
-          512,
-          `${Math.round(b.gen_size?.[0] ?? 64)} m`,
-          true,
-          (v) => set({ gen_size: [v, v] }),
-        )}
-        {@render slider(
-          "terrain.generate.hills",
-          b.hills ?? 12,
-          0,
-          80,
-          `${(b.hills ?? 12).toFixed(0)} m`,
-          false,
-          (v) => set({ hills: v }),
-        )}
-        <button
-          class="{button} w-full"
-          disabled={!level}
-          onclick={() => call("terrain_generate")}
-          >{t("terrain.generate.go")}</button
-        >
-        <Tip text={t("terrain.generate.tip")} />
-      </div>
-    </details>
   {/if}
 </div>

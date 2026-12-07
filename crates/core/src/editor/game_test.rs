@@ -5,9 +5,9 @@
 //!
 //! Only the game's official programs run: gk and goalc of the installation; the editor gives them
 //! their inputs and drives them. A try, on a worker (job "game_test"):
-//!   1. the document exported as the level "jle-test" (DGO JLT.DGO) to <prefs>/game-test/<game>/work/
+//!   1. the document exported as the level "jle-test" (DGO JLT.DGO) to <library>/cache/game-test/<game>/work/
 //!   2. goalc, started once and kept, learns the game's types by compiling its engine (about 20 s),
-//!      in a project of its own, <prefs>/game-test/<game>/goalc/: links to the installation's
+//!      in a project of its own, <library>/cache/game-test/<game>/goalc/: links to the installation's
 //!      sources, disc and art, its own out/, a copy of the decompiler's configuration whose
 //!      inputs.jsonc lists only the DGOs holding the level's art groups (the builder reads no other)
 //!   3. goalc builds the level as the game's project builds a custom level (game.gp's
@@ -41,10 +41,10 @@ use super::assembly::{ExportWork, export_all};
 use super::export::ExportResult;
 use super::{Editor, Job, Notify};
 use crate::i18n::tr;
-use crate::io::game_export::LevelExportOptions;
+use crate::io::game_export::{ContinueCheck, LevelExportOptions, check_points};
 use crate::io::game_install::{
-  GameInstall, art_group_dgos, copy_folder, find_extraction, find_install, game_version,
-  link_folder, read_jsonc,
+  GameInstall, art_group_dgos, copy_folder, disc_folder, find_extraction, find_install,
+  game_version, launcher_installs, link_folder, read_jsonc,
 };
 use crate::math::Vec3;
 use crate::prefs::Prefs;
@@ -87,7 +87,9 @@ struct Program {
 }
 
 impl Program {
-  fn start(mut cmd: Command) -> Result<Self, String> {
+  /// `log`: its output written there as it comes (what goalc and the game said, for a try that
+  /// fails or a game still running)
+  fn start(mut cmd: Command, log: PathBuf) -> Result<Self, String> {
     #[cfg(windows)]
     {
       use std::os::windows::process::CommandExt;
@@ -107,12 +109,17 @@ impl Program {
     std::thread::spawn(move || {
       let mut r = BufReader::new(reader);
       let mut buf = [0u8; 8192];
+      let mut file = std::fs::File::create(&log).ok();
       while let Ok(n) = r.read(&mut buf) {
         if n == 0 {
           break;
         }
+        let text = strip_ansi(&String::from_utf8_lossy(&buf[..n]));
+        if let Some(f) = &mut file {
+          let _ = f.write_all(text.as_bytes());
+        }
         let mut o = lock(&o);
-        o.push_str(&strip_ansi(&String::from_utf8_lossy(&buf[..n])));
+        o.push_str(&text);
         // the last megabytes are enough
         if o.len() > 4 << 20 {
           let cut = o.len() - (2 << 20);
@@ -504,9 +511,9 @@ impl Drop for GameTestState {
   }
 }
 
-/// Where a try works, by game: <prefs>/game-test/<game>/
+/// Where a try works, by game: <library>/cache/game-test/<game>/ (crate::prefs::cache_dir)
 fn test_dir(game: &str) -> PathBuf {
-  PathBuf::from(Prefs::dir()).join("game-test").join(game)
+  crate::prefs::cache_dir().join("game-test").join(game)
 }
 
 impl Editor {
@@ -525,7 +532,8 @@ impl Editor {
   }
 
   /// The folder of `game`'s installation (its levels extracted from it, tried in it): the host's,
-  /// else the settings'; and whether the host gave it
+  /// else the settings', else the one the OpenGOAL Launcher installed it in; and whether the host
+  /// gave it
   pub(crate) fn game_folder(&self, game: &str) -> (String, bool) {
     match self.host.game_installs.get(game) {
       Some(f) => (f.to_string_lossy().into_owned(), true),
@@ -534,6 +542,7 @@ impl Editor {
           .game_installs
           .get(game)
           .cloned()
+          .or_else(|| launcher_installs().remove(game))
           .unwrap_or_default(),
         false,
       ),
@@ -548,14 +557,17 @@ impl Editor {
       .clone()
   }
 
-  /// The settings' list (game_installs): `[{game, folder, from_host, install, error,
-  /// extract_error}]`: the installation to try levels in or why not, why its levels cannot be
-  /// extracted (keys of lang/*.json, "" when they can)
+  /// The settings' list (game_installs): `[{game, folder, from_host, from_launcher, install, error,
+  /// extract_error}]`: the installation to try levels in or why not (`from_launcher`: found where
+  /// the OpenGOAL Launcher installed it, no folder chosen), why its levels cannot be extracted (keys
+  /// of lang/*.json, "" when they can)
   pub fn game_installs(&self) -> Value {
+    let chosen = Prefs::get().game_installs.clone();
     let list: Vec<Value> = GAMES
       .iter()
       .map(|g| {
         let (folder, from_host, found) = self.game_install(g);
+        let from_launcher = !from_host && !folder.is_empty() && !chosen.contains_key(*g);
         let extract_error = if folder.is_empty() {
           "game_install.error.none"
         } else {
@@ -567,6 +579,7 @@ impl Editor {
           "game": g,
           "folder": folder,
           "from_host": from_host,
+          "from_launcher": from_launcher,
           "install": found.as_ref().ok(),
           "error": found.err().unwrap_or_default(),
           "extract_error": extract_error,
@@ -576,19 +589,52 @@ impl Editor {
     json!(list)
   }
 
-  /// The settings' folder of `game` (set_game_install; "" forgets it); the host's comes first
+  /// The settings' folder of `game` (set_game_install; "" forgets it, the Launcher's found again);
+  /// the host's comes first. The other games that folder holds (the OpenGOAL Launcher's folder
+  /// holds the three) and that have none get it too. `game` "all": every game the folder holds
+  /// (not the host's), the others kept.
   pub fn set_game_install(&mut self, game: &str, folder: &str) -> Result<Value, String> {
+    if game == "all" {
+      let held: Vec<&str> = GAMES
+        .iter()
+        .copied()
+        .filter(|g| {
+          !self.host.game_installs.contains_key(*g) && disc_folder(g, Path::new(folder)).is_some()
+        })
+        .collect();
+      if held.is_empty() {
+        return Err(tr("game_install.error.no_game_there").into());
+      }
+      self.save_prefs(|p| {
+        for g in held {
+          p.game_installs.insert(g.into(), folder.into());
+        }
+      });
+      return Ok(self.game_installs());
+    }
     if !GAMES.contains(&game) {
       return Err(format!("unknown game {game}"));
     }
     if self.host.game_installs.contains_key(game) {
       return Err(tr("game_install.from_host").into());
     }
+    let others: Vec<&str> = GAMES
+      .iter()
+      .copied()
+      .filter(|g| {
+        *g != game
+          && !folder.is_empty()
+          && self.game_folder(g).0.is_empty()
+          && disc_folder(g, Path::new(folder)).is_some()
+      })
+      .collect();
     self.save_prefs(|p| {
       if folder.is_empty() {
         p.game_installs.remove(game);
       } else {
-        p.game_installs.insert(game.into(), folder.into());
+        for g in others.iter().copied().chain([game]) {
+          p.game_installs.insert(g.into(), folder.into());
+        }
       }
     });
     Ok(self.game_installs())
@@ -647,11 +693,12 @@ impl Editor {
 
   /// Level > Try in the game (test_in_game): a try on a worker, its steps in jle:progress and
   /// game_test_state; Jak starts at the checkpoint selected, else at the level's start
-  /// The game's continue point showing `level` nearest to `start` (a level replaced is tried from
-  /// where the game starts the player near it)
+  /// The game's continue point showing `level` nearest to `start` with the document's ground
+  /// under it (a level replaced is tried from where the game starts the player near it; one over
+  /// no ground drops Jak into the void), else the nearest
   fn replaced_continue(&mut self, level: &str, start: Vec3) -> Option<String> {
     let data = self.game_data()?;
-    data
+    let shown = data
       .levels()
       .values()
       .flat_map(|l| &l.continues)
@@ -661,12 +708,10 @@ impl Editor {
         c.shows
           .iter()
           .any(|s| s == level || s.strip_prefix(level).is_some_and(|r| r.starts_with('-')))
-      })
-      .min_by(|a, b| {
-        let d = |c: &&crate::io::game_data::ContinuePoint| crate::math::length(c.position - start);
-        d(a).total_cmp(&d(b))
-      })
-      .map(|c| c.name.clone())
+      });
+    self.scene.begin_frame();
+    let checks = check_points(&self.scene, shown);
+    start_continue(&checks, start).map(|c| c.name.clone())
   }
 
   /// The exports of the library: <library>/exports/<project>/, and those of a folder of projects
@@ -1086,15 +1131,6 @@ impl Try {
         (Err(e), g) => (Err(e), g.ok(), read),
       }
     });
-    // what goalc and the game said, for when a try fails: <prefs>/game-test/<game>/*.log
-    for (name, p) in [
-      ("goalc.log", goalc.as_ref().map(|g| &g.program)),
-      ("gk.log", gk.as_ref()),
-    ] {
-      if let Some(p) = p {
-        let _ = std::fs::write(self.dir.join(name), p.since(0));
-      }
-    }
     let mut s = lock(&self.session);
     s.goalc = goalc;
     s.gk = gk;
@@ -1124,7 +1160,8 @@ impl Try {
         "--debug-port",
         &free_port().to_string(),
       ]);
-    let mut program = Program::start(cmd)?;
+    // what goalc says: <library>/cache/game-test/<game>/goalc.log
+    let mut program = Program::start(cmd, self.dir.join("goalc.log"))?;
     self.started(&mut program, "goalc");
     if program
       .wait_for(0, &["Listening on"], Duration::from_secs(30))
@@ -1442,7 +1479,7 @@ impl Try {
       .args(["--game", &self.install.game, "--proj-path"])
       .arg(self.install.data())
       .args(["--", "-boot", "-fakeiso", "-debug"]);
-    let game = gk.insert(Program::start(cmd)?);
+    let game = gk.insert(Program::start(cmd, self.dir.join("gk.log"))?);
     self.started(game, "gk");
     // its listener could not take the port (it says so before booting): another game has it.
     // Booted: "calling play-boot!" (Jak II, Jak 3), "calling play" (Jak 1)
@@ -1565,6 +1602,19 @@ impl Try {
       Duration::from_secs(120),
     )
   }
+}
+
+/// Where a try of a level replacing one of the game's starts: the continue point nearest to
+/// `start` with ground under it, else the nearest
+fn start_continue(checks: &[ContinueCheck], start: Vec3) -> Option<&ContinueCheck> {
+  let d = |c: &ContinueCheck| crate::math::length(c.position - start);
+  let nearest = |ok: bool| {
+    checks
+      .iter()
+      .filter(|c| !ok || c.ok())
+      .min_by(|a, b| d(a).total_cmp(&d(b)))
+  };
+  nearest(true).or_else(|| nearest(false))
 }
 
 /// Jak II's and Jak 3's clock at `hour` (their debug menu's way)
@@ -1729,6 +1779,23 @@ mod tests {
   use super::*;
 
   #[test]
+  fn a_replaced_level_starts_on_ground() {
+    let cp = |name: &str, x: f32, ground: f32| ContinueCheck {
+      name: name.into(),
+      position: Vec3::new(x, 0.0, 0.0),
+      ground,
+    };
+    let start = Vec3::default();
+    // the nearest one floats over nothing: the farther one on the ground
+    let checks = [cp("void", 1.0, f32::NAN), cp("ground", 50.0, 0.0)];
+    assert_eq!(start_continue(&checks, start).unwrap().name, "ground");
+    // none on the ground: the nearest all the same
+    let checks = [cp("far", 50.0, f32::NAN), cp("near", 1.0, f32::NAN)];
+    assert_eq!(start_continue(&checks, start).unwrap().name, "near");
+    assert!(start_continue(&[], start).is_none());
+  }
+
+  #[test]
   fn a_gk_of_its_own_on_another_port() {
     // gk's code as it is built: the listener's port 8111 + the game's number
     let dir = std::env::temp_dir().join(format!("jle-gk-port-{}", std::process::id()));
@@ -1859,5 +1926,55 @@ mod tests {
       "the host's installation comes first"
     );
     assert!(ed.test_in_game().is_err());
+  }
+
+  // on its own, the editor finds the games where the OpenGOAL Launcher installed them; in the
+  // Launcher, the folders it gives come first
+  #[test]
+  fn games_found_through_the_launcher_alone_or_in_it() {
+    use crate::io::game_install::TEST_LAUNCHER;
+    let tmp = std::env::temp_dir().join(format!("jle-launcher-{}", std::process::id()));
+    std::fs::create_dir_all(&tmp).unwrap();
+    let settings = tmp.join("settings.json");
+    let folder = tmp.join("OpenGOAL").to_string_lossy().replace('\\', "/");
+    std::fs::write(
+      &settings,
+      format!(r#"{{"installationDir": "{folder}", "games": {{"jak1": {{"isInstalled": true}}}}}}"#),
+    )
+    .unwrap();
+    TEST_LAUNCHER.with(|t| *t.borrow_mut() = Some(settings));
+    let mut ed = Editor::new();
+    let jak1 = &ed.game_installs()[0];
+    assert_eq!(
+      jak1["folder"],
+      folder.as_str(),
+      "standalone: the Launcher's folder"
+    );
+    assert_eq!(jak1["from_launcher"], true);
+    assert_eq!(jak1["error"], "game_install.error.no_folder");
+    // embedded in the Launcher: the folder it gives
+    ed.host
+      .game_installs
+      .insert("jak1".into(), tmp.join("given"));
+    let jak1 = &ed.game_installs()[0];
+    assert!(jak1["from_host"] == true && jak1["from_launcher"] == false);
+    // one folder for all: the games it holds take it, the host's and the others are kept
+    let release = tmp.join("release");
+    for g in ["jak1", "jak2"] {
+      std::fs::create_dir_all(release.join("data/iso_data").join(g)).unwrap();
+    }
+    let r = release.to_string_lossy().replace('\\', "/");
+    assert!(
+      ed.set_game_install("all", &tmp.to_string_lossy()).is_err(),
+      "no game there"
+    );
+    ed.set_game_install("all", &r).unwrap();
+    let chosen = crate::prefs::Prefs::get().game_installs.clone();
+    assert_eq!(chosen.get("jak2"), Some(&r), "held: chosen");
+    assert!(!chosen.contains_key("jak1"), "the host's kept");
+    assert!(chosen.get("jak3") != Some(&r), "not held: kept");
+    crate::prefs::Prefs::get().game_installs.remove("jak2");
+    TEST_LAUNCHER.with(|t| *t.borrow_mut() = None);
+    let _ = std::fs::remove_dir_all(&tmp);
   }
 }

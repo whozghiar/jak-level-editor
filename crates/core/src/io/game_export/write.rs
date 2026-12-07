@@ -1730,6 +1730,7 @@ pub fn export_level(
       bottom,
       &checkpoints,
       scene.settings.haze,
+      !scene.settings.no_sky,
       login,
     )
   } else if let Some(r) = replaced {
@@ -1767,6 +1768,7 @@ pub fn export_level(
         &checkpoints,
         &banks,
         scene.settings.haze,
+        !scene.settings.no_sky,
         &|p| levels_with(&zones, &o.name, p)
       )
     )

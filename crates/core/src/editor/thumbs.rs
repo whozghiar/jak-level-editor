@@ -18,7 +18,6 @@ use crate::io::asset_library::{load_model_asset, merge_mesh};
 use crate::io::gltf::{ImportOptions, import_gltf};
 use crate::io::texture_palette::PaletteTexture;
 use crate::math::{AABB, Mat4};
-use crate::prefs::Prefs;
 use crate::scene::shapes::{make_shape, object_icon, shape_preset};
 use crate::scene::{Material, Mesh, NodeKind, Scene, Texture};
 
@@ -205,7 +204,7 @@ fn drawn_in_picture(n: &crate::scene::Node) -> bool {
 /// a thumbnail's file: its name is the interface's hash of what it shows (hex digits)
 fn thumb_path(name: &str) -> Option<PathBuf> {
   (!name.is_empty() && name.len() <= 32 && name.bytes().all(|b| b.is_ascii_hexdigit())).then(|| {
-    PathBuf::from(Prefs::dir())
+    crate::prefs::cache_dir()
       .join("thumbs")
       .join(format!("{name}.png"))
   })

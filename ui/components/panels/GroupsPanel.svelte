@@ -10,7 +10,6 @@
   import { t } from "../../lib/i18n";
   import { call, onEngine } from "../../lib/rpc";
   import { windows } from "../../lib/windows.svelte";
-  import { aabb, aabbAddBox } from "../../render/math";
   import { NodeFlag } from "../../render/types";
   import { viewport } from "../../render/viewport_api";
   import { button, input, muted } from "../common/classes";
@@ -60,9 +59,7 @@
   // framed from its elements' boxes (the selection reaches the view a moment later)
   async function frame(g: Group) {
     await call("select_group", { id: g.id });
-    const b = aabb();
-    for (const r of g.roots) aabbAddBox(b, viewport.store.subtreeBounds(r));
-    viewport.frame(b);
+    viewport.focus(g.roots);
   }
 
   let renaming = $state(0);
@@ -132,8 +129,7 @@
               )
                 ? 'bg-orange-500/20 text-white'
                 : 'text-neutral-200 hover:bg-white/5'}"
-              onclick={() => call("select_group", { id: g.id })}
-              ondblclick={() => frame(g)}
+              onclick={() => frame(g)}
               oncontextmenu={(e) => {
                 e.preventDefault();
                 menu = { g, x: e.clientX, y: e.clientY };

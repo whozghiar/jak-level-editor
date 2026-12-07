@@ -81,6 +81,8 @@ impl Editor {
         "level": self.scene.settings.level,
         "replaces": self.scene.settings.replaces,
         "haze": self.scene.settings.haze,
+        // the game's sky: none on a level made from nothing until one is made
+        "sky": !self.scene.settings.no_sky,
         "project": self.scene.settings.project,
         // the game the level is for (the menu bar's Game), which its export follows
         "game": self.scene.settings.game(),

@@ -152,12 +152,13 @@ pub fn editor_only(kind: NodeKind, extras: &Value) -> bool {
 }
 
 /// What View shows: the gameplay elements (View > Gameplay), the zones (View > Zones), Haven's sea
-/// (View > Ocean: the game's, and the water of the look "ocean")
+/// (View > Ocean: the game's, and the water of the look "ocean"), the light sources (Lighting)
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Shown {
   pub gameplay: bool,
   pub zones: bool,
   pub sea: bool,
+  pub lights: bool,
 }
 
 impl Default for Shown {
@@ -166,6 +167,7 @@ impl Default for Shown {
       gameplay: true,
       zones: true,
       sea: true,
+      lights: true,
     }
   }
 }
@@ -193,18 +195,19 @@ pub fn view_shows(kind: NodeKind, extras: &Value, s: Shown) -> bool {
   match gameplay_kind(kind, extras) {
     None => true,
     Some("zone") => s.zones,
+    Some("lamp") => s.lights,
     Some(_) if extras["og_zone"]["look"] == K_OCEAN_LOOK => s.sea,
     Some(_) => s.gameplay,
   }
 }
 
-/// Whether an element is of what a tab lets select: "gameplay" (its gameplay elements), "zones"
-/// (its zones), "" anything
+/// Whether an element is of what a tab lets select: "gameplay" (its gameplay elements, not the
+/// light sources of the Lighting tab), "zones" (its zones), "" anything
 pub fn selectable_in(only: &str, kind: NodeKind, extras: &Value) -> bool {
   match (only, gameplay_kind(kind, extras)) {
     ("", _) => true,
     ("zones", k) => k == Some("zone"),
-    ("gameplay", k) => k.is_some_and(|k| k != "zone"),
+    ("gameplay", k) => k.is_some_and(|k| k != "zone" && k != "lamp"),
     _ => true,
   }
 }

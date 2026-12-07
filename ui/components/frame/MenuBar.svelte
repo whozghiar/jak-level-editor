@@ -320,6 +320,7 @@
         view("ocean", "menu.view.ocean", "menu.view.ocean.tip"),
         view("fog", "menu.view.fog"),
         view("navmesh", "menu.view.navmesh"),
+        view("lights", "view.lights", "view.lights.tip"),
         view("labels", "menu.view.labels"),
         view("grid", "menu.view.grid"),
         view("textures", "menu.view.textures"),

@@ -210,6 +210,7 @@ mod tests {
     let mut ed = editor(Host {
       name: "launcher".into(),
       default_library: Some(tmp.join("jak-level-editor")),
+      library_given: true,
       game_installs: [("jak3".into(), tmp.clone())].into(),
     });
     let snap = ed.call("extract_detect", &json!({"game": "jak3"})).unwrap();

@@ -487,11 +487,20 @@ fn names_and_settings() {
     export: serde_json::Value::Null,
     project: String::new(),
     game: String::new(),
+    no_sky: false,
   };
   assert_eq!(
     s.to_json(),
     json!({"level": "desert", "source_group": "desert"})
   );
+  // a new level without its sky keeps it so; one of before it (none said) has one
+  let bare = LevelSettings {
+    no_sky: true,
+    ..s.clone()
+  };
+  assert_eq!(bare.to_json()["no_sky"], true);
+  assert_eq!(LevelSettings::from_json(&bare.to_json()), bare);
+  assert!(!LevelSettings::from_json(&s.to_json()).no_sky);
   // the game the level is for: kept; a project of before it (none) is Jak 3's
   let jak2 = LevelSettings {
     game: "jak2".into(),

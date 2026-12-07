@@ -22,11 +22,18 @@ pub fn temp_dir(name: &str) -> PathBuf {
   dir
 }
 
-/// The repository's library (the user's extracted game), when there is one: tests on real data
-/// skip themselves without it
+/// The user's library (their extracted game), when there is one: the editor's (its preferences'
+/// library_root, only read), else library/ of the repository; tests on real data skip themselves
+/// without it
 pub fn real_library() -> Option<PathBuf> {
-  let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../library");
-  root.join("jak3/library.json").is_file().then_some(root)
+  let mut prefs = crate::prefs::Prefs::default();
+  prefs.load_from(Path::new(&crate::prefs::Prefs::dir()));
+  [
+    PathBuf::from(prefs.library_root),
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../library"),
+  ]
+  .into_iter()
+  .find(|r| !r.as_os_str().is_empty() && r.join("jak3/library.json").is_file())
 }
 
 /// a box of size 2, from y = 0 to 2

@@ -106,6 +106,7 @@ export function handleShortcut(e: KeyboardEvent): void {
   else if (k === "delete") call("delete_selection");
   else if (!ctrl && k === "f") frameView("selection");
   else if (k === "home") frameView("all");
+  else if (!ctrl && k === "q") call("set_gizmo", { mode: "select" });
   else if (!ctrl && k === "w") call("set_gizmo", { mode: "translate" });
   else if (!ctrl && k === "e") call("set_gizmo", { mode: "rotate" });
   else if (k === "f1") windows.toggle("guide", { tab: 0 });

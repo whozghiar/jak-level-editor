@@ -138,13 +138,6 @@
   {/snippet}
 
   <div class="flex flex-col gap-2">
-    {@render checkbox(
-      t("game.on"),
-      !!s.view.game_view,
-      (game_view) => call("set_view", { game_view }),
-      t("menu.view.game_view.tip"),
-    )}
-
     <!-- the sky, the horizon, the four directions -->
     <div
       class="relative overflow-hidden rounded bg-black"
@@ -269,23 +262,5 @@
       (effects) => call("set_view", { effects }),
       t("game.effects_tip"),
     )}
-
-    <!-- what the game does with it, in words -->
-    {#if mood}
-      <h3 class={heading}>{t("game.now")}</h3>
-      <p class="text-neutral-300">
-        {t(
-          "game.now_text",
-          t(mood.sun_dir[1] > 0 ? "game.sun_up" : "game.sun_down"),
-          Math.max(...mood.light_color[0], 0),
-          mood.fog_end / 4096,
-          t(
-            m.level_lights && mood.times[5][3] > 0
-              ? "game.lamps_on"
-              : "game.lamps_off",
-          ),
-        )}
-      </p>
-    {/if}
   </div>
 {/if}

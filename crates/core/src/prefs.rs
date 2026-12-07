@@ -67,14 +67,20 @@ fn settings_base() -> Option<String> {
   base.map(|b| b.replace('\\', "/").trim_end_matches('/').to_owned())
 }
 
-/// The folders where earlier editors kept the preferences: the standalone app's, the OpenGOAL
-/// Launcher's (in its config folder, Tauri's app_config_dir: ~/.config on Linux), the C++ editor's.
-fn old_dirs() -> Vec<PathBuf> {
-  let launcher = if cfg!(windows) || cfg!(target_os = "macos") {
+/// The OpenGOAL Launcher's config folder (Tauri's app_config_dir: ~/.config on Linux), where its
+/// settings.json says where it installed the games (io/game_install.rs, launcher_installs)
+pub fn launcher_dir() -> Option<PathBuf> {
+  let base = if cfg!(windows) || cfg!(target_os = "macos") {
     settings_base()
   } else {
     env("XDG_CONFIG_HOME").or_else(|| env("HOME").map(|h| format!("{h}/.config")))
   };
+  base.map(|b| Path::new(&b).join("OpenGOAL-Launcher"))
+}
+
+/// The folders where earlier editors kept the preferences: the standalone app's, the OpenGOAL
+/// Launcher's (in its config folder), the C++ editor's.
+fn old_dirs() -> Vec<PathBuf> {
   let mut dirs: Vec<PathBuf> = settings_base()
     .into_iter()
     .flat_map(|b| {
@@ -82,7 +88,7 @@ fn old_dirs() -> Vec<PathBuf> {
         .map(|app| Path::new(&b).join("OpenGOAL").join(app))
     })
     .collect();
-  dirs.extend(launcher.map(|b| Path::new(&b).join("OpenGOAL-Launcher/jak-level-editor")));
+  dirs.extend(launcher_dir().map(|d| d.join("jak-level-editor")));
   dirs
 }
 
@@ -132,10 +138,17 @@ impl Prefs {
 
   pub fn load(&mut self) {
     let dir = Self::dir();
-    if env("JLE_PREFS_DIR").is_none() && dir != "./" && !READ_ONLY.load(Ordering::Relaxed) {
+    let own = env("JLE_PREFS_DIR").is_none() && dir != "./" && !READ_ONLY.load(Ordering::Relaxed);
+    if own {
       migrate(Path::new(&dir), &old_dirs());
     }
     self.load_from(Path::new(&dir));
+    // the caches of earlier editors, now in the library (cache_dir)
+    if own && !self.library_root.is_empty() {
+      for old in ["thumbs", "game-test"] {
+        let _ = std::fs::remove_dir_all(Path::new(&dir).join(old));
+      }
+    }
   }
 
   pub fn load_from(&mut self, dir: &Path) {
@@ -152,7 +165,12 @@ impl Prefs {
     }
   }
 
+  /// Kept in the preferences' folder; never by the tests, whatever editor they make (the user's
+  /// preferences are the computer's)
   pub fn save(&self) {
+    if cfg!(test) {
+      return;
+    }
     self.save_to(Path::new(&Self::dir()));
   }
 
@@ -168,6 +186,18 @@ impl Prefs {
 
   pub fn add_recent_project(&mut self, path: &str) {
     push_recent(&mut self.recent_projects, path, 10);
+  }
+}
+
+/// The folder of the editor's caches, made again when missing (the thumbnails, the tries in the
+/// game: hundreds of MB): <library>/cache/, on the disk of what the library holds; the preferences'
+/// folder without a library, or for a session with preferences of its own (tests, captures)
+pub fn cache_dir() -> PathBuf {
+  let root = Prefs::get().library_root.clone();
+  if root.is_empty() || env("JLE_PREFS_DIR").is_some() || READ_ONLY.load(Ordering::Relaxed) {
+    PathBuf::from(Prefs::dir())
+  } else {
+    Path::new(&root).join("cache")
   }
 }
 

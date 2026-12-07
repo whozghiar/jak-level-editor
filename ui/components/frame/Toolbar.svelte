@@ -1,9 +1,11 @@
 <script lang="ts">
-  // The toolbar (ui_toolbar in panels.cpp): the gizmo's modes, the eraser, Snap and its steps, the
+  // The toolbar (ui_toolbar in panels.cpp): Select (a click points at an element, nothing moves),
+  // the gizmo's modes, the eraser, Snap and its steps, the
   // try in the game, undo / redo. The rest is in the menus (Edit: Local), the
   // inspector (duplicate, delete, a prefab) and the keys.
   import { onMount, type Component } from "svelte";
   import IconChevronDown from "~icons/mdi/chevron-down";
+  import IconPointer from "~icons/mdi/cursor-default-outline";
   import IconEraser from "~icons/mdi/eraser";
   import IconPlay from "~icons/mdi/play";
   import IconMove from "~icons/mdi/cursor-move";
@@ -108,6 +110,10 @@
 <div
   class="relative z-[35] flex h-11 shrink-0 items-center gap-1.5 border-b border-white/5 bg-[#101010] px-2"
 >
+  {@render button(IconPointer, t("toolbar.select"), () => gizmo("select"), {
+    on: s.tool !== "erase" && s.gizmo.mode === "select",
+    guide: "select",
+  })}
   {@render button(IconMove, t("toolbar.move"), () => gizmo("translate"), {
     on: s.tool !== "erase" && s.gizmo.mode === "translate",
     guide: "move",

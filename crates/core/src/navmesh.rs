@@ -853,6 +853,84 @@ pub fn navmesh_of_node(n: &Node) -> Option<NavMeshData> {
   Some(m)
 }
 
+/// marks a nav mesh drawn along a path (path_navmesh): never made again from the ground
+pub const K_NAVMESH_PATH: &str = "og_navmesh_path";
+
+/// A nav mesh along a path (the Nav-mesh tab's Path): a strip `width` wide through `points`, cut
+/// every few meters so that it follows the ground (`ground`: the height under a point of the
+/// path, None to keep the path's), its corners mitred at the path's turns; at most 255 polygons.
+/// None for fewer than two points apart.
+pub fn path_navmesh(
+  points: &[Vec3],
+  width: f32,
+  ground: impl Fn(Vec3) -> Option<f32>,
+) -> Option<NavMeshData> {
+  let flat = |v: Vec3| Vec3::new(v.x, 0.0, v.z);
+  let mut pts: Vec<Vec3> = Vec::new();
+  for &p in points {
+    if pts.last().is_none_or(|&q| length(flat(p - q)) > 0.5) {
+      pts.push(p);
+    }
+  }
+  if pts.len() < 2 {
+    return None;
+  }
+  // the side of each leg: square to it, flat
+  let side = |a: Vec3, b: Vec3| {
+    let d = flat(b - a) * (1.0 / length(flat(b - a)));
+    Vec3::new(-d.z, 0.0, d.x)
+  };
+  let total: f32 = pts.windows(2).map(|w| length(flat(w[1] - w[0]))).sum();
+  let budget = K_MAX_POLYS.saturating_sub(pts.len()).max(1) as f32;
+  let step = (total / budget).max(3.0);
+  // the middle of each cut and its side (longer at a turn: the mitre, at most twice)
+  let mut cuts: Vec<(Vec3, Vec3)> = Vec::new();
+  for i in 0..pts.len() - 1 {
+    let (a, b) = (pts[i], pts[i + 1]);
+    let s = side(a, b);
+    let at_a = if i == 0 {
+      s
+    } else {
+      let m = s + side(pts[i - 1], a);
+      let m = m * (1.0 / length(m).max(1e-3));
+      m * (1.0 / crate::math::dot(m, s).max(0.5))
+    };
+    let n = (length(flat(b - a)) / step).ceil().max(1.0) as usize;
+    cuts.push((a, at_a));
+    for k in 1..n {
+      cuts.push((a + (b - a) * (k as f32 / n as f32), s));
+    }
+  }
+  let last = pts.len() - 1;
+  cuts.push((pts[last], side(pts[last - 1], pts[last])));
+  let origin = pts[0];
+  let mut mesh = NavMeshData {
+    origin,
+    ..Default::default()
+  };
+  for &(c, s) in &cuts {
+    let y = ground(c).unwrap_or(c.y);
+    let c = Vec3::new(c.x, y, c.z) - origin;
+    mesh.verts.push(c + s * (width / 2.0));
+    mesh.verts.push(c - s * (width / 2.0));
+  }
+  let n = cuts.len() - 1;
+  for i in 0..n {
+    mesh.polys.push(NavPoly {
+      count: 4,
+      v: [2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1],
+      adj: [
+        -1,
+        if i + 1 < n { i as i32 + 1 } else { -1 },
+        -1,
+        i as i32 - 1,
+      ],
+      pat: 0,
+    });
+  }
+  Some(mesh)
+}
+
 /// The document's nav meshes.
 pub fn navmesh_nodes(scene: &Scene) -> Vec<u32> {
   scene
@@ -1013,7 +1091,7 @@ fn unique_name(base: &str, used: &mut HashSet<String>) -> String {
 }
 
 /// A generation's meshes in the document, App::poll_navmesh_generation's: they replace the nav
-/// meshes of the region, as one undo step. Returns the nodes added (the editor selects them and
+/// meshes of the region (the game level's own kept), as one undo step. Returns the nodes added (the editor selects them and
 /// shows the nav meshes) and the step for the history.
 pub fn replace_navmeshes(
   scene: &mut Scene,
@@ -1026,6 +1104,12 @@ pub fn replace_navmeshes(
     .nodes
     .iter()
     .filter(|n| n.kind == NodeKind::NavMesh && within.contains(scene.world_bounds(n).center()))
+    // the game level's own stay (they cover a whole level: one drawn in the middle would go)
+    .filter(|n| {
+      n.extras
+        .get(crate::editor::game_level::K_NAVMESH_GAME)
+        .is_none()
+    })
     .map(|n| n.id)
     .collect();
   c.save_subtrees(scene, &doomed);

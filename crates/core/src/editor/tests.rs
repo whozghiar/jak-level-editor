@@ -704,6 +704,50 @@ fn editor_calls() {
   ed.call("undo", &json!({})).unwrap();
   assert!(ed.level_in_document("port"), "removing a level undone");
 
+  // a level of the game reset, added or opened: as the game has it again, one undo step each
+  let full = ed.scene.nodes.len();
+  assert!(
+    ed.document_levels()
+      .iter()
+      .filter(|l| l.group == 0 || l.name == "port")
+      .all(|l| l.game),
+    "the game's levels can be reset"
+  );
+  let port = ed
+    .document_levels()
+    .iter()
+    .find(|l| l.name == "port")
+    .map(|l| l.group)
+    .unwrap();
+  for group in [port, 0] {
+    let level = ed
+      .document_levels()
+      .iter()
+      .find(|l| l.group == group || (group != 0 && l.name == "port"))
+      .map(|l| l.group)
+      .unwrap();
+    let piece = ed
+      .scene
+      .nodes
+      .iter()
+      .find(|n| n.kind == NodeKind::Render && ed.level_of_node(n.id) == level)
+      .map(|n| n.id)
+      .unwrap();
+    ed.call("select_only", &json!({"id": piece})).unwrap();
+    ed.call("delete_selection", &json!({})).unwrap();
+    let less = ed.scene.nodes.len();
+    assert!(less < full);
+    let before = ed.history.revision();
+    ed.call("reset_level", &json!({"group": level})).unwrap();
+    assert_eq!(ed.scene.nodes.len(), full, "{group}: as the game has it");
+    assert_eq!(ed.history.revision(), before + 1, "one undo step");
+    assert!(ed.level_in_document("port"));
+    ed.call("undo", &json!({})).unwrap();
+    assert_eq!(ed.scene.nodes.len(), less, "the reset undone");
+    ed.call("redo", &json!({})).unwrap();
+  }
+  assert!(ed.call("reset_level", &json!({"group": 12345})).is_err());
+
   // saved as a project in <library>/projects/<name>/, opened again
   let r = ed.call("save", &json!({})).unwrap();
   assert_eq!(r["ask_name"], "my-town", "the first save asks for a name");

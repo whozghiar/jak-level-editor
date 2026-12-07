@@ -1131,6 +1131,9 @@ pub struct DocumentLevel {
   pub project: String,
   /// the level of the game it replaces (ctyrenew in place of ctysluma), ""
   pub replaces: String,
+  /// a level of the game's library (the one opened or added, not a reference): Reset the level
+  /// makes it as the game has it again (reset_level)
+  pub game: bool,
 }
 
 /// The levels read on a worker thread, and what the document's levels were last found to be.
@@ -1217,6 +1220,8 @@ impl Editor {
     // a level made from it is for the game chosen last (Prefs::game)
     self.scene.settings.game = crate::scene::level_game(&crate::prefs::Prefs::get().game);
     self.history.clear();
+    // the game's light sources and nav meshes of it, as it was opened (nothing to save)
+    self.load_game_extras();
     self.saved_revision = self.history.revision();
     self.story_document_changed();
     self.frame_all();
@@ -1263,6 +1268,7 @@ impl Editor {
         self.project_name()
       },
       replaces: self.scene.settings.replaces.clone(),
+      game: self.library_level(&self.scene.settings.level).is_some(),
       ..Default::default()
     });
     let by_id: HashMap<u32, &Node> = self.scene.nodes.iter().map(|n| (n.id, n)).collect();
@@ -1298,12 +1304,19 @@ impl Editor {
         if role == LevelRole::Added && host != 0 {
           continue;
         }
+        let link = n.extras[super::assembly::K_LINK].is_string();
+        let reference = role == LevelRole::Added
+          && n
+            .extras
+            .get("og_reference")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         out.push(DocumentLevel {
           name: name.to_string(),
           role,
           group: n.id,
           host: if role == LevelRole::Added { 0 } else { host },
-          project: if n.extras[super::assembly::K_LINK].is_string() {
+          project: if link {
             name.to_string()
           } else {
             String::new()
@@ -1313,13 +1326,12 @@ impl Editor {
           } else {
             String::new()
           },
-          reference: role == LevelRole::Added
-            && n
-              .extras
-              .get("og_reference")
-              .and_then(Value::as_bool)
-              .unwrap_or(false),
+          reference,
           shown: n.visible,
+          game: role == LevelRole::Added
+            && !link
+            && !reference
+            && self.library_level(name).is_some(),
         });
       }
     }
@@ -1533,6 +1545,8 @@ impl Editor {
       .count();
     let change = NodeChange::new(&self.scene);
     self.scene.append(loaded);
+    // its light sources and nav meshes from the game, added with it
+    self.load_game_extras();
     self
       .history
       .push(change.commit(&self.scene, strf!(tr("undo.add_level"), &name), None));
@@ -1565,6 +1579,112 @@ impl Editor {
     self.story_document_changed();
     log_info!(tr("log.level_removed"), &name);
     Ok(())
+  }
+
+  /// A level the document names (document_level_name) in its game's library: its game, its entry
+  fn library_level(&self, name: &str) -> Option<(&'static str, LevelEntry)> {
+    let (game, level) = split_document_level(name);
+    self
+      .game_library(game)
+      .level(level)
+      .cloned()
+      .map(|e| (game, e))
+  }
+
+  /// `reset_level {group}`: a level of the game in the document (`group`, 0 the one opened) as
+  /// the game has it: read again from the library on a worker thread, then in place of the
+  /// document's (its changes and what was placed in it gone), one undo step
+  pub fn reset_level(&mut self, group: u32) -> Result<(), String> {
+    let name = self
+      .document_levels()
+      .iter()
+      .find(|l| l.game && l.group == group)
+      .map(|l| l.name.clone())
+      .ok_or_else(|| tr("levels.reset.not_game").to_string())?;
+    if self.levels.adding.is_some() || self.levels.opening.is_some() {
+      return Err(tr_err("levels.add.busy", &name));
+    }
+    let (game, entry) = self
+      .library_level(&name)
+      .ok_or_else(|| tr("levels.reset.not_game").to_string())?;
+    let other = matches!(game, "jak1" | "jak2");
+    let lib = self.game_library(game).clone();
+    let data = if other { None } else { self.game_data() };
+    let actors = self.load_actors && !other;
+    self.stop_placement();
+    self.levels.adding = Some((name.clone(), false));
+    let label = strf!(tr("log.level_resetting"), &name);
+    log_info!("%s", &label);
+    self.run_job(
+      "add_level",
+      label,
+      move || {
+        let mut s = Scene::new();
+        let read = if group == 0 {
+          open_level(&mut s, &lib, data.as_deref(), &entry, actors).map(|_| 0)
+        } else {
+          add_level(&mut s, &lib, data.as_deref(), &entry, actors)
+        };
+        let g = match read {
+          Ok(g) => g,
+          Err(e) => {
+            log_error!("%s", e);
+            return None;
+          }
+        };
+        if other {
+          make_game_level(&mut s, 0, &entry.name, game);
+          if g != 0
+            && let Some(n) = s.find_mut(g)
+          {
+            n.name = name.clone();
+            n.extras["og_level"] = json!(name);
+          }
+        }
+        Some(s)
+      },
+      move |ed, s| ed.level_reset(group, s),
+    );
+    Ok(())
+  }
+
+  // the level read again in place of the document's
+  fn level_reset(&mut self, group: u32, loaded: Option<Scene>) {
+    let name = self.levels.adding.take().map(|a| a.0).unwrap_or_default();
+    let Some(loaded) = loaded else {
+      log_error!(tr("log.level_add_failed"), &name);
+      return;
+    };
+    // what the document has of it: its group, or the level opened's root elements (its nav meshes
+    // too), the levels added left
+    let old: Vec<u32> = if group != 0 {
+      vec![group]
+    } else {
+      self
+        .scene
+        .nodes
+        .iter()
+        .filter(|n| n.parent == 0 && n.extras.get("og_level").is_none())
+        .map(|n| n.id)
+        .collect()
+    };
+    let mut change = NodeChange::new(&self.scene);
+    change.save_subtrees(&self.scene, &old);
+    let mut gone: HashSet<u32> = old.iter().copied().collect();
+    for below in self.scene.descendants_of(&old) {
+      gone.extend(below);
+    }
+    self.scene.remove(&old);
+    self.selection.retain(|id| !gone.contains(id));
+    self.fix_primary();
+    self.scene.append(loaded);
+    // its light sources and nav meshes from the game, as when it was opened
+    self.load_game_extras();
+    self
+      .history
+      .push(change.commit(&self.scene, strf!(tr("undo.reset_level"), &name), None));
+    self.story_document_changed();
+    log_info!(tr("log.level_reset"), &name);
   }
 
   /// Where most of a level of the document is (0: the level opened, its collision left out)
@@ -2344,7 +2464,9 @@ mod tests {
   fn real_jak1_jungle() {
     use crate::io::game_export::{LevelExportOptions, read_original};
     use crate::math::{cross, normalize};
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../library/jak1");
+    let root = crate::io::test_library::real_library()
+      .unwrap_or_default()
+      .join("jak1");
     let mut lib = AssetLibrary::default();
     if lib.scan(root.to_str().unwrap()).is_err() {
       eprintln!("skipped: no library/jak1");

@@ -7,7 +7,11 @@
 //!                   roof) and in the shadows of the 4 directions of the sun
 //!   palettes 1..4   the sun from each of its 4 directions (the moon at night): dark where that
 //!                   direction is in shadow
-//!   palettes 5..7   the lamps placed: on at night, always on, flickering (update-mood-ctyindb)
+//!   palettes 5..7   the light sources: on at night, always on, flickering (update-mood-ctyindb)
+//!
+//! A light source is a circle lighting from its middle, mostly toward where it faces (its node's -y:
+//! down until it is turned). The game's own (its level's light-hash, read by import_game_lights)
+//! light only once changed: their light is already in the level as the game's artists lit it.
 //!
 //! An element keeps the light it had before (the game's artists', a new ground's: Node::unlit, kept
 //! the first time), which every computation darkens where it finds shadows and dark corners (1 in
@@ -30,8 +34,11 @@ use crate::math::{AABB, Ray, Vec3, Vec4, cross, dot, length, normalize};
 pub const K_LAMP_KEY: &str = "og_lamp";
 /// The lamps' actor type: a marker of the editor, never exported as an actor
 pub const K_LAMP: &str = "light-lamp";
-/// meters: the light is this high above the marker's foot (its bulb)
+/// meters: a light source placed on the ground is put this high above it
 pub const K_LAMP_HEIGHT: f32 = 2.5;
+/// A light source of the game's level: its settings and where it was when read
+/// ({lamp, t, r}); changed, it lights (game_lamp_changed)
+pub const K_LAMP_GAME: &str = "og_lamp_game";
 
 /// What a lamp lights in the game
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -146,6 +153,8 @@ pub const K_BAKE_MAX_VERTICES: usize = 3_000_000;
 
 struct Lamp {
   pos: Vec3,
+  /// where it faces
+  dir: Vec3,
   rgb: [f32; 3],
   radius: f32,
   intensity: f32,
@@ -219,8 +228,13 @@ fn lamps(scene: &Scene) -> Vec<Lamp> {
     let Some(l) = lamp_of(&n.extras) else {
       continue;
     };
+    if game_lamp_changed(n) == Some(false) {
+      continue;
+    }
+    let w = &cache.worlds[i];
     out.push(Lamp {
-      pos: lamp_position(&cache.worlds[i]),
+      pos: lamp_position(w),
+      dir: normalize(w.point(Vec3::new(0.0, -1.0, 0.0)) - lamp_position(w)),
       rgb: l.rgb(),
       radius: l.radius,
       intensity: l.intensity,
@@ -230,9 +244,36 @@ fn lamps(scene: &Scene) -> Vec<Lamp> {
   out
 }
 
-/// where a lamp's marker (its world matrix) lights from: its bulb
+/// where a light source (its world matrix) lights from: its middle
 pub fn lamp_position(w: &crate::math::Mat4) -> Vec3 {
-  w.point(Vec3::new(0.0, K_LAMP_HEIGHT, 0.0))
+  w.col3(3)
+}
+
+/// Whether a light source of the game's level was changed since it was read (its settings, where
+/// it is, where it faces); None for another node
+pub fn game_lamp_changed(n: &super::Node) -> Option<bool> {
+  let was = n.extras.get(K_LAMP_GAME)?;
+  let now = lamp_of(&n.extras)?;
+  let then: LampSettings = serde_json::from_value::<LampSettings>(was["lamp"].clone())
+    .ok()?
+    .clamped();
+  let near = |v: &Value, now: &[f32]| {
+    v.as_array().is_some_and(|a| {
+      a.len() == now.len()
+        && a
+          .iter()
+          .zip(now)
+          .all(|(x, y)| (x.as_f64().unwrap_or(f64::MAX) as f32 - y).abs() < 1e-3)
+    })
+  };
+  let (t, r) = (n.local.t, n.local.r);
+  let same = now.color.eq_ignore_ascii_case(&then.color)
+    && (now.radius - then.radius).abs() < 1e-3
+    && (now.intensity - then.intensity).abs() < 1e-3
+    && now.when == then.when
+    && near(&was["t"], &[t.x, t.y, t.z])
+    && near(&was["r"], &[r.x, r.y, r.z, r.w]);
+  Some(!same)
 }
 
 /// the directions toward the sky around +y, as many as K_SKY_RAYS, denser toward the top (cosine
@@ -356,11 +397,13 @@ fn light(
       let dir = to * (1.0 / d);
       // a little round the side of what faces away
       let wrap = ((dot(n, dir) + 0.3) / 1.3).max(0.0);
-      if wrap <= 0.0 || occ.blocked(o, dir, (d - 0.4).max(0.0)) {
+      // mostly where the circle faces: a quarter beside it, nothing behind it
+      let facing = ((1.0 - dot(l.dir, dir)) * 0.5).powi(2);
+      if wrap * facing <= 0.0 || occ.blocked(o, dir, (d - 0.4).max(0.0)) {
         continue;
       }
       // bright near it, fading to nothing at its reach
-      let f = (1.0 - (d / l.radius).powi(2)).powi(2) * wrap * l.intensity;
+      let f = (1.0 - (d / l.radius).powi(2)).powi(2) * wrap * facing * l.intensity;
       for ch in 0..3 {
         add[l.layer - 5][ch] += l.rgb[ch] * f;
       }
@@ -727,7 +770,7 @@ mod tests {
       kind: NodeKind::Actor,
       extras: json!({"etype": K_LAMP, K_LAMP_KEY: {"color": "ff4000", "radius": 6.0, "intensity": 2.0}}),
       local: Transform {
-        t: Vec3::new(14.0, 0.0, 0.0),
+        t: Vec3::new(14.0, K_LAMP_HEIGHT, 0.0),
         ..Default::default()
       },
       ..Default::default()
@@ -763,7 +806,7 @@ mod tests {
     assert_eq!(again.nodes, 2);
     assert_eq!(palettes_at(&s, ground, Vec3::new(-12.0, 0.0, 0.0)), under);
     // the lamps alone: the day's light kept, the lamp moved lights elsewhere
-    s.find_mut(lamp).unwrap().local.t = Vec3::new(5.0, 0.0, 0.0);
+    s.find_mut(lamp).unwrap().local.t = Vec3::new(5.0, K_LAMP_HEIGHT, 0.0);
     let only = BakeSettings {
       daylight: false,
       ..Default::default()
@@ -777,5 +820,23 @@ mod tests {
       moved[0]
     );
     assert!(palettes_at(&s, ground, Vec3::new(14.0, 0.0, 0.0))[20] < 5);
+    // turned to face up: the ground under it unlit
+    s.find_mut(lamp).unwrap().local.r =
+      crate::math::Quat::axis_angle(Vec3::new(1.0, 0.0, 0.0), std::f32::consts::PI);
+    bake_light(&mut s, &[ground], &only).unwrap();
+    assert!(palettes_at(&s, ground, Vec3::new(5.0, 0.0, 0.0))[20] < 5);
+    // a light source of the game: no light of its own until changed
+    let n = s.find_mut(lamp).unwrap();
+    n.local.r = crate::math::Quat::default();
+    let (t, r) = (n.local.t, n.local.r);
+    n.extras[K_LAMP_GAME] =
+      json!({"lamp": n.extras[K_LAMP_KEY], "t": [t.x, t.y, t.z], "r": [r.x, r.y, r.z, r.w]});
+    assert_eq!(game_lamp_changed(s.find(lamp).unwrap()), Some(false));
+    bake_light(&mut s, &[ground], &only).unwrap();
+    assert!(palettes_at(&s, ground, Vec3::new(5.0, 0.0, 0.0))[20] < 5);
+    s.find_mut(lamp).unwrap().extras[K_LAMP_KEY]["intensity"] = json!(1.5);
+    assert_eq!(game_lamp_changed(s.find(lamp).unwrap()), Some(true));
+    bake_light(&mut s, &[ground], &only).unwrap();
+    assert!(palettes_at(&s, ground, Vec3::new(5.0, 0.0, 0.0))[20] > 60);
   }
 }

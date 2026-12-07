@@ -713,9 +713,13 @@ fn tools() -> Value {
        offset (meters), rotation_deg sets the rotation (degrees around x, y, z), rotate_y_deg \
        turns around the vertical axis, scale sets the scale along the element's own axes ([x, y, \
        z] or one number) and scale_by multiplies it (to stretch a platform: scale_by [2, 1, 1]). \
-       The game ignores the scale of most actors: scale decor (parts, models, pieces). Undoable.",
+       The game ignores the scale of most actors: scale decor (parts, models, pieces). A prefab        placed is a group (the group of its nodes in place's answer): group moves it whole,        its models with their collision, position and rotate_y_deg taken around the middle of        its bottom; ids alone move those elements without the rest of their prefab. Undoable.",
       vec![
         ("ids", ids("the elements")),
+        (
+          "group",
+          integer("a group's id (list_groups): all of it, as one")
+        ),
         ("position", vec3("[x, y, z] in meters")),
         ("translate", vec3("[dx, dy, dz] in meters")),
         ("rotation_deg", vec3("[x, y, z] in degrees")),
@@ -726,7 +730,7 @@ fn tools() -> Value {
           any("[x, y, z] or one number: multiplies the scale")
         ),
       ],
-      &["ids"],
+      &[],
     ),
     tool(
       "set_actor",
@@ -1044,6 +1048,19 @@ fn tools() -> Value {
         ),
         ("level_lights", boolean("the level's lamps (on at night)")),
         ("effects", boolean("the particle effects")),
+        (
+          "gameplay",
+          boolean("draw the gameplay elements: start, checkpoints, creatures (off at start)"),
+        ),
+        (
+          "zones",
+          boolean("draw the zones and the game's regions (off at start)")
+        ),
+        ("navmesh", boolean("draw the nav meshes (off at start)")),
+        (
+          "lights",
+          boolean("draw the light sources' circles (off at start)")
+        ),
       ],
       &[],
     ),

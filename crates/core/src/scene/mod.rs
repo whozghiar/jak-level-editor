@@ -543,6 +543,9 @@ pub struct LevelSettings {
   /// the game the level is made for, which its export follows (io/game_export): "jak1", "jak2",
   /// or "" for Jak 3 (the projects made before the choice existed)
   pub game: String,
+  /// a level made from nothing without the game's sky yet (the Lighting tab's Make a sky gives
+  /// it): its export draws none (level-flags), its game view is black behind it
+  pub no_sky: bool,
 }
 
 /// `game` ("jak1", "jak2", "jak3", "") as LevelSettings::game keeps it: "" for Jak 3 and for any
@@ -590,6 +593,9 @@ impl LevelSettings {
     if !self.game.is_empty() {
       j["game"] = json!(self.game);
     }
+    if self.no_sky {
+      j["no_sky"] = json!(true);
+    }
     j
   }
 
@@ -623,6 +629,7 @@ impl LevelSettings {
         .unwrap_or(Value::Null),
       project: s("project"),
       game: level_game(&s("game")),
+      no_sky: j.get("no_sky").and_then(Value::as_bool) == Some(true),
     }
   }
 }

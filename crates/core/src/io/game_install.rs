@@ -4,8 +4,10 @@
 //! goalc builds the level in a project of the editor's, the level's DGO and .fr3 are put next to the
 //! game's, and the level is declared to the running game.
 //!
-//! An installation is found in a folder chosen by the user (the standalone app's settings), or given
-//! by the host (the OpenGOAL Launcher's installation folder), laid out one of three ways:
+//! An installation is found in a folder given by the host (the OpenGOAL Launcher the editor runs
+//! in), else chosen by the user (the settings), else the one the OpenGOAL Launcher installed the
+//! game in (its settings.json, read even when the editor runs on its own: launcher_installs), laid
+//! out one of three ways:
 //!
 //!   OpenGOAL Launcher   <folder>/active/bin/gk(.exe), goalc; <folder>/active/<game>/data/
 //!   an OpenGOAL release <folder>/gk(.exe), goalc; <folder>/data/ (after its extractor ran)
@@ -141,6 +143,55 @@ pub fn disc_folder(game: &str, root: &Path) -> Option<PathBuf> {
   ];
   data.retain(|d| d.join("iso_data").join(game).is_dir());
   data.first().map(|d| d.join("iso_data").join(game))
+}
+
+/// The games the OpenGOAL Launcher installed, by game ("jak2"): the folder it installed them in
+/// (its settings.json: `installationDir`, `games.<game>.isInstalled`); none without the Launcher
+pub fn launcher_installs() -> std::collections::BTreeMap<String, String> {
+  launcher_settings()
+    .map(|p| launcher_installs_in(&p))
+    .unwrap_or_default()
+}
+
+/// The library the OpenGOAL Launcher gives the editor when it starts it (`--default-library`):
+/// <installationDir>/jak-level-editor; None without the Launcher
+pub fn launcher_library() -> Option<PathBuf> {
+  let v = read_jsonc(&launcher_settings()?).ok()?;
+  let dir = v["installationDir"].as_str().filter(|d| !d.is_empty())?;
+  Some(Path::new(dir).join("jak-level-editor"))
+}
+
+#[cfg(not(test))]
+fn launcher_settings() -> Option<PathBuf> {
+  crate::prefs::launcher_dir().map(|d| d.join("settings.json"))
+}
+
+// the tests never read the computer's Launcher: each test thread sets the settings it means
+#[cfg(test)]
+thread_local! {
+  pub static TEST_LAUNCHER: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+fn launcher_settings() -> Option<PathBuf> {
+  TEST_LAUNCHER.with(|t| t.borrow().clone())
+}
+
+/// The games installed according to the OpenGOAL Launcher's settings file `settings`
+pub fn launcher_installs_in(settings: &Path) -> std::collections::BTreeMap<String, String> {
+  let Ok(v) = read_jsonc(settings) else {
+    return Default::default();
+  };
+  let Some(dir) = v["installationDir"].as_str().filter(|d| !d.is_empty()) else {
+    return Default::default();
+  };
+  v["games"]
+    .as_object()
+    .into_iter()
+    .flatten()
+    .filter(|(_, g)| g["isInstalled"] == true)
+    .map(|(game, _)| (game.clone(), dir.to_string()))
+    .collect()
 }
 
 /// The decompiler's configuration of `game` in a data folder
@@ -382,6 +433,39 @@ mod tests {
     let i = find_install("jak3", &checkout).expect("the checkout's");
     assert_eq!(Path::new(&i.data), checkout);
     assert!(i.goalc.ends_with(&format!("goalc{EXE}")));
+    let _ = std::fs::remove_dir_all(&tmp);
+  }
+
+  // the OpenGOAL Launcher's settings: its folder for the games it installed, the others left out
+  #[test]
+  fn games_the_launcher_installed() {
+    let tmp = temp("launcher-settings");
+    let settings = tmp.join("settings.json");
+    assert!(launcher_installs_in(&settings).is_empty(), "no Launcher");
+    std::fs::write(
+      &settings,
+      r#"{"version": "3.0", "installationDir": "U:\\Games\\OpenGOAL",
+          "games": {"jak1": {"isInstalled": true, "version": "v0.3.9"},
+                    "jak2": {"isInstalled": true}, "jak3": {"isInstalled": false},
+                    "jakx": {"isInstalled": false, "version": null}}}"#,
+    )
+    .unwrap();
+    let found = launcher_installs_in(&settings);
+    assert_eq!(found.len(), 2);
+    assert_eq!(found["jak1"], "U:\\Games\\OpenGOAL");
+    assert!(found.contains_key("jak2") && !found.contains_key("jak3"));
+    TEST_LAUNCHER.with(|t| *t.borrow_mut() = Some(settings.clone()));
+    assert_eq!(launcher_installs(), found);
+    assert_eq!(
+      launcher_library(),
+      Some(Path::new("U:\\Games\\OpenGOAL").join("jak-level-editor")),
+      "the library it gives the editor"
+    );
+    TEST_LAUNCHER.with(|t| *t.borrow_mut() = None);
+    assert!(
+      launcher_installs().is_empty() && launcher_library().is_none(),
+      "the tests never read the computer's"
+    );
     let _ = std::fs::remove_dir_all(&tmp);
   }
 

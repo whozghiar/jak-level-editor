@@ -122,6 +122,7 @@ impl Builder {
     let mut host = self.host;
     if !options.default_library.is_empty() {
       host.default_library = Some(PathBuf::from(&options.default_library));
+      host.library_given = true;
     }
     for (game, folder) in &options.game_installs {
       host
@@ -165,10 +166,16 @@ pub fn set_host<R: Runtime>(app: &tauri::AppHandle<R>, host: Host) {
     let mut ed = state.lock();
     let before = ed.default_library();
     ed.set_host(host);
-    // a library not chosen yet follows the host's default (the first-run assistant offers it)
+    // a library not chosen yet follows the host's default: the OpenGOAL Launcher's chosen at
+    // once, another offered by the first-run assistant
     let default = ed.default_library();
     if !Prefs::get().library_chosen && default != before {
-      let _ = ed.call("set_library", &serde_json::json!({ "path": default }));
+      let call = if ed.host.library_given {
+        "choose_library"
+      } else {
+        "set_library"
+      };
+      let _ = ed.call(call, &serde_json::json!({ "path": default }));
     }
   }
 }
@@ -222,8 +229,9 @@ fn setup<R: Runtime>(app: &tauri::AppHandle<R>, options: Options, host: Host) {
   {
     let mut ed = jle_core::editor::lock(&shared);
     // the library: the session's (a choice: no first-run assistant), else the one the user chose
-    // (or used last with an extracted game: Prefs::load), else the host's default until the
-    // first-run assistant asks (Editor::default_library)
+    // (or used last with an extracted game: Prefs::load), else the host's default: the OpenGOAL
+    // Launcher's taken as chosen, another until the first-run assistant asks
+    // (Editor::default_library)
     let mut root = options.library.clone();
     if !root.is_empty() {
       Prefs::get().library_chosen = true;
@@ -231,6 +239,9 @@ fn setup<R: Runtime>(app: &tauri::AppHandle<R>, options: Options, host: Host) {
       root = Prefs::get().library_root.clone();
     } else {
       root = ed.default_library();
+      if ed.host.library_given && std::fs::create_dir_all(&root).is_ok() {
+        Prefs::get().library_chosen = true; // kept by set_library below
+      }
     }
     ed.set_library(&root);
     ed.new_document();

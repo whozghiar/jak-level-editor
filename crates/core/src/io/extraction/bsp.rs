@@ -10,6 +10,8 @@ use std::collections::BTreeMap;
 use serde_json::{Map, Value, json};
 
 use super::goal_object::{GoalObject, Word};
+use crate::math::Vec3;
+use crate::navmesh::{NavMeshData, NavPoly};
 
 /// bsp-header fields
 const BSP_NAME: u32 = 72;
@@ -83,6 +85,139 @@ pub fn read_bsp(data: &[u8], game: &str) -> Result<Bsp, String> {
     actors,
     region_trees,
   })
+}
+
+/// bsp-header fields of Jak II and Jak 3: the light-hash (its lights) and the nav meshes
+const BSP_LIGHT_HASH: u32 = 176;
+const BSP_NAV_MESHES: u32 = 180;
+
+/// A light of a Jak II or Jak 3 level (its light-hash's light-spheres: what lights Jak and the
+/// objects as they go by), in meters
+#[derive(Clone, Debug, PartialEq)]
+pub struct LevelLight {
+  pub name: String,
+  pub pos: Vec3,
+  /// how far it lights
+  pub radius: f32,
+  /// where it shines (0 for all around)
+  pub dir: Vec3,
+  /// 0..1
+  pub color: [f32; 3],
+  pub brightness: f32,
+}
+
+fn bsp_header(o: &GoalObject) -> Result<(), String> {
+  if o.type_name(0) != Some("bsp-header") {
+    return Err("not a level (bsp-header)".into());
+  }
+  Ok(())
+}
+
+fn vec3(o: &GoalObject, at: u32, scale: f32) -> Vec3 {
+  Vec3::new(
+    o.f32(at) / scale,
+    o.f32(at + 4) / scale,
+    o.f32(at + 8) / scale,
+  )
+}
+
+/// The lights of a level's bsp (a light-hash @176: num-lights @4, light-sphere-array @72; a
+/// light-sphere, 64 bytes: name @0, decay-start @4, ambient-point-ratio @8, brightness @12, bsphere
+/// @16, direction @32, color @48)
+pub fn read_lights(data: &[u8]) -> Result<Vec<LevelLight>, String> {
+  let o = GoalObject::read(data)?;
+  bsp_header(&o)?;
+  let Some(h) = o.ptr(BSP_LIGHT_HASH).map(|p| p - 4) else {
+    return Ok(Vec::new());
+  };
+  if o.type_name(h) != Some("light-hash") {
+    return Err("bad light-hash".into());
+  }
+  let count = o.i16(h + 4) as u16 as u32;
+  let Some(first) = o.ptr(h + 72) else {
+    return Ok(Vec::new());
+  };
+  Ok(
+    (0..count.min(4096))
+      .map(|i| {
+        let s = first + 64 * i;
+        LevelLight {
+          name: o.ptr(s).and_then(|p| o.string(p)).unwrap_or_default(),
+          pos: vec3(&o, s + 16, 4096.0),
+          radius: o.f32(s + 28) / 4096.0,
+          dir: vec3(&o, s + 32, 1.0),
+          color: [o.f32(s + 48), o.f32(s + 52), o.f32(s + 56)],
+          brightness: o.f32(s + 12),
+        }
+      })
+      .collect(),
+  )
+}
+
+/// The nav meshes of a level's bsp, by the name of their entity: an array @180 of entity-nav-mesh
+/// (its nav-mesh @52: poly-array @8, poly-count @13, origin @48; a nav-poly, 64 bytes: its corners
+/// @0, 16 bytes each, pat @13, vertex-count @14, adj-poly @28, 255 for none), in meters
+pub fn read_navmeshes(data: &[u8]) -> Result<Vec<(String, NavMeshData)>, String> {
+  let o = GoalObject::read(data)?;
+  bsp_header(&o)?;
+  let Some(arr) = o.ptr(BSP_NAV_MESHES).map(|p| p - 4) else {
+    return Ok(Vec::new());
+  };
+  if o.type_name(arr) != Some("array") {
+    return Err("bad nav-mesh array".into());
+  }
+  let mut out = Vec::new();
+  for i in 0..o.u32(arr + 4).min(1024) {
+    let Some(e) = o.ptr(arr + 16 + 4 * i).map(|p| p - 4) else {
+      continue;
+    };
+    let name = read_actor(&o, e, Value::Null)["lump"]["name"]
+      .as_str()
+      .map_or_else(|| format!("nav-mesh-{i}"), str::to_string);
+    let Some(nm) = o.ptr(e + 52).map(|p| p - 4) else {
+      continue;
+    };
+    let (Some(polys), count) = (o.ptr(nm + 8), o.bytes(nm + 13, 1)[0] as u32) else {
+      continue;
+    };
+    let mut mesh = NavMeshData {
+      origin: vec3(&o, nm + 48, 4096.0),
+      ..Default::default()
+    };
+    // the corners shared by polygons once
+    let mut index: std::collections::HashMap<[i32; 3], usize> = Default::default();
+    for k in 0..count {
+      let at = polys + 64 * k;
+      let mut p = NavPoly {
+        count: (o.bytes(at + 14, 1)[0] as usize).clamp(3, 4),
+        pat: o.bytes(at + 13, 1)[0],
+        ..Default::default()
+      };
+      let adj = o.bytes(at + 28, 4);
+      for c in 0..p.count {
+        let v = vec3(&o, at + 16 * c as u32, 4096.0);
+        let key = [
+          (v.x * 1000.0) as i32,
+          (v.y * 1000.0) as i32,
+          (v.z * 1000.0) as i32,
+        ];
+        p.v[c] = *index.entry(key).or_insert_with(|| {
+          mesh.verts.push(v);
+          mesh.verts.len() - 1
+        });
+        p.adj[c] = if adj[c] == 255 || adj[c] as u32 >= count {
+          -1
+        } else {
+          adj[c] as i32
+        };
+      }
+      mesh.polys.push(p);
+    }
+    if !mesh.polys.is_empty() {
+      out.push((name, mesh));
+    }
+  }
+  Ok(out)
 }
 
 /// drawable-inline-array-actor at `arr`: its length @6, its drawable-actors from @32, 32 bytes each
@@ -317,6 +452,30 @@ fn read_region_trees(o: &GoalObject) -> Option<Value> {
 
 #[cfg(test)]
 mod tests {
+  // the lights and nav meshes of a level of the game installed (JLE_BSP: a <level>-vis.go of
+  // decompiler_out/<game>/raw_obj): cargo test read_a_levels_lights -- --ignored --nocapture
+  #[test]
+  #[ignore]
+  fn read_a_levels_lights_and_nav_meshes() {
+    let path = std::env::var("JLE_BSP").expect("JLE_BSP: a level's bsp (.go)");
+    let data = std::fs::read(&path).unwrap();
+    let lights = super::read_lights(&data).unwrap();
+    for l in lights.iter().take(5) {
+      println!("{l:?}");
+    }
+    let navs = super::read_navmeshes(&data).unwrap();
+    for (name, m) in &navs {
+      println!(
+        "{name}: origin {:?}, {} polygons, {} corners, {:.0} m2",
+        m.origin,
+        m.polys.len(),
+        m.verts.len(),
+        m.area()
+      );
+    }
+    println!("{} lights, {} nav meshes", lights.len(), navs.len());
+  }
+
   use super::*;
 
   #[test]

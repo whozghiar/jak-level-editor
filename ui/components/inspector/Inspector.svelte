@@ -161,19 +161,21 @@
     isActor && (n?.scale as Vec3 | undefined)?.some((x) => x !== 1),
   );
 
-  // the actions of the card: [icon, label, run, shown]
+  // the actions of the card: [icon, label, run, shown]; a nav mesh is neither copied nor made a
+  // prefab (the Nav-mesh tab makes them)
+  const isNavmesh = $derived(n?.kind === "navmesh");
   const actions = $derived<[Component, string, () => void, boolean][]>([
     [
       IconDuplicate,
       "inspector.duplicate",
       () => call("duplicate_selection"),
-      true,
+      !isNavmesh,
     ],
     [
       IconPrefab,
       "inspector.create_prefab",
       () => windows.open("new_prefab"),
-      true,
+      !isNavmesh,
     ],
     [
       IconGroup,
@@ -271,6 +273,18 @@
           onchange={(p) => commit("set_lamp", { id: n!.id, ...p })}
         />
       </div>
+      {#if info?.game_lamp_changed != null}
+        <!-- a light source of the game's level: back as the game has it -->
+        <span class="mt-2 inline-flex self-start"
+          ><button
+            class={button}
+            disabled={!info.game_lamp_changed}
+            onclick={() => commit("reset_lamp", { id: n!.id })}
+            >{t("light.lamp.reset")}</button
+          ></span
+        >
+        <Tip text={t("light.lamp.reset.tip")} />
+      {/if}
       <p class="{muted} mt-2">{t("light.lamp.hint")}</p>
     {:else if isActor}
       <BehaviorPanel id={n.id} />

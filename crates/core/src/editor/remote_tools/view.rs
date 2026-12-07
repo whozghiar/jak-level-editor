@@ -40,6 +40,23 @@ impl Editor {
     if let Some(e) = a.get("effects").and_then(Value::as_bool) {
       self.view.effects = e;
     }
+    // what is drawn besides the decor, as the view's check boxes (all off at start)
+    let shown = self.shown();
+    let v = &mut self.view;
+    for (k, on) in [
+      ("gameplay", &mut v.gameplay),
+      ("zones", &mut v.zones),
+      ("navmesh", &mut v.navmesh),
+      ("lights", &mut v.lights),
+    ] {
+      if let Some(b) = a.get(k).and_then(Value::as_bool) {
+        *on = b;
+      }
+    }
+    if self.shown() != shown {
+      self.scene_changed();
+      self.game_chunks.set_shown(self.shown());
+    }
     Ok(self.view_json())
   }
 

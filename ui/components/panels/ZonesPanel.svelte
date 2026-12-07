@@ -2,8 +2,9 @@
   // The Zones tab (only the zones are selected while it is open): the level of the project it works
   // on (LevelPicker), a zone created in it, its zones listed (a click selects and frames one), what
   // the zone selected does (ZoneSection: the levels it loads and lets go, the music, the sound, the
-  // voice line), the zones shown or hidden, and the game's own regions of the document's levels
-  // (shown, left out of the export of a level replaced, made a zone of yours to change it).
+  // voice line), the zones shown or hidden, and the game's own regions of the document's levels,
+  // read with the level (listed, left out of the export of a level replaced, made a zone of yours
+  // to change it).
   import { onMount } from "svelte";
   import IconEdit from "~icons/mdi/pencil";
   import IconLeaveOut from "~icons/mdi/eye-off-outline";
@@ -61,8 +62,7 @@
   // selected and shown, around it
   async function find(z: Listed) {
     await call("select", { ids: [z.id], mode: "replace" });
-    const [x, y, z0] = z.position;
-    viewport.frame({ lo: [x - 8, y - 2, z0 - 8], hi: [x + 8, y + 10, z0 + 8] });
+    viewport.focus([z.id], 16);
   }
 
   // the game's zones of the document's levels
@@ -81,10 +81,6 @@
   const listed = $derived(
     regions.list.filter((r) => regions.kinds.includes(r.kind)),
   );
-  function showGame(on: boolean) {
-    regions.shown = on;
-    viewport.requestRedraw();
-  }
   function toggleKind(k: string) {
     regions.kinds = regions.kinds.includes(k)
       ? regions.kinds.filter((x) => x !== k)
@@ -186,18 +182,9 @@
     {/if}
 
     <!-- the game's own zones of the document's levels -->
-    <h3 class={heading}>{t("zones.game")}</h3>
-    <label class="mt-1 flex cursor-pointer items-center gap-2 self-start">
-      <input
-        type="checkbox"
-        class={check}
-        checked={regions.shown}
-        onchange={(e) => showGame(e.currentTarget.checked)}
-      />
-      {t("game.zones.game")}
-    </label>
+    <h3 class={heading}>{t("zones.game")} ({regions.list.length})</h3>
     <Tip text={t("game.zones.game.tip")} />
-    {#if regions.shown}
+    {#if regions.list.length}
       <!-- which kinds, a color each (as drawn in the view) -->
       <div class="mt-1.5 flex flex-wrap gap-1">
         {#each kinds as k (k)}
@@ -221,7 +208,7 @@
       </div>
       {#if listed.length}
         <div class="mt-1.5 flex max-h-56 flex-col overflow-y-auto">
-          {#each listed as r (`${r.level}:${r.id}`)}
+          {#each listed as r, i (i)}
             <div
               class="flex items-center gap-1.5 rounded px-1 py-0.5 hover:bg-neutral-800"
             >

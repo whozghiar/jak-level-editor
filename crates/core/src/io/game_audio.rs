@@ -83,15 +83,17 @@ pub fn set_host_installs(installs: &BTreeMap<String, PathBuf>) {
   *lock(&HOST) = installs.clone();
 }
 
-/// The disc files of `game` (iso_data/<game>): in its own folder (the host's, the settings'), else
-/// in another game's (the OpenGOAL Launcher's folder holds them all)
+/// The disc files of `game` (iso_data/<game>): in its own folder (the host's, the settings', the
+/// OpenGOAL Launcher's), else in another game's (the Launcher's folder holds them all)
 pub fn disc(game: &str) -> Option<PathBuf> {
   let host = lock(&HOST).clone();
   let prefs = crate::prefs::Prefs::get().game_installs.clone();
+  let launcher = crate::io::game_install::launcher_installs();
   let mut roots: Vec<PathBuf> = Vec::new();
   for g in [game, "jak3", "jak2", "jak1"] {
     roots.extend(host.get(g).cloned());
     roots.extend(prefs.get(g).map(PathBuf::from));
+    roots.extend(launcher.get(g).map(PathBuf::from));
   }
   roots.iter().find_map(|r| disc_folder(game, r))
 }

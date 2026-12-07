@@ -419,9 +419,17 @@ pub fn check_export_names(o: &LevelExportOptions, data: Option<&GameData>) -> Op
 /// Where the player would start, for each continue point of the game's level `level`: the ground
 /// under it in the document's own level (not the levels added next to it nor a reference).
 pub fn check_continues(scene: &Scene, data: Option<&GameData>, level: &str) -> Vec<ContinueCheck> {
-  let Some(info) = data.and_then(|d| d.level(level)) else {
-    return Vec::new();
-  };
+  match data.and_then(|d| d.level(level)) {
+    Some(info) => check_points(scene, &info.continues),
+    None => Vec::new(),
+  }
+}
+
+/// The ground under each of `points` in the document's own level (check_continues)
+pub fn check_points<'a>(
+  scene: &Scene,
+  points: impl IntoIterator<Item = &'a crate::io::game_data::ContinuePoint>,
+) -> Vec<ContinueCheck> {
   let cache = scene.cache();
   let count = scene.nodes.len().min(cache.count);
   // the document's own decor shown
@@ -432,7 +440,7 @@ pub fn check_continues(scene: &Scene, data: Option<&GameData>, level: &str) -> V
     })
     .collect();
   let mut out = Vec::new();
-  for cp in &info.continues {
+  for cp in points {
     // from a little above the point, down to a few meters below it
     let ray = Ray {
       o: cp.position + Vec3::new(0.0, 2.0, 0.0),

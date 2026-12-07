@@ -13,6 +13,7 @@ import { shortcuts } from "../lib/shortcuts";
 import type { Camera } from "./camera";
 import { call, engineReady, onEngine } from "./engine";
 import { GizmoOp, GizmoSpace, type GizmoSnap } from "./gizmo";
+import { navCreating } from "./navmesh_tool.svelte";
 import { lockPointer } from "./controls";
 import { attachLabels, rgba, textBox } from "./labels";
 import {
@@ -159,7 +160,13 @@ class SelectTool {
   private chain: Promise<unknown> = Promise.resolve();
 
   private active(): boolean {
-    return engine.state.tool === "select";
+    // the Nav-mesh tab's Create a nav mesh takes the clicks (navmesh_tool)
+    return engine.state.tool === "select" && !navCreating();
+  }
+
+  // the toolbar's Select: a click points at an element, nothing moves (no gizmo, no drag, no turn)
+  private pointOnly(): boolean {
+    return engine.state.gizmo.mode === "select";
   }
 
   /** On the viewport attached (Viewport.svelte); returns what detaches it. */
@@ -270,7 +277,8 @@ class SelectTool {
     const c = viewport.gizmo;
     const active = this.active();
     if (c && (active || this.was_active))
-      c.enabled = active && !this.moving && !this.free_rotating;
+      c.enabled =
+        active && !this.pointOnly() && !this.moving && !this.free_rotating;
     this.was_active = active;
   }
 
@@ -449,7 +457,7 @@ class SelectTool {
     )
       return;
     if (!this.box_selecting && !this.moving && dist(m, this.box_start) > 6) {
-      if (this.press_on_selection) {
+      if (this.press_on_selection && !this.pointOnly()) {
         // the selection dragged: left and right, up and down (Ctrl: forward and back)
         this.moving = true;
         this.move_px = [0, 0];
@@ -616,6 +624,7 @@ class SelectTool {
     const under = this.hovered;
     if (
       !this.active() ||
+      this.pointOnly() ||
       viewport.gizmo?.gizmo.active() ||
       this.lmb ||
       !under ||

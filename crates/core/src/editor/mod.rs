@@ -38,6 +38,7 @@ mod effects;
 mod eraser;
 pub mod export;
 pub mod extract;
+pub(crate) mod game_level;
 mod game_test;
 mod ground_details;
 mod groups;
@@ -126,6 +127,8 @@ pub enum GizmoMode {
   #[default]
   Translate,
   Rotate,
+  /// the toolbar's Select: a click points at an element, nothing moves (no gizmo, no drag)
+  Select,
 }
 
 /// The gizmo's steps (tools/gizmo.h GizmoSnap)
@@ -184,6 +187,8 @@ pub struct ViewSettings {
   /// the document's zones (levels loaded and let go, music, sounds, voice lines, camera): hidden,
   /// they are neither drawn nor clicked, and still exported; the water goes with `gameplay`
   pub zones: bool,
+  /// the light sources' circles (the Lighting tab's): hidden, they still light the level
+  pub lights: bool,
   /// the ground (locked) can be clicked and box-selected
   pub select_terrain: bool,
 }
@@ -197,13 +202,16 @@ impl Default for ViewSettings {
       effects: true,
       actors: true,
       ocean: true,
-      gameplay: true,
+      // the check boxes over the view: only the game's look until asked (a tab shows its own kind
+      // while it is open)
+      gameplay: false,
       fog: true,
-      navmesh: true,
+      navmesh: false,
       labels: true,
       grid: true,
       textures: true,
-      zones: true,
+      zones: false,
+      lights: false,
       select_terrain: false,
     }
   }
@@ -450,6 +458,7 @@ impl Editor {
       gameplay: self.view.gameplay,
       zones: self.view.zones,
       sea: self.view.ocean,
+      lights: self.view.lights,
     }
   }
 

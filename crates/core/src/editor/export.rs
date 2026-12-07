@@ -24,8 +24,9 @@ use crate::io::game_export::{
 use crate::io::nav_export::export_navmeshes;
 use crate::math::{AABB, Vec3};
 use crate::navmesh::{
-  NavBuildStats, NavMeshData, NavParams, build_navmeshes, navmesh_nodes, navmesh_of_node,
-  navmesh_problem, navmesh_surfaces, replace_navmeshes, world_navmeshes,
+  K_NAVMESH_PATH, NavBuildStats, NavMeshData, NavParams, build_navmeshes, navmesh_node,
+  navmesh_nodes, navmesh_of_node, navmesh_problem, navmesh_surfaces, path_navmesh,
+  replace_navmeshes, world_navmeshes,
 };
 use crate::scene::{NodeKind, Scene};
 use crate::{log_error, log_info, log_warn};
@@ -427,7 +428,6 @@ impl Editor {
     self.history.push(entry);
     self.selection = added.iter().copied().collect();
     self.primary = added.first().copied().unwrap_or(0);
-    self.view.navmesh = true;
     let area: f32 = meshes.iter().map(NavMeshData::area).sum();
     log_info!(
       tr("log.navmesh_done"),
@@ -490,6 +490,43 @@ impl Editor {
     self.start_navmesh_generation(&region, keep_from)
   }
 
+  /// navmesh_path {points: [[x, y, z]...], width?}: a nav mesh along a path drawn over the ground
+  /// (the Nav-mesh tab's Path, path_navmesh), next to the others, selected, one undo step: {id}
+  pub fn navmesh_path_call(&mut self, a: &Value) -> Result<Value, String> {
+    let points = a
+      .get("points")
+      .and_then(Value::as_array)
+      .and_then(|p| p.iter().map(vec3_of).collect::<Option<Vec<_>>>())
+      .ok_or("points: [[x, y, z]...]")?;
+    let width = a
+      .get("width")
+      .and_then(Value::as_f64)
+      .map_or(4.0, |w| w as f32)
+      .clamp(1.0, 20.0);
+    if !self.document_open() {
+      return Err(tr("navmesh.no_document").into());
+    }
+    self.scene.begin_frame();
+    let scene = &self.scene;
+    let ground = |p: Vec3| super::arrange::ground_below(scene, p + Vec3::new(0.0, 1.5, 0.0), &[]);
+    let mesh = path_navmesh(&points, width, ground).ok_or(tr("navmesh.path.short"))?;
+    let c = crate::history::NodeChange::new(&self.scene);
+    let mut names = self.scene.nodes.iter().map(|n| n.name.clone()).collect();
+    let mut node = navmesh_node(
+      &mesh,
+      &super::levels::unique_name("navmesh-path", &mut names),
+    );
+    node.extras[K_NAVMESH_PATH] = json!(true);
+    let id = self.scene.add(node);
+    self.scene.begin_frame();
+    self
+      .history
+      .push(c.commit(&self.scene, tr("undo.navmesh_path").to_string(), None));
+    self.selection = [id].into_iter().collect();
+    self.primary = id;
+    Ok(json!({"id": id}))
+  }
+
   fn points_or_nothing_selected(&self) -> Result<Vec<Vec3>, String> {
     let p = self.navmesh_points_of_selection();
     if p.is_empty() {
@@ -537,13 +574,24 @@ impl Editor {
   pub fn navmesh_state(&self) -> Value {
     let nodes = navmesh_nodes(&self.scene);
     let (mut polys, mut area, mut bad) = (0, 0.0f32, 0);
+    // each one, the game's (read from its level) apart
+    let mut meshes = Vec::new();
     for &id in &nodes {
-      let Some(m) = self.scene.find(id).and_then(navmesh_of_node) else {
+      let Some(n) = self.scene.find(id) else {
+        continue;
+      };
+      let Some(m) = navmesh_of_node(n) else {
         continue;
       };
       polys += m.polys.len();
       area += m.area();
       bad += navmesh_problem(&m).is_some() as usize;
+      let c = self.scene.world_of(id).col3(3);
+      meshes.push(
+        json!({"id": id, "name": n.name, "polys": m.polys.len(), "area": m.area(),
+        "game": n.extras.get(super::game_level::K_NAVMESH_GAME).is_some(),
+        "position": [c.x, c.y, c.z], "problem": navmesh_problem(&m)}),
+      );
     }
     let last = match &self.nav.last {
       None => Value::Null,
@@ -558,6 +606,7 @@ impl Editor {
       "generation": self.nav.generation,
       "last": last,
       "nodes": nodes,
+      "meshes": meshes,
       "polys": polys,
       "area": area,
       "bad": bad,
@@ -594,6 +643,14 @@ impl Editor {
         "adj": adj,
         "area": m.area(),
         "problem": navmesh_problem(&m),
+        // made again from the ground (its inspector's button): one made in the editor over the
+        // ground, in a level of the user's
+        "regenerable": n.extras.get(super::game_level::K_NAVMESH_GAME).is_none()
+          && n.extras.get(K_NAVMESH_PATH).is_none()
+          && !self
+            .document_levels()
+            .iter()
+            .any(|l| l.game && l.group == self.level_of_node(id)),
       }));
     }
     json!(out)
@@ -790,8 +847,8 @@ mod tests {
     let nodes = navmesh_nodes(&ed.scene);
     assert!(!nodes.is_empty(), "nav mesh: nodes added");
     assert!(
-      ed.selection.iter().copied().eq(nodes.iter().copied()) && ed.view.navmesh,
-      "nav mesh: the new meshes selected and shown"
+      ed.selection.iter().copied().eq(nodes.iter().copied()) && !ed.view.navmesh,
+      "nav mesh: the new meshes selected, the view's check box left as it was"
     );
     let data = ed.call("navmesh_data", &json!({})).unwrap();
     let m = &data[0];

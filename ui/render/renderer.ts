@@ -136,6 +136,9 @@ export class Renderer {
   outlineHover: number[] = [];
   outlineGroup: number[] = [];
   outlineErase: number[] = [];
+  // what a menu just selected, pulsing (viewport flash): its strength now, 0 to 1
+  outlineFlash: number[] = [];
+  flashStrength = 0;
   // the decor the editor draws in the game view (a drag's pieces, left out of its chunks)
   editorDrawn: ReadonlySet<number> = new Set();
   // a capture of some elements alone (capture_view's `only`): the others are not drawn
@@ -1090,11 +1093,12 @@ export class Renderer {
     gl.uniform1f(su.u_depth_bias, 1e-6);
     gl.enable(gl.BLEND);
     gl.depthMask(false);
-    const outline = (id: number, c: Vec4) => {
+    const outline = (id: number, c: Vec4, navmesh = false) => {
       const n = store.nodes.get(id);
       if (
         !n ||
-        n.kind !== NodeKind.Render ||
+        (n.kind !== NodeKind.Render &&
+          !(navmesh && n.kind === NodeKind.NavMesh)) ||
         !n.mesh ||
         !(n.flags & NodeFlag.Visible) ||
         (this.only && !this.only.has(id))
@@ -1125,6 +1129,14 @@ export class Renderer {
     for (const id of this.outlineSelection) outline(id, [1, 0.62, 0.15, 0.55]);
     // what the eraser takes away
     for (const id of this.outlineErase) outline(id, [1, 0.2, 0.15, 0.85]);
+    // what a menu just selected: white, pulsing
+    if (this.outlineFlash.length) {
+      const f = this.flashStrength;
+      this.setBlend(BlendMode.AddAlpha);
+      for (const id of this.outlineFlash)
+        outline(id, [1, 0.95 * f + 0.05, 0.6 + 0.4 * f, f], true);
+      this.setBlend(BlendMode.Alpha);
+    }
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND);
     gl.depthMask(true);

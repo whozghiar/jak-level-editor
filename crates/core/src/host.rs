@@ -15,6 +15,9 @@ pub struct Host {
   pub name: String,
   /// where the library goes when the user has not chosen yet (the first-run assistant offers it)
   pub default_library: Option<PathBuf>,
+  /// `default_library` is the OpenGOAL Launcher's folder (it started the editor, or it is
+  /// installed): used without asking, kept as the user's choice
+  pub library_given: bool,
   /// the games the host installed, by game ("jak3": the OpenGOAL Launcher's installation folder):
   /// where the levels are extracted from and tried (io/game_install.rs), instead of the folders of
   /// the settings

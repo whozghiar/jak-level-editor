@@ -59,6 +59,36 @@ fn test_document(ed: &Mutex<Editor>) -> (u32, u32) {
 }
 
 #[test]
+fn a_group_moves_whole() {
+  let ed = editor();
+  let (floor, b) = test_document(&ed);
+  let g = ok(&ed, "group", json!({"ids": [floor, b], "name": "pair"}))["group"].clone();
+  // its bottom middle (the floor's top, x 0, z 0) taken 50 m east: the box keeps its place on it
+  let moved = ok(
+    &ed,
+    "transform_nodes",
+    json!({"group": g, "position": [50, 0, 0]}),
+  );
+  assert_eq!(moved["nodes"].as_array().unwrap().len(), 2);
+  let at = |id: u32| {
+    let n = ok(&ed, "get_node", json!({"id": id}));
+    n["position"].clone()
+  };
+  assert_eq!(at(floor), json!([50.0, 0.0, 0.0]));
+  assert_eq!(at(b), json!([53.0, 0.5, 4.0]));
+  // turned a quarter around that point: the box's offset (3, 4) becomes (4, -3)
+  ok(
+    &ed,
+    "transform_nodes",
+    json!({"group": g, "rotate_y_deg": 90}),
+  );
+  assert_eq!(at(b), json!([54.0, 0.5, -3.0]));
+  assert!(fail(&ed, "transform_nodes", json!({"group": g, "scale_by": 2})).starts_with("group:"));
+  ok(&ed, "undo", json!({}));
+  assert_eq!(at(b), json!([53.0, 0.5, 4.0]));
+}
+
+#[test]
 fn find_transform_undo_on_a_test_document() {
   let ed = editor();
   let (floor, b) = test_document(&ed);
@@ -96,6 +126,9 @@ fn find_transform_undo_on_a_test_document() {
   );
   assert_eq!(moved["nodes"][0]["position"], json!([10.0, 0.5, 0.0]));
   assert_eq!(moved["nodes"][0]["size"], json!([4.0, 4.0, 4.0]));
+  // a ray finds it where it was moved, in the next request
+  let hit = ok(&ed, "raycast", json!({"origin": [9, 10, 0]}));
+  assert_eq!(hit["node"]["id"], b);
   let undone = ok(&ed, "undo", json!({}));
   assert_eq!(undone["done"], true);
   assert_eq!(undone["change"], tr("undo.scale"));
@@ -156,6 +189,12 @@ fn find_transform_undo_on_a_test_document() {
   assert_eq!(cam["pitch_deg"], -45.0);
   assert!(fail(&ed, "set_view", json!({"weather": "snow"})).starts_with("weather: one of clear"));
   assert_eq!(ok(&ed, "set_view", json!({"hour": 30}))["hour"], 24.0);
+  // the gameplay elements hidden at start, shown on request
+  assert_eq!(ok(&ed, "set_view", json!({}))["gameplay"], false);
+  assert_eq!(
+    ok(&ed, "set_view", json!({"gameplay": true}))["gameplay"],
+    true
+  );
 
   // the arguments checked as the C++ did
   assert_eq!(

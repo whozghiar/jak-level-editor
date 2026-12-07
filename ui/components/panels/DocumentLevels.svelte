@@ -6,6 +6,7 @@
   // Level > Replace scrolls to its section (ui.scrollToReplace).
   import { onMount, tick } from "svelte";
   import IconRemove from "~icons/mdi/close-circle-outline";
+  import IconReset from "~icons/mdi/restore";
   import IconFrame from "~icons/mdi/crosshairs-gps";
   import IconGather from "~icons/mdi/group";
   import IconShown from "~icons/mdi/eye";
@@ -34,6 +35,8 @@
     shown: boolean;
     // a level of the user's (a project): its name
     project: string;
+    // a level of the game's library: it can be reset
+    game: boolean;
   };
   type Continue = { name: string; position: Vec3; ground: number | null };
   type Replace = {
@@ -225,6 +228,18 @@
       ></span
     >
     <Tip text={t("inspector.added_levels.select.tip")} />
+    {#if l.game}
+      <span class="inline-flex"
+        ><button
+          class={icon}
+          aria-label={t("inspector.added_levels.reset")}
+          disabled={busy}
+          onclick={() => call("reset_level", { group: l.group })}
+          ><IconReset /></button
+        ></span
+      >
+      <Tip text={t("inspector.added_levels.reset.tip")} />
+    {/if}
     {#if !isMain}
       <span class="inline-flex"
         ><button

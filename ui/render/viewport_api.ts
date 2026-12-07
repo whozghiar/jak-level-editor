@@ -8,6 +8,10 @@ import { CameraControls } from "./controls";
 import { call, engineReady, onEngine } from "./engine";
 import { GizmoController } from "./gizmo";
 import {
+  aabb,
+  aabbAdd,
+  aabbAddBox,
+  aabbCenter,
   aabbValid,
   col3,
   radians,
@@ -29,6 +33,9 @@ import {
   type RenderSettings,
   type WaterLook,
 } from "./types";
+
+// how long what a menu selected shines (focus)
+const FLASH_MS = 1500;
 
 // where a pass draws in the frame (app.cpp frame()): "opaque" after the grid and before the scene
 // (the game view's decor), "translucent" after the scene (the game view's translucent decor),
@@ -97,6 +104,10 @@ class ViewportApi {
   private ocean_entry: MeshEntry | null = null;
   private outline_key = -1;
   private outlineSelection: number[] = [];
+  // what a menu just selected: outlined bright, pulsing, for FLASH_MS (flash)
+  private flashIds: number[] = [];
+  private flashUntil = 0;
+  private flashStop: (() => void) | null = null;
   private sent_camera = "";
   private camera_requests = 0;
   private camera_timer = 0;
@@ -295,6 +306,17 @@ class ViewportApi {
     r.outlineSelection = this.outlineSelection;
     r.outlineGroup = this.outlineGroup;
     r.outlineErase = this.outlineErase;
+    const left = this.flashUntil - performance.now();
+    if (left > 0) {
+      r.outlineFlash = this.flashIds;
+      // three quick pulses, fading out
+      const t = 1 - left / FLASH_MS;
+      r.flashStrength = (0.5 + 0.5 * Math.cos(t * Math.PI * 6)) * (1 - t * 0.6);
+    } else {
+      r.outlineFlash = [];
+      this.flashStop?.();
+      this.flashStop = null;
+    }
     if (this.outlineHover) {
       r.outlineHover = this.outlineHover;
     } else {
@@ -486,6 +508,32 @@ class ViewportApi {
   }
   frameAll() {
     this.controls?.frameAll();
+  }
+  // what a menu selected (not the view): the camera goes to it, and it shines a moment so that
+  // the eye finds it
+  focus(ids: number[], minSize = 6) {
+    const b = aabb();
+    for (const id of ids) aabbAddBox(b, store.subtreeBounds(id));
+    if (!aabbValid(b)) return;
+    const c = aabbCenter(b);
+    const h = minSize / 2;
+    aabbAdd(b, [c[0] - h, c[1] - h, c[2] - h]);
+    aabbAdd(b, [c[0] + h, c[1] + h, c[2] + h]);
+    this.frame(b);
+    this.flash(ids);
+  }
+  // the elements' outlines pulse, bright, for FLASH_MS
+  flash(ids: number[]) {
+    this.flashIds = [];
+    for (const id of ids)
+      for (const i of store.subtree(id, [], 6000)) {
+        const k = store.nodes.get(i)!.kind;
+        if (k === NodeKind.Render || k === NodeKind.NavMesh)
+          this.flashIds.push(i);
+      }
+    this.flashUntil = performance.now() + FLASH_MS;
+    this.flashStop?.();
+    this.flashStop = this.animate();
   }
   frameSelection() {
     this.controls?.frameSelection();

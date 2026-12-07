@@ -1,7 +1,8 @@
 // The game's own zones of the document's levels over the view (editor/regions.rs): their spheres
 // and the faces Jak crosses, a color per what they do (an ambient loop, a voice line, water, a fall
-// to death, the loading of the levels around, the camera), their name near the camera. Shown while
-// the Game tab's "The game's zones" is ticked; read again when the document changes. The levels'
+// to death, the loading of the levels around, the camera), their name near the camera. Read as soon
+// as a level is opened and again when the document changes (the Zones tab lists them); drawn with
+// the zones (View > Zones, the check box over the view, the Zones tab while it is open). The levels'
 // continue points are flags, as the start and checkpoints placed in the editor (blue where Jak
 // starts, green his checkpoints), shown with the gameplay elements (View > Gameplay elements).
 
@@ -27,9 +28,8 @@ export type Region = {
   replaced: boolean;
 };
 
-// what the Game tab shows: the game's zones drawn, which kinds
+// the game's zones of the document's levels, and which kinds are drawn
 export const regions = $state({
-  shown: false,
   kinds: ["sound", "voice", "water", "death", "load", "continue"] as string[],
   list: [] as Region[],
 });
@@ -62,13 +62,12 @@ export function refreshRegions() {
   viewport.requestRedraw();
 }
 
-// the continue points with the gameplay elements, the other regions while the Game tab asks
+// the continue points with the gameplay elements, the other regions with the zones
 const flags = () => !!engine.state.view?.gameplay;
+const zones = () => !!engine.state.view?.zones;
 const shown = (r: Region) =>
   !r.replaced &&
-  (r.kind === "continue"
-    ? flags()
-    : regions.shown && regions.kinds.includes(r.kind));
+  (r.kind === "continue" ? flags() : zones() && regions.kinds.includes(r.kind));
 // a continue point where Jak enters the level (its name says start), else one he comes back to
 const starts = (r: Region) => r.name.includes("start");
 
@@ -104,12 +103,13 @@ function flag(rd: Renderer, at: Vec3, color: number) {
 }
 
 function draw(rd: Renderer) {
-  if (!(regions.shown || flags()) || !engine.state.document.open) return;
+  if (!engine.state.document.open) return;
   const k = `${engine.state.history.revision}:${JSON.stringify(engine.state.levels?.document ?? [])}`;
   if (k !== key) {
     key = k;
     void read(k);
   }
+  if (!(zones() || flags())) return;
   const cam = viewport.camera.pos;
   for (const r of regions.list) {
     if (!shown(r)) continue;
@@ -132,7 +132,7 @@ function draw(rd: Renderer) {
 
 // their names near the camera
 function names(ctx: CanvasRenderingContext2D) {
-  if (!(regions.shown || flags()) || !engine.state.document.open) return;
+  if (!(zones() || flags()) || !engine.state.document.open) return;
   const cam = viewport.camera.pos;
   const [w, h] = viewport.size();
   let drawn = 0;

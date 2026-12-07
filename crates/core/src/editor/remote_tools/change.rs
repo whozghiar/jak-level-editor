@@ -462,6 +462,15 @@ impl Editor {
       })
     };
     let (scale, scale_by) = (scale_arg("scale"), scale_arg("scale_by"));
+    // a group (a prefab placed: its models and their collision models): moved whole, as a click
+    // on a prefab in the view takes all of it; an id alone moves without the rest of its prefab
+    let group = uint(a, "group");
+    if group != 0 {
+      if rotation.is_some() || scale.is_some() || scale_by.is_some() {
+        return Err("group: moved whole by position, translate and rotate_y_deg".into());
+      }
+      return self.transform_group(group, position, translate, turn);
+    }
     if ids.is_empty() {
       return Err("ids: the elements to move".into());
     }
@@ -512,6 +521,49 @@ impl Editor {
       self.history.push(c.commit(&self.scene, tr(label), None));
     }
     Ok(json!({ "nodes": moved }))
+  }
+
+  /// The elements of group `gid` moved as one around the middle of their bottom: `position` puts
+  /// that point there, `translate` adds, `turn` turns them around it (degrees)
+  fn transform_group(
+    &mut self,
+    gid: u32,
+    position: Option<Vec3>,
+    translate: Option<Vec3>,
+    turn: f32,
+  ) -> R {
+    let roots = self.group_info(gid).map(|g| g.roots).unwrap_or_default();
+    let mut b = AABB::default();
+    for &r in &roots {
+      b.add_box(&self.subtree_bounds(r).0);
+    }
+    if !b.valid() {
+      return Err("group: a group's id (list_groups)".into());
+    }
+    let pivot = Vec3::new((b.lo.x + b.hi.x) * 0.5, b.lo.y, (b.lo.z + b.hi.z) * 0.5);
+    let up = Quat::axis_angle(Vec3::new(0.0, 1.0, 0.0), radians(turn));
+    let mut m = Mat4::translate(pivot) * Mat4::rotate(up) * Mat4::translate(-pivot);
+    if let Some(p) = position {
+      m = Mat4::translate(p - pivot) * m;
+    }
+    if let Some(t) = translate {
+      m = Mat4::translate(t) * m;
+    }
+    let mut c = NodeChange::new(&self.scene);
+    for &id in &roots {
+      c.save(&self.scene, id);
+      let w = m * self.scene.world_of(id);
+      self.scene.set_world(id, &w);
+    }
+    self.relight_moved(&mut c, &roots);
+    let label = if turn != 0.0 {
+      "undo.rotate"
+    } else {
+      "undo.move"
+    };
+    self.history.push(c.commit(&self.scene, tr(label), None));
+    let nodes: Vec<Value> = roots.iter().map(|&id| self.node_json(id)).collect();
+    Ok(json!({ "group": gid, "nodes": nodes }))
   }
 
   pub(super) fn tool_delete_nodes(&mut self, a: &Value) -> R {

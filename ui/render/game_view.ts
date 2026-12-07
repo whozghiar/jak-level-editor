@@ -752,11 +752,14 @@ class GameView {
     const aspect = vp[2] / Math.max(vp[3], 1);
     this.cam = gameCamera(viewport.camera, aspect, m);
     gameViewSettings(rs, m);
-    // the sky behind, the depth the game's way (0 far)
+    // the sky behind (black for a level made from nothing without one yet), the depth the game's
+    // way (0 far)
+    const sky = engine.state.document.sky !== false;
+    const k = sky ? 1 / 255 : 0;
     gl.clearColor(
-      m.sky_color[0] / 255,
-      m.sky_color[1] / 255,
-      m.sky_color[2] / 255,
+      m.sky_color[0] * k,
+      m.sky_color[1] * k,
+      m.sky_color[2] * k,
       1,
     );
     gl.clearDepth(0);
@@ -764,7 +767,7 @@ class GameView {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.clearDepth(1);
     // its sun, its clouds, the stars at night
-    drawSky(gl, m, viewport.camera, aspect, rs.time);
+    if (sky) drawSky(gl, m, viewport.camera, aspect, rs.time);
     this.render(gl, r, [...this.chunks.values()], false);
     r.setGameDepth(this.cam.clip);
   }

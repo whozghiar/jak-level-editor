@@ -219,14 +219,19 @@ fn kept_by_its_node() {
   let mut far = meshes[0].clone();
   far.origin = Vec3::new(500.0, 0.0, 0.0);
   let away = scene.add(navmesh_node(&far, "navmesh-2"));
+  // the game level's own (read from the game installed) stays, inside the region too
+  let mut game = navmesh_node(&meshes[0], "nav-mesh-774");
+  game.extras["og_navmesh_game"] = serde_json::json!(true);
+  let game = scene.add(game);
   let mut history = History::default();
   let r = region([-20.0, -1.0, -20.0], [20.0, 4.0, 20.0]);
   let (added, entry) = replace_navmeshes(&mut scene, &r, &meshes);
   history.push(entry);
   assert_eq!(added.len(), meshes.len());
   assert!(scene.find(old).is_none() && scene.find(away).is_some());
+  assert!(scene.find(game).is_some(), "the game's nav mesh is kept");
   assert_eq!(scene.find(added[0]).unwrap().name, "navmesh");
-  assert_eq!(navmesh_nodes(&scene).len(), 1 + meshes.len());
+  assert_eq!(navmesh_nodes(&scene).len(), 2 + meshes.len());
   scene.find_mut(added[0]).unwrap().local.t += Vec3::new(10.0, 0.0, 0.0);
   let (world, names) = world_navmeshes(&scene);
   let i = names.iter().position(|n| n == "navmesh").unwrap();
@@ -473,8 +478,17 @@ fn the_games_own_meshes() {
 #[test]
 #[ignore]
 fn generation_time() {
-  let library = concat!(env!("CARGO_MANIFEST_DIR"), "/../../library/jak3");
-  if std::path::Path::new(library).join("library.json").exists() {
+  // the editor's library (its preferences'), else the repository's
+  let mut prefs = jle_core::prefs::Prefs::default();
+  prefs.load_from(std::path::Path::new(&jle_core::prefs::Prefs::dir()));
+  let library = [
+    format!("{}/jak3", prefs.library_root),
+    concat!(env!("CARGO_MANIFEST_DIR"), "/../../library/jak3").to_string(),
+  ]
+  .into_iter()
+  .find(|l| std::path::Path::new(l).join("library.json").exists())
+  .unwrap_or_default();
+  if !library.is_empty() {
     let mut scene = Scene::new();
     import_gltf(
       &mut scene,
@@ -519,4 +533,36 @@ fn generation_time() {
   for m in &meshes {
     assert_eq!(navmesh_problem(m), None);
   }
+}
+
+// a path drawn over the ground: a strip that suits the game, following the ground, its turns
+// mitred; a long one cut coarser to stay within 255 polygons
+#[test]
+fn a_path_becomes_a_strip() {
+  let points = [
+    Vec3::new(0.0, 0.0, 0.0),
+    Vec3::new(20.0, 0.0, 0.0),
+    Vec3::new(20.0, 0.0, 15.0),
+    Vec3::new(5.0, 0.0, 30.0),
+  ];
+  let m = path_navmesh(&points, 4.0, |p| Some(p.x * 0.1)).unwrap();
+  assert_eq!(navmesh_problem(&m), None);
+  let length = 20.0 + 15.0 + (15f32 * 15.0 * 2.0).sqrt();
+  assert!(
+    (m.area() - length * 4.0).abs() < length * 0.5,
+    "{} m2 for {length} m",
+    m.area()
+  );
+  assert!(route_reaches_all(&m));
+  // on the ground under the path (2 m up at x = 20)
+  for pair in m.verts.chunks(2) {
+    let mid = (pair[0] + pair[1]) * 0.5 + m.origin;
+    assert!((mid.y - mid.x * 0.1).abs() < 0.01, "{mid:?}");
+  }
+  let long: Vec<Vec3> = (0..20)
+    .map(|i| Vec3::new(i as f32 * 100.0, 0.0, (i % 2) as f32 * 50.0))
+    .collect();
+  let m = path_navmesh(&long, 3.0, |_| None).unwrap();
+  assert!(m.polys.len() <= 255 && navmesh_problem(&m).is_none());
+  assert!(path_navmesh(&points[..1], 4.0, |_| None).is_none());
 }
