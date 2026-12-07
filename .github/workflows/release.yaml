@@ -2,8 +2,10 @@ name: Release
 
 # Run by hand (Actions > Release > Run workflow), with what the release changes: patch, minor or
 # major. The version follows the last tag vX.Y.Z (v1.0.0 for the first release): the run writes it
-# into package.json, Cargo.toml, Cargo.lock and src-tauri/tauri.conf.json, commits that to the
-# branch, tags the commit, then makes a draft release with, per platform (Windows, Linux, macOS),
+# into package.json, Cargo.toml, Cargo.lock and src-tauri/tauri.conf.json, names CHANGELOG.md's
+# "## Unreleased" section after it (an empty one stops the run), commits that to the branch, tags
+# the commit, then makes a draft release, that section as its notes, with, per platform (Windows,
+# Linux, macOS),
 # the installers, a portable zip (the OpenGOAL Launcher downloads
 # jak-level-editor-portable-<platform>.zip) and the MCP server. RELEASING.md tells how to make one.
 
@@ -58,6 +60,16 @@ jobs:
           tag="v$next"
           echo "last release ${last:-none}, $BUMP: $tag"
 
+          # the release's notes: what CHANGELOG.md has under "## Unreleased", that section named
+          # after the version (a new empty one above it); nothing written there, no release
+          awk '/^## Unreleased[[:space:]]*$/ {f = 1; next} /^## / {f = 0} f' CHANGELOG.md |
+            sed -e '/./,$!d' > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::CHANGELOG.md has nothing under ## Unreleased: write what the release changes first (RELEASING.md)"
+            exit 1
+          fi
+          sed -i "s/^## Unreleased[[:space:]]*$/## Unreleased\n\n## $tag ($(date -u +%Y-%m-%d))/" CHANGELOG.md
+
           sed -i -E "0,/\"version\": \"[^\"]*\"/s//\"version\": \"$next\"/" package.json src-tauri/tauri.conf.json
           sed -i -E "0,/^version = \"[^\"]*\"$/s//version = \"$next\"/" Cargo.toml
           cargo update --workspace
@@ -83,9 +95,10 @@ jobs:
         env:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
-          # the id from the answer itself: a draft just made may not be listed yet
+          # the id from the answer itself: a draft just made may not be listed yet; its notes, the
+          # version's section of CHANGELOG.md
           id=$(gh api -X POST "repos/$GH_REPO/releases" -f tag_name="$TAG" -f name="Jak Level Editor $TAG" \
-            -F draft=true -F generate_release_notes=true --jq .id)
+            -F draft=true -F body=@"$RUNNER_TEMP/notes.md" --jq .id)
           echo "release $id"
           echo "release_id=$id" >> "$GITHUB_OUTPUT"
 

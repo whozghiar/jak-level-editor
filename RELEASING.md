@@ -5,7 +5,15 @@ workflow (`.github/workflows/release.yaml`) builds it and leaves it as a **draft
 is not public yet. You start the workflow, check the draft, then publish it by hand. What each job
 of the workflow does is in [workflows.md](docs/workflows.md#release).
 
-## 1. Choose what the release changes
+## 1. Write the changelog
+
+The release's notes are the `## Unreleased` section of [CHANGELOG.md](CHANGELOG.md): what the
+release adds, changes, fixes and removes, in the users' words. Every change adds its line there as
+it is made; before releasing, read the section through and complete it. The workflow renames it
+after the version (`## vX.Y.Z (date)`), starts a new empty `## Unreleased` above it, and makes it
+the draft's notes. It stops before building anything when the section is empty.
+
+## 2. Choose what the release changes
 
 Versions are written `vX.Y.Z`. You never type the number: the workflow counts it from the last
 release's tag. The first release is **v1.0.0**. After that, you choose what the release changes:
@@ -16,7 +24,7 @@ release's tag. The first release is **v1.0.0**. After that, you choose what the 
 | `minor` | new features; what worked still works | v1.3.0 |
 | `major` | something that worked no longer does, for example a project or a prefab made before no longer opens, or a tool of the MCP server changes its arguments | v2.0.0 |
 
-## 2. Run the workflow
+## 3. Run the workflow
 
 Open **Actions > Release > Run workflow**, pick the branch to release (`master-dev`) and your
 choice. The workflow then:
@@ -24,9 +32,10 @@ choice. The workflow then:
 1. reads the last `vX.Y.Z` tag of the repository and counts the next version;
 2. writes it into `package.json`, `Cargo.toml` (every crate takes it from there), `Cargo.lock` and
    `src-tauri/tauri.conf.json` (the installers' version);
-3. commits these files to the branch as *chore: release vX.Y.Z* (by github-actions[bot]), tags that
+3. names the `## Unreleased` section of `CHANGELOG.md` after it;
+4. commits these files to the branch as *chore: release vX.Y.Z* (by github-actions[bot]), tags that
    commit and pushes both;
-4. builds the release from that tag.
+5. builds the release from that tag, its notes the changelog's section.
 
 Then `git pull` your branch: the workflow's commit is not on your computer yet.
 
@@ -41,7 +50,7 @@ draft and must be built again from another commit, delete the draft and its tag
 To try a build without releasing, use the **Build** workflow: it builds the editor at every push
 ([workflows.md](docs/workflows.md#build)). Only a release makes the installers.
 
-## 3. Check the draft
+## 4. Check the draft
 
 The workflow takes 20 to 30 minutes. The draft then appears under **Releases**, marked *Draft*. It
 holds these files for each platform, `windows-x64`, `linux-x64` and `macos-universal` (one program
@@ -65,9 +74,9 @@ Then try it:
    developer account. The first opening needs **System Settings > Privacy & Security > Open
    Anyway**, as [the user guide](docs/user-guide.md#download-it) tells its users.
 
-You can also edit the release notes GitHub wrote from the commits.
+Read its notes: they are the changelog's section. A fix to them goes into `CHANGELOG.md` too.
 
-## 4. Publish
+## 5. Publish
 
 **Edit** the draft, then **Publish release**. The OpenGOAL Launcher downloads
 `https://github.com/whozghiar/jak-level-editor/releases/download/vX.Y.Z/jak-level-editor-portable-<platform>.zip`.
@@ -76,7 +85,7 @@ That link works only once the release is published: a draft's files cannot be do
 If one platform failed, click **Re-run failed jobs** on the workflow's run. The files already
 uploaded are replaced.
 
-## 5. The OpenGOAL Launcher
+## 6. The OpenGOAL Launcher
 
 There is nothing to do in the launcher: it reads this repository's releases. At its next start,
 each launcher compares the latest published release with the editor version it has active. When the

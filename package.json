@@ -12,6 +12,7 @@
     "check-format": "npx prettier --plugin prettier-plugin-svelte --check .",
     "format": "npx prettier --plugin prettier-plugin-svelte --write .",
     "lint": "cargo fmt --all --check && prettier --plugin prettier-plugin-svelte --check . && svelte-check --tsconfig ./tsconfig.json",
+    "ci": "yarn lint && cargo test -p jak-level-editor-core -p jak-level-editor-mcp && vite build",
     "skills:link": "node ./tools/link-skills.mjs"
   },
   "devDependencies": {
