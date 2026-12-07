@@ -9,6 +9,8 @@ The project is where the decompiler's configuration is (decompiler/config/<game>
 import argparse, json, os, re, sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import editor_library  # noqa: E402
 # DGOs with no level to extract: Jak 1's title screen (the extractor writes no .fr3 for it)
 NO_LEVEL = {"TIT.DGO"}
 
@@ -23,7 +25,7 @@ def to_extract(project, game):
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("--library", default=os.path.join(REPO, "library"))
+    a.add_argument("--library", default=editor_library.library())
     a.add_argument("--project", default=os.path.join(os.path.dirname(REPO), "jak-project"))
     args = a.parse_args()
     bad = 0

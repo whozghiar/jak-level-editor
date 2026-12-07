@@ -15,13 +15,15 @@ its window ignores the real mouse and keyboard until it closes, by itself."""
 import argparse, json, math, os, shutil, subprocess, sys, tempfile, traceback
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import editor_library  # noqa: E402
 ADDON = "bl_ext.user_default.jak3_object_helper"
 GIF_W, GIF_CROP = 800, 1000   # the GIFs' width; the width of the 3D view they show (sidebar included)
 
 
 def args(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--library", default=os.path.join(REPO, "library"))
+    ap.add_argument("--library", default=editor_library.library())
     ap.add_argument("--out", default=os.path.join(REPO, "docs", "captures", "blender"))
     ap.add_argument("--gifs", default=os.path.join(REPO, "docs", "gifs"))
     ap.add_argument("--export", action="store_true", help="export the footbridge into the library's prefabs")

@@ -516,8 +516,11 @@ def selftest():
 
 
 def main():
+    # the command line runs from the repository: the editor's library (Blender's add-on never gets here)
+    sys.path.insert(0, os.path.join(REPO, "tools"))
+    import editor_library
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--library", default=os.path.join(REPO, "library"))
+    ap.add_argument("--library", default=editor_library.library())
     ap.add_argument("--build", action="store_true")
     ap.add_argument("--level")
     ap.add_argument("--game", default="")

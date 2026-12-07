@@ -18,7 +18,9 @@ import bpy, bmesh, json, math, os, re, struct, sys, importlib.util
 import numpy as np
 from mathutils import Vector, Matrix
 
-LIB = os.path.join(REPO, "library")
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import editor_library  # noqa: E402
+LIB = editor_library.library()
 for _k in [k for k in sys.modules if k.startswith("jak_structure_creation_helper")]:
     del sys.modules[_k]   # the add-on's code as it is now on disk, not as Blender first loaded it
 if os.path.join(REPO, "tools", "blender") not in sys.path:

@@ -371,7 +371,7 @@ def main():
     ap.add_argument("--games", default=",".join(GAMES), help="the games --test tries (jak1,jak2,jak3)")
     ap.add_argument("--keep", help="--test: a folder the prefabs it exported are copied into")
     ap.add_argument("--inside", help=argparse.SUPPRESS)   # run by Blender itself (--test)
-    ap.add_argument("--library", default=os.path.join(REPO, "library"), help="the editor's library (--measure, --test)")
+    ap.add_argument("--library", default=editor_library.library(), help="the editor's library (--measure, --test)")
     ap.add_argument("--goal-src", default=os.path.join(os.path.dirname(REPO), "jak-project", "goal_src"),
                     help="an OpenGOAL checkout's goal_src: the profiles checked against its pat-h.gc")
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else None)

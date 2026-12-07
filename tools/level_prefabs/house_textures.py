@@ -19,7 +19,9 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-LIB = os.path.join(REPO, "library")
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import editor_library  # noqa: E402
+LIB = editor_library.library()
 OUT = os.path.join(LIB, "textures-cache", "custom")
 
 

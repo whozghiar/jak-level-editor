@@ -26,7 +26,9 @@ import sys
 from collections import Counter, defaultdict
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LIB = os.path.join(HERE, "library")
+sys.path.insert(0, os.path.join(HERE, "tools"))
+import editor_library  # noqa: E402
+LIB = editor_library.library()
 
 # a piece's kind by the words of its name (the first that matches)
 KINDS = [

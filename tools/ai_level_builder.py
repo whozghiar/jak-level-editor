@@ -48,6 +48,8 @@ import tempfile
 import time
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import editor_library  # noqa: E402
 EMPTY = '. '
 DEMO = {
   'cell': 16,
@@ -313,7 +315,7 @@ def main():
   ap.add_argument('--eye', type=float, nargs=4, metavar=('X', 'Z', 'LOOK_X', 'LOOK_Z'),
                   help="with --view: also the player's view from (X, Z) towards (LOOK_X, LOOK_Z)")
   ap.add_argument('--blender', metavar='OUT_PY')
-  ap.add_argument('--library', default=os.path.join(REPO, 'library'))
+  ap.add_argument('--library', default=editor_library.library())
   ap.add_argument('--port', type=int, default=47897)
   ap.add_argument('--selftest', action='store_true')
   a = ap.parse_args()

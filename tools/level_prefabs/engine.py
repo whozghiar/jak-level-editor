@@ -38,7 +38,10 @@ import collections, importlib.util, json, math, os, pickle, random, re
 import numpy as np
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-LIB = os.path.join(REPO, "library")
+import sys  # noqa: E402
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import editor_library  # noqa: E402
+LIB = editor_library.library()
 WORK = os.path.join(REPO, ".cache", "level-prefabs")
 _spec = importlib.util.spec_from_file_location(
     "patterns", os.path.join(REPO, "tools", "blender", "jak_structure_creation_helper", "patterns.py"))

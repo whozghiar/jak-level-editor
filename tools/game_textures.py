@@ -18,6 +18,8 @@ extracted game, kept in the library (not in git: it describes the game's data):
 import argparse, collections, colorsys, glob, io, json, math, os, re, struct, sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import editor_library  # noqa: E402
 
 # a role, the words of a texture's or a piece's name that say it
 ROLES = {
@@ -252,7 +254,7 @@ def selftest():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--library", default=os.path.join(REPO, "library"))
+    ap.add_argument("--library", default=editor_library.library())
     ap.add_argument("--build", action="store_true")
     ap.add_argument("--game"); ap.add_argument("--level"); ap.add_argument("--role", help="|".join(ROLES))
     ap.add_argument("--color", help="#rrggbb: the nearest first"); ap.add_argument("--piece"); ap.add_argument("--alpha", help="OPAQUE|MASK|BLEND")

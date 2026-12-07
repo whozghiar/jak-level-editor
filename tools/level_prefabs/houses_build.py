@@ -20,7 +20,9 @@ import bpy, bmesh, json, math, os, re, struct, sys
 from mathutils import Vector, Matrix
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-LIB = os.path.join(REPO, "library")
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import editor_library  # noqa: E402
+LIB = editor_library.library()
 TEX = os.path.join(LIB, "textures-cache", "custom")
 sys.path.insert(0, os.path.join(REPO, "tools", "blender"))
 exec(open(os.path.join(REPO, "tools", "blender_kit.py"), encoding="utf-8").read())   # box, cyl, beam, groups

@@ -19,7 +19,9 @@ REPO = os.path.dirname(os.path.dirname(_here))
 _spec = importlib.util.spec_from_file_location(
     "patterns", os.path.join(REPO, "tools", "blender", "jak_structure_creation_helper", "patterns.py"))
 P = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(P)
-LIB = os.path.join(REPO, "library")
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import editor_library  # noqa: E402
+LIB = editor_library.library()
 _LEVELS = {}
 
 
